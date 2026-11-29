@@ -373,8 +373,19 @@ func (l *live) end(ctx context.Context, reason, by string) {
 	}
 	if l.s.Mode == store.SessionReadWrite && pulled {
 		l.syncing.Lock()
-		if _, _, err := l.m.d.Spaces.Sync(ctx, l.s.SpaceID, l.s.ID); err != nil {
-			l.m.d.Log.Warn("write an ending session's changes back", "session_id", l.s.ID, "error", err)
+		// The working copy goes next, so a passing error (a read of the
+		// folder failing) is tried again before its changes are given up.
+		for try := 1; ; try++ {
+			_, _, err := l.m.d.Spaces.Sync(ctx, l.s.SpaceID, l.s.ID)
+			if err == nil {
+				break
+			}
+			if try == 3 {
+				l.m.d.Log.Error("write an ending session's changes back; they are lost", "session_id", l.s.ID, "error", err)
+				break
+			}
+			l.m.d.Log.Warn("write an ending session's changes back; trying again", "session_id", l.s.ID, "try", try, "error", err)
+			time.Sleep(time.Duration(try) * 500 * time.Millisecond)
 		}
 		l.syncing.Unlock()
 	}

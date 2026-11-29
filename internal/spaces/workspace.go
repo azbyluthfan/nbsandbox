@@ -163,7 +163,12 @@ func (s *Service) checkin(ctx context.Context, spaceID, runID string, token int6
 		}
 	}()
 	err = fs.WalkDir(root.FS(), ".", func(p string, d fs.DirEntry, err error) error {
-		if err != nil || p == "." {
+		if err != nil {
+			// A folder that can't be read is not an empty one: going on would
+			// take everything in it for deleted.
+			return fmt.Errorf("read the working copy at %s: %w", p, err)
+		}
+		if p == "." {
 			return nil
 		}
 		if strings.HasPrefix(d.Name(), internalPrefix) || ValidatePath(p) != nil {
