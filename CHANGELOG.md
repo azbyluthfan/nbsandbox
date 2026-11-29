@@ -7,13 +7,18 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 ### Upgrading from 0.5.0
 
 - **Breaking: sessions need `nbsandbox.sessions`.** Opening, using and ending interactive sessions needs the new `nbsandbox.sessions` scope; `nbsandbox.runs` no longer allows them. Add the scope at your identity provider (an Entra ID delegated permission or app role, a Keycloak client scope) and to the tokens that open sessions, including the web UI's `ui.oidc.scopes` if you set it. Basic-auth users hold it already. There is no compatibility setting.
-- **Database migrations 21 and 22** run at startup: idempotency keys for creating spaces; indexes for run limits.
+- **Database migrations 21, 22 and 23** run at startup: idempotency keys for creating spaces; indexes for run limits; per-run credentials.
+- **The fetcher image's entry point is `start.py`** (it was `fetcher.py`); a fetcher's per-run credentials are a second key of its Secret on Kubernetes, mounted beside its configuration. Nothing to configure.
 
 ### Added
 
 - **A scope for sessions:** a token can open sessions without being able to start runs, or the other way round ([auth.md](docs/auth.md)).
 - **Creating spaces for automation:** `members` in `POST /v1/spaces` (and gRPC `CreateSpace`) grants roles in the same transaction, and an `Idempotency-Key` makes a retried creation return the space the first one made ([api.md](docs/api.md#1-set-up-a-space-and-its-files)).
 - **Run limits:** `quotas.max_runs` (runs queued or running in the spaces one creator owns, whoever started them) and `quotas.max_calls` (function calls queued or running per caller), off by default, with overrides per caller ID; over either, `429` with code `quota_exceeded` ([auth.md](docs/auth.md#quotas-per-owner)).
+
+- **A user's own credential, per run:** an `http` connection with `credential: per_run` keeps no secret; each run, session or function call supplies its own in `connection_credentials` (a user's short-lived token), sealed until the run ends and never in the run. With `expires_at`, a run whose credential would expire before its time limit fails before any code runs (`credential_expired`). An open session's credential can be replaced (Kubernetes) ([connections.md](docs/connections.md#8-a-users-own-credential-per-run)).
+- **The operator's connections:** `connections.defined` defines `http`, per-run connections once for every space, their URL pinned in settings; a space's owner declares a name as one (`defined:<name>`), and nobody binds it ([connections.md](docs/connections.md#9-the-operators-connections)).
+- **A fetcher for HTTP APIs only:** a run that reads only HTTP APIs gets a fetcher without DuckDB or Arrow Flight, with limits of its own (`connections.fetcher_http_memory`, `fetcher_http_cpus`: 128 MiB and 0.25 CPU, measured in [perf.md](docs/perf.md#a-fetcher-for-http-apis-only)).
 
 ### Fixed
 
