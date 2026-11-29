@@ -15,6 +15,8 @@ Small, complete clients showing what an application does to run notebooks in nbs
 
 [python/shared_space.py](python/shared_space.py) (`requests`) shows two people in one space ([docs/sharing.md](../docs/sharing.md)): the owner shares it with a member (write), the member finds it among theirs and runs a notebook, the owner sees that run and lowers the member to read (who can then look but not run), and the member leaves.
 
+[python/for_your_users.py](python/for_your_users.py) (`requests`) is a backend running notebooks for its users ([docs/connections.md](../docs/connections.md#8-a-users-own-credential-per-run)): with the user's token it creates their space with its own app as a member, in one retry-safe call; the app's connection to an API takes each run's own credential; it starts a run with the user's token, which the API sees and the notebook never does; a retry with a refreshed token returns the same run; a token that would expire before the run's time limit fails the run before any code runs; and it lists the run sizes the operator offers. It calls httpbin.org's `/bearer` ([notebooks/as_the_user.ipynb](notebooks/as_the_user.ipynb)), so connections must be on with `httpbin.org` allowed.
+
 One more works with a notebook's live kernel instead of runs, as the web editor does ([docs/sessions.md](../docs/sessions.md)): [python/interactive_session.py](python/interactive_session.py) (`requests`, `websocket-client`) opens the notebook's session, connects to its WebSocket (Jupyter messages as JSON), runs cells whose variables stay between them, asks the kernel for a DataFrame's columns and a function's docs, stops a long cell, saves a file the kernel wrote to the space, and ends the session.
 
 The notebooks:
@@ -48,6 +50,8 @@ python examples/python/interactive_session.py
 
 ```bash
 NBSANDBOX_MEMBER=bob NBSANDBOX_MEMBER_PASSWORD=bob-dev-password python examples/python/shared_space.py
+# connections on, httpbin.org allowed (make up with NBSANDBOX_CONNECTIONS_ENABLED=true NBSANDBOX_CONNECTIONS_ALLOWED=httpbin.org):
+NBSANDBOX_APP=bob NBSANDBOX_APP_PASSWORD=bob-dev-password python examples/python/for_your_users.py
 ```
 
 ```bash
