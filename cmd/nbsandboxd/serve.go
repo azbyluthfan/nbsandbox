@@ -178,10 +178,14 @@ func run(ctx context.Context, args []string, opt serveOptions) error {
 	// 5. Runs. The supervisor tells the manager when Docker comes and goes:
 	// the queue pauses while it's down, and leftovers are reconciled when it
 	// returns. An API node learns about the workers from the database.
-	limits := isolation.Limits{
-		MemoryBytes: int64(cfg.Limits.Memory), NanoCPUs: int64(cfg.Limits.CPUs * 1e9), PIDs: cfg.Limits.PIDs,
-		TmpfsBytes: int64(cfg.Limits.TmpSize), ShmBytes: int64(cfg.Limits.ShmSize), LogBytes: int64(cfg.Limits.LogCap),
-		StopGrace: cfg.Runs.StopGrace,
+	// The default size's limits (every session's, and a run's that names
+	// no size), and each size's (limits.sizes).
+	def := cfg.Limits.Of(cfg.Limits.DefaultSize)
+	limits := isolationLimits(cfg, def)
+	sizes := map[string]runs.Size{}
+	for name := range cfg.Limits.Sizes {
+		l := cfg.Limits.Of(name)
+		sizes[name] = runs.Size{Limits: isolationLimits(cfg, l), Timeout: l.Timeout}
 	}
 	runDeps := runs.Deps{DB: db, Spaces: spaceSvc, Backend: backend, Metrics: metrics, Log: logger}
 	conns, err := newConnections(cfg, db, logger)
@@ -221,7 +225,8 @@ func run(ctx context.Context, args []string, opt serveOptions) error {
 			"builds_here", builder != nil, "builder_image", cfg.Packages.BuilderImage, "network", cfg.Packages.Network)
 	}
 	mgr := runs.New(runs.Config{
-		Image: cfg.Docker.Image, Runtime: runtimeLabel(cfg), Limits: limits, Timeout: cfg.Limits.Timeout, SampleEvery: sampleEvery(cfg),
+		Image: cfg.Docker.Image, Runtime: runtimeLabel(cfg), Limits: limits, Timeout: def.Timeout, SampleEvery: sampleEvery(cfg),
+		Sizes: sizes, DefaultSize: cfg.Limits.DefaultSize,
 		Concurrency: cfg.Runs.Concurrency, LogCap: int64(cfg.Limits.LogCap), Retention: cfg.Runs.Retention,
 		DependencyCheck: cfg.Runs.DependencyCheck, MaxParameters: int64(cfg.Runs.MaxParameters),
 		MaxOutput: int64(cfg.Runs.MaxOutput), EventRetention: cfg.Runs.EventRetention,
@@ -264,7 +269,7 @@ func run(ctx context.Context, args []string, opt serveOptions) error {
 	// (backends that can say; docs/plan-compute-view.md).
 	usage := func() compute.Totals { return compute.Totals{} }
 	if r, ok := backend.(isolation.UsageReader); ok && cfg.Executes() {
-		sampler := &compute.Sampler{Reader: r, Runs: mgr.Holding, Sessions: sess.HeldIDs, Store: db, Limits: limits, Log: logger,
+		sampler := &compute.Sampler{Reader: r, Runs: mgr.Holding, RunLimits: mgr.HeldLimits, Sessions: sess.HeldIDs, Store: db, Limits: limits, Log: logger,
 			Every: sampleEvery(cfg), Thin: time.Hour, Now: time.Now}
 		go sampler.Run(ctx)
 		usage = sampler.Totals
@@ -458,10 +463,19 @@ func runtimeInfo(cfg config.Settings, st isolation.Status, comps *completions.Pu
 	info.Modules = st.Manifest.Modules()
 	info.Runtime = runtimeLabel(cfg)
 	info.Docker.Version, info.Docker.OperatingSystem = st.Info.ServerVersion, st.Info.OperatingSystem
-	info.Limits = api.RuntimeLimits{
-		MemoryBytes: int64(cfg.Limits.Memory), CPUs: cfg.Limits.CPUs, PIDs: cfg.Limits.PIDs,
-		TmpBytes: int64(cfg.Limits.TmpSize), TimeoutSeconds: cfg.Limits.Timeout.Seconds(), LogBytes: int64(cfg.Limits.LogCap),
-		MaxFileBytes: int64(cfg.Uploads.MaxFile), MaxSpaceBytes: int64(cfg.Uploads.MaxSpace), Concurrency: cfg.Runs.Concurrency,
+	runtimeLimits := func(l config.Limits) api.RuntimeLimits {
+		return api.RuntimeLimits{
+			MemoryBytes: int64(l.Memory), CPUs: l.CPUs, PIDs: l.PIDs,
+			TmpBytes: int64(l.TmpSize), TimeoutSeconds: l.Timeout.Seconds(), LogBytes: int64(l.LogCap),
+			MaxFileBytes: int64(cfg.Uploads.MaxFile), MaxSpaceBytes: int64(cfg.Uploads.MaxSpace), Concurrency: cfg.Runs.Concurrency,
+		}
+	}
+	info.Limits = runtimeLimits(cfg.Limits.Of(cfg.Limits.DefaultSize))
+	if len(cfg.Limits.Sizes) > 0 {
+		info.DefaultSize, info.Sizes = cfg.Limits.DefaultSize, map[string]api.RuntimeLimits{}
+		for name := range cfg.Limits.Sizes {
+			info.Sizes[name] = runtimeLimits(cfg.Limits.Of(name))
+		}
 	}
 	if comps != nil {
 		info.Completions = comps.Ref(st.Completions)
@@ -549,4 +563,13 @@ func runLimits(cfg config.Settings) map[string]runs.RunLimits {
 		}
 	}
 	return out
+}
+
+// isolationLimits are a size's limits, as the backends take them.
+func isolationLimits(cfg config.Settings, l config.Limits) isolation.Limits {
+	return isolation.Limits{
+		MemoryBytes: int64(l.Memory), NanoCPUs: int64(l.CPUs * 1e9), PIDs: l.PIDs,
+		TmpfsBytes: int64(l.TmpSize), ShmBytes: int64(l.ShmSize), LogBytes: int64(l.LogCap),
+		StopGrace: cfg.Runs.StopGrace,
+	}
 }

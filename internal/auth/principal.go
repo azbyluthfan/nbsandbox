@@ -89,6 +89,13 @@ func newTokenPrincipal(id, client, name string, scopes []string) Principal {
 	return Principal{ID: id, Method: "oidc", Client: client, Name: name, scopes: slices.Compact(s)}
 }
 
+// TokenPrincipal is a bearer token's caller with these scopes, for other
+// packages' tests (a token's principal is otherwise made by the
+// authenticator).
+func TokenPrincipal(id string, scopes ...string) Principal {
+	return newTokenPrincipal(id, "", id, scopes)
+}
+
 type ctxKey struct{}
 
 // From returns the authenticated caller stored by the middleware.

@@ -153,7 +153,8 @@ func (e *executor) fetcherFor(ctx context.Context, r store.Run) (*isolation.Fetc
 	if err != nil {
 		return nil, err
 	}
-	ends := e.d.Now().Add(e.cfg.Timeout)
+	_, timeout := e.cfg.sizeOf(r.Size)
+	ends := e.d.Now().Add(timeout)
 	for _, n := range sortedKeys(creds) {
 		if c := creds[n]; !c.ExpiresAt.IsZero() && c.ExpiresAt.Before(ends) {
 			return nil, fmt.Errorf("%w: %q's credential expires at %s, before the run's time limit would end (%s)", ErrCredentialExpired,
@@ -162,7 +163,7 @@ func (e *executor) fetcherFor(ctx context.Context, r store.Run) (*isolation.Fetc
 	}
 	// The gateway token outlives the run's timeout a little: the run is
 	// stopped by then whatever happens.
-	return e.d.Data.Fetcher(ctx, r.ID, r.Owner, names, e.d.Now().Add(e.cfg.Timeout+5*time.Minute))
+	return e.d.Data.Fetcher(ctx, r.ID, r.Owner, names, e.d.Now().Add(timeout+5*time.Minute))
 }
 
 func sortedKeys[V any](m map[string]V) []string {

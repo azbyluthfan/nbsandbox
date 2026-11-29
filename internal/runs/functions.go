@@ -189,6 +189,8 @@ type InvokeRequest struct {
 	Environment string
 	// Credentials for names whose connection takes one per run.
 	Credentials map[string]connections.Credential
+	// Size is one of limits.sizes ("": the default).
+	Size string
 }
 
 // Invoke runs a published version: an ordinary run, with the version's
@@ -229,7 +231,7 @@ func (m *Manager) Invoke(ctx context.Context, owner, spaceID, name string, req I
 		return View{}, false, err
 	}
 	return m.submit(ctx, owner, spaceID, SubmitRequest{Notebook: fv.Notebook, IdempotencyKey: req.IdempotencyKey, Environment: req.Environment,
-		Credentials: req.Credentials},
+		Credentials: req.Credentials, Size: req.Size},
 		submission{notebook: nb, params: params, outputSchema: c, function: name, version: fv.Version, packageLock: fv.PackageLock,
 			connections: conns})
 }

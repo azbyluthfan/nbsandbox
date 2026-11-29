@@ -143,6 +143,26 @@ To add packages for every space of your deployment (for one space's own, see [pa
 
 Retention (`runs.retention`, 30 days) deletes old runs automatically. Raise `runs.concurrency` only together with memory.
 
+### Run sizes
+
+An operator can offer sizes a run chooses from, each setting what differs from `limits`:
+
+```yaml
+limits:
+  memory: 2GiB
+  cpus: 1
+  timeout: 10m
+  sizes:
+    small: {}                                       # the limits above
+    large: {memory: 8GiB, cpus: 4, timeout: 30m}
+  default_size: small
+```
+
+- **A run or function call names one:** `"size": "large"` in its request (REST and gRPC). Without one, it gets `default_size`, which needs no scope. Another size needs the scope `nbsandbox.size.<name>` (`403` without it; basic-auth users hold every size's). An unknown size is refused (`400`). `GET /v1/runtime` lists the sizes and their limits.
+- **The run records its size:** in its view and result (`size`), with that size's limits in its result and its usage chart, and in the compute view's reserved totals.
+- **Sessions** always use the default size.
+- **Capacity counts runs, not their size:** `runs.concurrency` is a number of runs. On Docker, size a worker for `runs.concurrency` runs of the largest size; on Kubernetes the scheduler places each run's Pod by its size's requests. Helm: `runs.sizes` and `runs.defaultSize`.
+
 ## Runbooks
 
 ### nbsandboxd down

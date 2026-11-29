@@ -3863,6 +3863,7 @@ type InvokeFunctionRequest struct {
 	// Credentials for names whose connection takes one per run, by name: never
 	// stored as data, returned or logged.
 	ConnectionCredentials map[string]*ConnectionCredential `protobuf:"bytes,8,rep,name=connection_credentials,json=connectionCredentials,proto3" json:"connection_credentials,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Size                  string                           `protobuf:"bytes,9,opt,name=size,proto3" json:"size,omitempty"` // one of limits.sizes ("": the default); another needs the scope nbsandbox.size.<name>
 	unknownFields         protoimpl.UnknownFields
 	sizeCache             protoimpl.SizeCache
 }
@@ -3953,6 +3954,13 @@ func (x *InvokeFunctionRequest) GetConnectionCredentials() map[string]*Connectio
 	return nil
 }
 
+func (x *InvokeFunctionRequest) GetSize() string {
+	if x != nil {
+		return x.Size
+	}
+	return ""
+}
+
 // A credential a run, session or call supplies for a per-run connection.
 type ConnectionCredential struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -4039,6 +4047,7 @@ type Run struct {
 	Environment   string `protobuf:"bytes,25,opt,name=environment,proto3" json:"environment,omitempty"` // the space environment the run read its names in
 	Worker        string `protobuf:"bytes,26,opt,name=worker,proto3" json:"worker,omitempty"`           // the worker that holds or held it ("" before one took it)
 	Owner         string `protobuf:"bytes,27,opt,name=owner,proto3" json:"owner,omitempty"`             // who started it (a caller ID)
+	Size          string `protobuf:"bytes,28,opt,name=size,proto3" json:"size,omitempty"`               // its size, one of limits.sizes ("" without sizes)
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4258,6 +4267,13 @@ func (x *Run) GetWorker() string {
 func (x *Run) GetOwner() string {
 	if x != nil {
 		return x.Owner
+	}
+	return ""
+}
+
+func (x *Run) GetSize() string {
+	if x != nil {
+		return x.Size
 	}
 	return ""
 }
@@ -6300,6 +6316,7 @@ type CreateRunRequest struct {
 	Environment    string                 `protobuf:"bytes,6,opt,name=environment,proto3" json:"environment,omitempty"` // the space environment to read names in ("": the default)
 	// Credentials for names whose connection takes one per run, by name.
 	ConnectionCredentials map[string]*ConnectionCredential `protobuf:"bytes,7,rep,name=connection_credentials,json=connectionCredentials,proto3" json:"connection_credentials,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Size                  string                           `protobuf:"bytes,8,opt,name=size,proto3" json:"size,omitempty"` // one of limits.sizes ("": the default); another needs the scope nbsandbox.size.<name>
 	unknownFields         protoimpl.UnknownFields
 	sizeCache             protoimpl.SizeCache
 }
@@ -6381,6 +6398,13 @@ func (x *CreateRunRequest) GetConnectionCredentials() map[string]*ConnectionCred
 		return x.ConnectionCredentials
 	}
 	return nil
+}
+
+func (x *CreateRunRequest) GetSize() string {
+	if x != nil {
+		return x.Size
+	}
+	return ""
 }
 
 type ListRunsRequest struct {
@@ -10414,7 +10438,7 @@ const file_nbsandbox_v1_nbsandbox_proto_rawDesc = "" +
 	"\aversion\x18\x03 \x01(\x05R\aversion\"K\n" +
 	"\x1aGetFunctionContractRequest\x12\x19\n" +
 	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\"\xeb\x03\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\"\xff\x03\n" +
 	"\x15InvokeFunctionRequest\x12\x19\n" +
 	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
@@ -10425,14 +10449,15 @@ const file_nbsandbox_v1_nbsandbox_proto_rawDesc = "" +
 	"\x0fidempotency_key\x18\x05 \x01(\tR\x0eidempotencyKey\x12!\n" +
 	"\fwait_seconds\x18\x06 \x01(\x05R\vwaitSeconds\x12 \n" +
 	"\venvironment\x18\a \x01(\tR\venvironment\x12u\n" +
-	"\x16connection_credentials\x18\b \x03(\v2>.nbsandbox.v1.InvokeFunctionRequest.ConnectionCredentialsEntryR\x15connectionCredentials\x1al\n" +
+	"\x16connection_credentials\x18\b \x03(\v2>.nbsandbox.v1.InvokeFunctionRequest.ConnectionCredentialsEntryR\x15connectionCredentials\x12\x12\n" +
+	"\x04size\x18\t \x01(\tR\x04size\x1al\n" +
 	"\x1aConnectionCredentialsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x128\n" +
 	"\x05value\x18\x02 \x01(\v2\".nbsandbox.v1.ConnectionCredentialR\x05value:\x028\x01\"g\n" +
 	"\x14ConnectionCredential\x12\x14\n" +
 	"\x05value\x18\x01 \x01(\tR\x05value\x129\n" +
 	"\n" +
-	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\xe1\a\n" +
+	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\xf5\a\n" +
 	"\x03Run\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\bspace_id\x18\x02 \x01(\tR\aspaceId\x12\x1a\n" +
@@ -10468,7 +10493,8 @@ const file_nbsandbox_v1_nbsandbox_proto_rawDesc = "" +
 	"waitingFor\x12 \n" +
 	"\venvironment\x18\x19 \x01(\tR\venvironment\x12\x16\n" +
 	"\x06worker\x18\x1a \x01(\tR\x06worker\x12\x14\n" +
-	"\x05owner\x18\x1b \x01(\tR\x05owner\"e\n" +
+	"\x05owner\x18\x1b \x01(\tR\x05owner\x12\x12\n" +
+	"\x04size\x18\x1c \x01(\tR\x04size\"e\n" +
 	"\x11DependencyWarning\x12\x16\n" +
 	"\x06module\x18\x01 \x01(\tR\x06module\x12\x17\n" +
 	"\x04cell\x18\x02 \x01(\x05H\x00R\x04cell\x88\x01\x01\x12\x16\n" +
@@ -10663,7 +10689,7 @@ const file_nbsandbox_v1_nbsandbox_proto_rawDesc = "" +
 	"index_gzip\x18\x02 \x01(\fR\tindexGzip\"B\n" +
 	"\x12RuntimeCompletions\x12\x16\n" +
 	"\x06sha256\x18\x01 \x01(\tR\x06sha256\x12\x14\n" +
-	"\x05bytes\x18\x02 \x01(\x03R\x05bytes\"\xd4\x03\n" +
+	"\x05bytes\x18\x02 \x01(\x03R\x05bytes\"\xe8\x03\n" +
 	"\x10CreateRunRequest\x12\x19\n" +
 	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x1a\n" +
 	"\bnotebook\x18\x02 \x01(\tR\bnotebook\x126\n" +
@@ -10673,7 +10699,8 @@ const file_nbsandbox_v1_nbsandbox_proto_rawDesc = "" +
 	"\x0fread_only_space\x18\x04 \x01(\bR\rreadOnlySpace\x12'\n" +
 	"\x0fidempotency_key\x18\x05 \x01(\tR\x0eidempotencyKey\x12 \n" +
 	"\venvironment\x18\x06 \x01(\tR\venvironment\x12p\n" +
-	"\x16connection_credentials\x18\a \x03(\v29.nbsandbox.v1.CreateRunRequest.ConnectionCredentialsEntryR\x15connectionCredentials\x1al\n" +
+	"\x16connection_credentials\x18\a \x03(\v29.nbsandbox.v1.CreateRunRequest.ConnectionCredentialsEntryR\x15connectionCredentials\x12\x12\n" +
+	"\x04size\x18\b \x01(\tR\x04size\x1al\n" +
 	"\x1aConnectionCredentialsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x128\n" +
 	"\x05value\x18\x02 \x01(\v2\".nbsandbox.v1.ConnectionCredentialR\x05value:\x028\x01\"\x8c\x02\n" +

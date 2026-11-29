@@ -412,6 +412,7 @@ message InvokeFunctionRequest {
   // Credentials for names whose connection takes one per run, by name: never
   // stored as data, returned or logged.
   map<string, ConnectionCredential> connection_credentials = 8;
+  string size = 9; // one of limits.sizes ("": the default); another needs the scope nbsandbox.size.<name>
 }
 
 // A credential a run, session or call supplies for a per-run connection.
@@ -495,6 +496,7 @@ message Run {
   string environment = 25; // the space environment the run read its names in
   string worker = 26; // the worker that holds or held it ("" before one took it)
   string owner = 27;  // who started it (a caller ID)
+  string size = 28;   // its size, one of limits.sizes ("" without sizes)
 }
 
 message DependencyWarning {
@@ -705,6 +707,7 @@ message CreateRunRequest {
   string environment = 6; // the space environment to read names in ("": the default)
   // Credentials for names whose connection takes one per run, by name.
   map<string, ConnectionCredential> connection_credentials = 7;
+  string size = 8; // one of limits.sizes ("": the default); another needs the scope nbsandbox.size.<name>
 }
 message ListRunsRequest {
   string space_id = 1;

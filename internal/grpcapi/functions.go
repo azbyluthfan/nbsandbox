@@ -130,7 +130,7 @@ func (s *server) InvokeFunction(ctx context.Context, req *connect.Request[pb.Inv
 	}
 	v, replay, err := s.d.Runs.Invoke(context.WithoutCancel(ctx), owner(ctx), m.SpaceId, m.Name, runs.InvokeRequest{
 		Version: int(m.Version), Parameters: params, IdempotencyKey: m.IdempotencyKey, Environment: m.Environment,
-		Credentials: credentials(m.ConnectionCredentials),
+		Credentials: credentials(m.ConnectionCredentials), Size: m.Size,
 	})
 	if err != nil {
 		return nil, s.toErr(err)
@@ -166,7 +166,7 @@ func (s *server) InvokeFunctionStream(ctx context.Context, req *connect.Request[
 	}
 	v, _, err := s.d.Runs.Invoke(context.WithoutCancel(ctx), owner(ctx), m.SpaceId, m.Name, runs.InvokeRequest{
 		Version: int(m.Version), Parameters: params, IdempotencyKey: m.IdempotencyKey, Environment: m.Environment,
-		Credentials: credentials(m.ConnectionCredentials),
+		Credentials: credentials(m.ConnectionCredentials), Size: m.Size,
 	})
 	if err != nil {
 		return s.toErr(err)

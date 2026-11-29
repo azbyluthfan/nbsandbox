@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -438,6 +439,22 @@ type Limits struct {
 	ShmSize Size          `yaml:"shm_size"`
 	LogCap  Size          `yaml:"log_cap"`
 	Timeout time.Duration `yaml:"timeout"`
+	// Sizes are what a run may choose per run (docs/plan-v0.6.md, V9): each
+	// overrides some of the limits above. Empty: one size, these limits.
+	Sizes map[string]RunSize `yaml:"sizes"`
+	// DefaultSize is the size of a run that names none, and of every
+	// session; it needs no scope. Required with sizes.
+	DefaultSize string `yaml:"default_size"`
+}
+
+// RunSize is one of limits.sizes: what it leaves out comes from limits.
+type RunSize struct {
+	Memory  Size          `yaml:"memory"`
+	CPUs    float64       `yaml:"cpus"`
+	PIDs    int64         `yaml:"pids"`
+	TmpSize Size          `yaml:"tmp_size"`
+	ShmSize Size          `yaml:"shm_size"`
+	Timeout time.Duration `yaml:"timeout"`
 }
 
 // Uploads are the storage limits.
@@ -526,6 +543,7 @@ func Default() Settings {
 		LogLevel:    "info",
 		Docker:      Docker{Image: "nbsandbox-runner:dev"},
 		Limits: Limits{
+			Sizes:   map[string]RunSize{},
 			Memory:  2 * GiB,
 			CPUs:    1,
 			PIDs:    256,
@@ -921,6 +939,25 @@ func (s Settings) Validate() error {
 	if s.Limits.Timeout < time.Second {
 		add("limits.timeout: must be at least 1s, got %s", s.Limits.Timeout)
 	}
+	switch {
+	case len(s.Limits.Sizes) == 0 && s.Limits.DefaultSize != "":
+		add("limits.default_size: there are no limits.sizes, got %q", s.Limits.DefaultSize)
+	case len(s.Limits.Sizes) > 0:
+		if _, ok := s.Limits.Sizes[s.Limits.DefaultSize]; !ok {
+			add("limits.default_size: must be one of limits.sizes, got %q", s.Limits.DefaultSize)
+		}
+		for name, z := range s.Limits.Sizes {
+			eff := s.Limits.Of(name)
+			switch {
+			case !sizeName.MatchString(name):
+				add("limits.sizes: a size's name has only a-z, 0-9, _ and -, starting with a letter (it is a scope's suffix), got %q", name)
+			case z.Memory < 0 || z.CPUs < 0 || z.PIDs < 0 || z.TmpSize < 0 || z.ShmSize < 0 || z.Timeout < 0:
+				add("limits.sizes.%s: limits can't be negative", name)
+			case eff.Memory < 128*MiB || eff.TmpSize >= eff.Memory || (z.Timeout != 0 && z.Timeout < time.Second):
+				add("limits.sizes.%s: memory at least 128MiB, tmp_size below it, timeout at least 1s", name)
+			}
+		}
+	}
 	if s.Uploads.MaxFile <= 0 || s.Uploads.MaxSpace < s.Uploads.MaxFile {
 		add("uploads: max_file must be positive and max_space at least max_file, got %s / %s", s.Uploads.MaxFile, s.Uploads.MaxSpace)
 	}
@@ -1112,4 +1149,36 @@ func ValidAllowedEntry(e string) error {
 		return fmt.Errorf("%q is not a host name, *.domain pattern or CIDR range", e)
 	}
 	return nil
+}
+
+// sizeName is a run size's name: a scope's suffix (nbsandbox.size.<name>).
+var sizeName = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,31}$`)
+
+// Of returns the limits of a size: limits, with what the size sets
+// instead. An unknown or empty name returns limits as they are.
+func (l Limits) Of(size string) Limits {
+	z, ok := l.Sizes[size]
+	if !ok {
+		return l
+	}
+	out := l
+	if z.Memory != 0 {
+		out.Memory = z.Memory
+	}
+	if z.CPUs != 0 {
+		out.CPUs = z.CPUs
+	}
+	if z.PIDs != 0 {
+		out.PIDs = z.PIDs
+	}
+	if z.TmpSize != 0 {
+		out.TmpSize = z.TmpSize
+	}
+	if z.ShmSize != 0 {
+		out.ShmSize = z.ShmSize
+	}
+	if z.Timeout != 0 {
+		out.Timeout = z.Timeout
+	}
+	return out
 }

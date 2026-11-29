@@ -21,6 +21,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/azbyluthfan/nbsandbox/internal/auth"
 	"github.com/azbyluthfan/nbsandbox/internal/blob"
 	"github.com/azbyluthfan/nbsandbox/internal/deps"
 	"github.com/azbyluthfan/nbsandbox/internal/isolation"
@@ -760,5 +761,57 @@ func TestRunLimits(t *testing.T) {
 	e.wait(t, "alice", a1, first.ID, true)
 	if _, _, err := e.m.Submit(ctx, "alice", a1, SubmitRequest{Notebook: "nb.ipynb"}); err != nil {
 		t.Fatalf("after her run ended: %v", err)
+	}
+}
+
+// Run sizes (docs/plan-v0.6.md, V9): the default without asking, another
+// with its scope, recorded with the run and given to the backend.
+func TestRunSizes(t *testing.T) {
+	small := Size{Limits: isolation.Limits{MemoryBytes: 256 << 20, NanoCPUs: 1e9}, Timeout: time.Minute}
+	large := Size{Limits: isolation.Limits{MemoryBytes: 1 << 30, NanoCPUs: 4e9}, Timeout: 3 * time.Minute}
+	e := newEnv(t, func(c *Config) { c.Sizes, c.DefaultSize = map[string]Size{"small": small, "large": large}, "small" })
+	var mu sync.Mutex
+	got := map[string]isolation.Limits{}
+	e.be.behave = func(ctx context.Context, spec isolation.RunSpec, out isolation.LineSink) (isolation.RunResult, error) {
+		mu.Lock()
+		got[spec.RunID] = spec.Limits
+		mu.Unlock()
+		return succeed(10*time.Millisecond)(ctx, spec, out)
+	}
+	ctx := context.Background()
+	sid := e.space(t, "alice")
+	submit := func(ctx context.Context, size string) (View, error) {
+		v, _, err := e.m.Submit(ctx, "alice", sid, SubmitRequest{Notebook: "nb.ipynb", Size: size, ReadOnlySpace: true})
+		return v, err
+	}
+	def, err := submit(ctx, "")
+	if err != nil || def.Size != "small" {
+		t.Fatalf("default: %+v %v", def.Size, err)
+	}
+	var ie *spaces.InvalidError
+	if _, err := submit(ctx, "huge"); !errors.As(err, &ie) || !strings.Contains(err.Error(), "large, small") {
+		t.Fatalf("unknown: %v", err)
+	}
+	var sf *ErrSizeForbidden
+	tok := auth.WithPrincipal(ctx, auth.TokenPrincipal("alice", auth.ScopeRuns))
+	if _, err := submit(tok, "large"); !errors.As(err, &sf) {
+		t.Fatalf("large without its scope: %v", err)
+	}
+	if v, err := submit(tok, "small"); err != nil || v.Size != "small" {
+		t.Fatalf("the default needs no scope: %v", err)
+	}
+	big, err := submit(auth.WithPrincipal(ctx, auth.TokenPrincipal("alice", auth.ScopeRuns, ScopeSizePrefix+"large")), "large")
+	if err != nil || big.Size != "large" {
+		t.Fatalf("large with its scope: %v", err)
+	}
+	e.wait(t, "alice", sid, def.ID, true)
+	e.wait(t, "alice", sid, big.ID, true)
+	mu.Lock()
+	defer mu.Unlock()
+	if got[def.ID].MemoryBytes != small.Limits.MemoryBytes || got[big.ID].MemoryBytes != large.Limits.MemoryBytes || got[big.ID].NanoCPUs != 4e9 {
+		t.Fatalf("limits given: %+v", got)
+	}
+	if u, err := e.m.Usage(ctx, "alice", sid, big.ID); err != nil || u.Limits.MemoryBytes != large.Limits.MemoryBytes {
+		t.Fatalf("usage limits: %+v %v", u.Limits, err)
 	}
 }

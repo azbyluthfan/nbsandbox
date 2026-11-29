@@ -47,6 +47,7 @@ type activeRun struct {
 	cancel  context.CancelCauseFunc
 	spaceID string
 	token   int64
+	size    string
 }
 
 func newExecutor(c *core) *executor {
@@ -160,7 +161,7 @@ func (e *executor) worker() {
 		// Registered before the run is marked running, so a cancel always
 		// finds it.
 		e.mu.Lock()
-		e.active[r.ID] = &activeRun{cancel: cancel, spaceID: r.SpaceID, token: r.Token}
+		e.active[r.ID] = &activeRun{cancel: cancel, spaceID: r.SpaceID, token: r.Token, size: r.Size}
 		e.mu.Unlock()
 		e.updateMetrics()
 
@@ -313,7 +314,8 @@ func (e *executor) execute(runCtx context.Context, r store.Run) {
 		shipped = e.shipLog(ctx, r, hub)
 	}
 
-	tctx, cancel := context.WithTimeoutCause(runCtx, e.cfg.Timeout, ErrTimeout)
+	limits, timeout := e.cfg.sizeOf(r.Size)
+	tctx, cancel := context.WithTimeoutCause(runCtx, timeout, ErrTimeout)
 	defer cancel()
 	// Disk: the run can write to its own folder (and to the space, unless it
 	// sees it read-only). Quotas are checked by nbsandboxd, not the
@@ -342,7 +344,7 @@ func (e *executor) execute(runCtx context.Context, r store.Run) {
 	res, runErr = e.d.Backend.Run(tctx, isolation.RunSpec{
 		RunID: r.ID, SpaceID: r.SpaceID, Notebook: r.Notebook,
 		SpaceDir: spaceDir, SpaceReadOnly: !r.WritesSpace, RunDir: e.d.Spaces.RunPath(r.SpaceID, r.ID),
-		Image: e.cfg.Image, Runtime: e.cfg.Runtime, Limits: e.cfg.Limits, MaxOutputBytes: e.cfg.MaxOutput,
+		Image: e.cfg.Image, Runtime: e.cfg.Runtime, Limits: limits, MaxOutputBytes: e.cfg.MaxOutput,
 		OutputMode: r.OutputMode, DiskBytes: e.diskAllowance(ctx, r.SpaceID), PackagesDir: pkgDir,
 		Fetcher: fetcher,
 	}, hub)
@@ -373,7 +375,8 @@ func (e *executor) finish(ctx context.Context, r store.Run, started time.Time, t
 		log.Warn("delete the run's credentials (the cleanup removes them)", "error", err)
 	}
 	ws := e.readStatus(ctx, r)
-	out := Classify(Evidence{Cause: cause, BackendErr: runErr, Result: res, Status: ws, MemoryLimit: e.cfg.Limits.MemoryBytes})
+	limits, _ := e.cfg.sizeOf(r.Size)
+	out := Classify(Evidence{Cause: cause, BackendErr: runErr, Result: res, Status: ws, MemoryLimit: limits.MemoryBytes})
 	if out.Status == StatusCancelled {
 		if cur, err := e.d.DB.RunByID(ctx, r.ID); err == nil {
 			r.CancelledBy, r.CancelReason = cur.CancelledBy, cur.CancelReason

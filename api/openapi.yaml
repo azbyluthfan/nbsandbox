@@ -1089,6 +1089,7 @@ paths:
                 parameters: { $ref: "#/components/schemas/Parameters" }
                 environment: { type: string, description: "The space environment the function's connection names are read in (default: the space's default). It must bind every name the version reads, with connections of the same types." }
                 connection_credentials: { $ref: "#/components/schemas/ConnectionCredentials" }
+                size: { type: string, description: "One of the sizes GET /v1/runtime lists (default: default_size); another than the default needs the scope nbsandbox.size.<name> (403 without it)" }
       responses:
         "200":
           description: |
@@ -1142,6 +1143,7 @@ paths:
                 parameters: { $ref: "#/components/schemas/Parameters" }
                 environment: { type: string, description: "The space environment the function's connection names are read in (default: the space's default). It must bind every name the version reads, with connections of the same types." }
                 connection_credentials: { $ref: "#/components/schemas/ConnectionCredentials" }
+                size: { type: string, description: "One of the sizes GET /v1/runtime lists (default: default_size); another than the default needs the scope nbsandbox.size.<name> (403 without it)" }
       responses:
         "200":
           description: With wait, the result; or a replay of an earlier request with the same Idempotency-Key (the run)
@@ -1320,6 +1322,7 @@ paths:
                   type: string
                   description: "The space environment the notebook reads its connections' names in (dev, prod...). Default: the space's default environment."
                 connection_credentials: { $ref: "#/components/schemas/ConnectionCredentials" }
+                size: { type: string, description: "One of the sizes GET /v1/runtime lists (default: default_size); another than the default needs the scope nbsandbox.size.<name> (403 without it)" }
       responses:
         "201": { description: Queued, content: { application/json: { schema: { $ref: "#/components/schemas/Run" } } } }
         "200": { description: Replay of an earlier request with the same Idempotency-Key, content: { application/json: { schema: { $ref: "#/components/schemas/Run" } } } }
@@ -2434,6 +2437,7 @@ components:
         version: { type: integer, description: The function version, for an invocation }
         read_only_space: { type: boolean, description: The run sees the space (or the function's bundle) read-only }
         environment: { type: string, description: "The space environment the run read its connections' names in; absent if the space binds none" }
+        size: { type: string, description: "Its size, one of limits.sizes (absent without sizes)" }
         worker: { type: string, description: "The worker that holds or held the run (GET /v1/workers); absent before one took it" }
         parameters: { $ref: "#/components/schemas/Parameters" }
         status: { $ref: "#/components/schemas/RunStatus" }
@@ -2563,6 +2567,7 @@ components:
         rendered: { type: boolean }
         partial: { type: boolean, description: output.ipynb holds the cells that completed }
         log_truncated: { type: boolean }
+        size: { type: string, description: "The run's size, one of limits.sizes (absent without sizes)" }
         dependency_warnings: { type: array, items: { $ref: "#/components/schemas/DependencyWarning" } }
         usage:
           type: object
@@ -2604,7 +2609,9 @@ components:
         packages: { type: object, additionalProperties: { type: string }, description: Distribution name → version }
         modules: { type: array, items: { type: string }, description: "Top-level module names a notebook can import (standard library, installed packages, nbsandbox)" }
         runtime: { type: string }
-        limits: { type: object }
+        limits: { type: object, description: "The default size's limits, or every run's without sizes" }
+        sizes: { type: object, additionalProperties: { type: object }, description: "The sizes a run may choose (limits.sizes), each with its limits; another than default_size needs the scope nbsandbox.size.<name>" }
+        default_size: { type: string }
         docker:
           type: object
           properties:

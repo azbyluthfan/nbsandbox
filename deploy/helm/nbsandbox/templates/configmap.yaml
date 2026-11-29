@@ -26,6 +26,10 @@ data:
       memory: {{ .Values.runs.memory | quote }}
       cpus: {{ .Values.runs.cpus }}
       timeout: {{ .Values.runs.timeout | quote }}
+      {{- with .Values.runs.sizes }}
+      sizes: {{ toJson . }}
+      default_size: {{ required "runs.defaultSize is required with runs.sizes" $.Values.runs.defaultSize | quote }}
+      {{- end }}
     uploads:
       max_file: {{ .Values.uploads.maxFile | quote }}
       max_space: {{ .Values.uploads.maxSpace | quote }}
