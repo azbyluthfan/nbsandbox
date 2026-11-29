@@ -152,6 +152,18 @@ func (s *server) CreateConnection(ctx context.Context, req *connect.Request[pb.C
 	return connect.NewResponse(toConnection(v)), nil
 }
 
+// ListDefinedConnections implements ConnectionService.
+func (s *server) ListDefinedConnections(context.Context, *connect.Request[pb.ListDefinedConnectionsRequest]) (*connect.Response[pb.ListDefinedConnectionsResponse], error) {
+	if err := s.connectionsOn(); err != nil {
+		return nil, err
+	}
+	out := &pb.ListDefinedConnectionsResponse{}
+	for _, d := range s.d.Connections.ListDefined() {
+		out.Items = append(out.Items, &pb.DefinedConnection{Name: d.Name, Type: d.Type, Url: d.URL})
+	}
+	return connect.NewResponse(out), nil
+}
+
 // ListConnections implements ConnectionService.
 func (s *server) ListConnections(ctx context.Context, _ *connect.Request[pb.ListConnectionsRequest]) (*connect.Response[pb.ListConnectionsResponse], error) {
 	if err := s.connectionsOn(); err != nil {

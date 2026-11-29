@@ -935,6 +935,9 @@ message AdminEndSessionRequest {
 service ConnectionService {
   rpc CreateConnection(CreateConnectionRequest) returns (Connection);
   rpc ListConnections(ListConnectionsRequest) returns (ListConnectionsResponse);
+  // The operator's connections (connections.defined): what a space's owner
+  // may declare a name as, with the type defined:<name>.
+  rpc ListDefinedConnections(ListDefinedConnectionsRequest) returns (ListDefinedConnectionsResponse);
   // A connection, with where it is bound.
   rpc GetConnection(GetConnectionRequest) returns (Connection);
   // Rename it, replace its settings, or replace its secret.
@@ -990,6 +993,15 @@ message Connection {
   repeated ConnectionUse used_by = 8; // GetConnection only
 }
 message ListConnectionsRequest {}
+message ListDefinedConnectionsRequest {}
+message ListDefinedConnectionsResponse {
+  repeated DefinedConnection items = 1;
+}
+message DefinedConnection {
+  string name = 1;
+  string type = 2; // http
+  string url = 3;
+}
 message ListConnectionsResponse {
   repeated Connection items = 1;
 }

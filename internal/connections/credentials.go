@@ -146,9 +146,9 @@ func (s *Service) SealCredentials(ctx context.Context, subject, owner string, na
 func (s *Service) PerRunNames(ctx context.Context, owner string, names map[string]string) ([]string, error) {
 	var out []string
 	for name, id := range names {
-		c, err := s.d.DB.ConnectionByID(ctx, id)
-		if err != nil || c.Owner != owner {
-			return nil, fmt.Errorf("%w: %q's connection no longer exists", ErrUnavailable, name)
+		c, err := s.connectionFor(ctx, owner, name, id)
+		if err != nil {
+			return nil, err
 		}
 		var settings map[string]any
 		if err := json.Unmarshal([]byte(c.Settings), &settings); err != nil {

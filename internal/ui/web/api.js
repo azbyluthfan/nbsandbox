@@ -225,6 +225,11 @@ export class Api {
     return this.request("GET", "/connections").then((d) => d.items);
   }
 
+  /** The operator's connections: what a space's owner may declare a name as (`defined:<name>`). */
+  definedConnections() {
+    return this.request("GET", "/connections/defined").then((d) => d.items);
+  }
+
   createConnection(body) {
     return this.request("POST", "/connections", body);
   }

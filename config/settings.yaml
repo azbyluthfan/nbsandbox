@@ -223,6 +223,14 @@ connections:
   fetcher_image: nbsandbox-fetcher:dev  # NBSANDBOX_FETCHER_IMAGE: reads a run's sources (make fetcher-image)
   fetcher_memory: 1GiB              # each fetcher's limits, beside its run's; DuckDB spills past 3/4 of it
   fetcher_cpus: 1
+  # Connections the operator defines for every space (docs/connections.md):
+  # http with credential per_run only. They hold no secret: each run,
+  # session or call supplies its own; their URL is pinned here. An owner
+  # declares a space's name as one with the type defined:<name>.
+  defined: []
+  #   - name: events
+  #     type: http
+  #     settings: {url: "https://api.internal/v1/", credential: per_run}
 
 # Who may call the API (docs/auth.md). Basic auth uses users_file; bearer
 # tokens come from an OpenID Connect provider. Spaces belong to the caller's ID.

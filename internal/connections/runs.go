@@ -62,6 +62,14 @@ func (s *Service) Resolve(ctx context.Context, caller, spaceID, environment stri
 	for n, id := range b[env] {
 		out[n] = id
 	}
+	for n, typ := range sn.Names { // the operator's connections: the same for everyone
+		if definedName(typ) != "" && (only == nil || slices.Contains(only, n)) {
+			if _, ok := s.definedSettings(typ); !ok {
+				return "", nil, fmt.Errorf("%w: %q is the operator's connection %s, which this nbsandbox no longer defines", ErrUnavailable, n, typ)
+			}
+			out[n] = typ
+		}
+	}
 	return env, out, nil
 }
 
@@ -75,6 +83,10 @@ func (s *Service) Declared(ctx context.Context, spaceID string) (map[string]stri
 func (s *Service) Types(ctx context.Context, owner string, names map[string]string) (map[string]string, error) {
 	out := make(map[string]string, len(names))
 	for name, id := range names {
+		if definedName(id) != "" {
+			out[name] = id // declared, and versions record, the type defined:<name>
+			continue
+		}
 		c, err := s.d.DB.ConnectionByID(ctx, id)
 		if err != nil || c.Owner != owner {
 			return nil, fmt.Errorf("%w: %q's connection no longer exists", ErrUnavailable, name)
@@ -176,9 +188,9 @@ func (s *Service) Fetcher(ctx context.Context, runID, owner string, names map[st
 	}
 	sort.Strings(keys)
 	for _, name := range keys {
-		c, err := s.d.DB.ConnectionByID(ctx, names[name])
-		if err != nil || c.Owner != owner {
-			return nil, fmt.Errorf("%w: %q's connection no longer exists", ErrUnavailable, name)
+		c, err := s.connectionFor(ctx, owner, name, names[name])
+		if err != nil {
+			return nil, err
 		}
 		if !served[c.Type] {
 			continue
@@ -343,4 +355,22 @@ func hostPort(raw string) string {
 		p = "80"
 	}
 	return net.JoinHostPort(strings.ToLower(u.Hostname()), p)
+}
+
+// connectionFor is the connection a run's name resolved to: one of owner's,
+// or the operator's (settings from connections.defined, no secret).
+func (s *Service) connectionFor(ctx context.Context, owner, name, id string) (store.Connection, error) {
+	if definedName(id) != "" {
+		st, ok := s.definedSettings(id)
+		if !ok {
+			return store.Connection{}, fmt.Errorf("%w: %q is the operator's connection %s, which this nbsandbox no longer defines", ErrUnavailable, name, id)
+		}
+		b, _ := json.Marshal(st)
+		return store.Connection{ID: id, Type: TypeHTTP, Settings: string(b), SecretMode: store.SecretNone}, nil
+	}
+	c, err := s.d.DB.ConnectionByID(ctx, id)
+	if err != nil || c.Owner != owner {
+		return store.Connection{}, fmt.Errorf("%w: %q's connection no longer exists", ErrUnavailable, name)
+	}
+	return c, nil
 }

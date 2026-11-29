@@ -716,6 +716,38 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /v1/connections/defined:
+    get:
+      security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.read] }]
+      tags: [connections]
+      summary: The operator's connections
+      description: |
+        Connections the operator defines for every space (connections.defined):
+        http, credential per_run, their URL pinned in settings. A space's owner
+        declares a name as one with the type `defined:<name>`; members bind
+        nothing for it, and each run, session or call supplies its own
+        credential.
+      responses:
+        "200":
+          description: By name
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [name, type, url]
+                      properties:
+                        name: { type: string }
+                        type: { type: string, enum: [http] }
+                        url: { type: string }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /v1/connections/{connection_id}:
     parameters:
       - $ref: "#/components/parameters/ConnectionID"
@@ -855,7 +887,7 @@ paths:
               properties:
                 default_environment: { type: string }
                 environments: { type: array, items: { type: string } }
-                names: { type: object, description: "name -> connection type", additionalProperties: { type: string } }
+                names: { type: object, description: "name -> connection type, or defined:<name> for one of the operator's connections (GET /v1/connections/defined), which nobody binds", additionalProperties: { type: string } }
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/SpaceNames" } } } }
         "400": { $ref: "#/components/responses/BadRequest" }
@@ -1990,7 +2022,7 @@ components:
       properties:
         default_environment: { type: string }
         environments: { type: array, items: { type: string } }
-        names: { type: object, description: "name -> connection type", additionalProperties: { type: string } }
+        names: { type: object, description: "name -> connection type, or defined:<name> for one of the operator's connections (GET /v1/connections/defined), which nobody binds", additionalProperties: { type: string } }
         bound:
           type: object
           description: "principal -> environment -> the names they have bound (never to which connection)"

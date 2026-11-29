@@ -219,6 +219,19 @@ type Connections struct {
 	// quarters of the memory and spills the rest to /tmp.
 	FetcherMemory Size    `yaml:"fetcher_memory"`
 	FetcherCPUs   float64 `yaml:"fetcher_cpus"`
+	// Defined are connections the operator defines for every space
+	// (docs/plan-v0.6.md, V5): their URL is pinned here, they hold no
+	// secret, and each run, session or call supplies its own credential.
+	// A space's owner declares a name as one with the type "defined:<name>".
+	Defined []DefinedConnection `yaml:"defined"`
+}
+
+// DefinedConnection is a connection the operator defines: an http one with
+// credential per_run (checked when nbsandboxd starts).
+type DefinedConnection struct {
+	Name     string         `yaml:"name"`
+	Type     string         `yaml:"type"`
+	Settings map[string]any `yaml:"settings"`
 }
 
 // Gateway configures how runs reach the egress gateway.
@@ -538,7 +551,8 @@ func Default() Settings {
 			WriteBack: 5 * time.Minute, MaxMessage: 2 * MiB, Retention: 7 * 24 * time.Hour, Listen: ":8091"},
 		Connections: Connections{Enabled: false, Allowed: []string{}, Secrets: ConnectionSecrets{Provider: SecretsBuiltin,
 			Vault: VaultSettings{Mount: "secret", Prefix: "nbsandbox/connections", AuthMount: "kubernetes", References: []string{}}},
-			Gateway: Gateway{Address: "nbsandbox-gateway:3128"}, FetcherImage: "nbsandbox-fetcher:dev", FetcherMemory: GiB, FetcherCPUs: 1},
+			Gateway: Gateway{Address: "nbsandbox-gateway:3128"}, FetcherImage: "nbsandbox-fetcher:dev", FetcherMemory: GiB, FetcherCPUs: 1,
+			Defined: []DefinedConnection{}},
 		UI: UI{Enabled: false, Listen: "127.0.0.1:8090", Auth: "none",
 			Session: UISession{Idle: time.Hour, Max: 12 * time.Hour},
 			OIDC: UIOIDC{Scopes: []string{"openid", "profile", auth.ScopeRead, auth.ScopeSpacesWrite, auth.ScopeFilesWrite,

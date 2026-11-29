@@ -229,6 +229,9 @@ const (
 	// ConnectionServiceListConnectionsProcedure is the fully-qualified name of the ConnectionService's
 	// ListConnections RPC.
 	ConnectionServiceListConnectionsProcedure = "/nbsandbox.v1.ConnectionService/ListConnections"
+	// ConnectionServiceListDefinedConnectionsProcedure is the fully-qualified name of the
+	// ConnectionService's ListDefinedConnections RPC.
+	ConnectionServiceListDefinedConnectionsProcedure = "/nbsandbox.v1.ConnectionService/ListDefinedConnections"
 	// ConnectionServiceGetConnectionProcedure is the fully-qualified name of the ConnectionService's
 	// GetConnection RPC.
 	ConnectionServiceGetConnectionProcedure = "/nbsandbox.v1.ConnectionService/GetConnection"
@@ -2224,6 +2227,9 @@ func (UnimplementedSessionServiceHandler) SessionChannel(context.Context, *conne
 type ConnectionServiceClient interface {
 	CreateConnection(context.Context, *connect.Request[v1.CreateConnectionRequest]) (*connect.Response[v1.Connection], error)
 	ListConnections(context.Context, *connect.Request[v1.ListConnectionsRequest]) (*connect.Response[v1.ListConnectionsResponse], error)
+	// The operator's connections (connections.defined): what a space's owner
+	// may declare a name as, with the type defined:<name>.
+	ListDefinedConnections(context.Context, *connect.Request[v1.ListDefinedConnectionsRequest]) (*connect.Response[v1.ListDefinedConnectionsResponse], error)
 	// A connection, with where it is bound.
 	GetConnection(context.Context, *connect.Request[v1.GetConnectionRequest]) (*connect.Response[v1.Connection], error)
 	// Rename it, replace its settings, or replace its secret.
@@ -2262,6 +2268,12 @@ func NewConnectionServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			httpClient,
 			baseURL+ConnectionServiceListConnectionsProcedure,
 			connect.WithSchema(connectionServiceMethods.ByName("ListConnections")),
+			connect.WithClientOptions(opts...),
+		),
+		listDefinedConnections: connect.NewClient[v1.ListDefinedConnectionsRequest, v1.ListDefinedConnectionsResponse](
+			httpClient,
+			baseURL+ConnectionServiceListDefinedConnectionsProcedure,
+			connect.WithSchema(connectionServiceMethods.ByName("ListDefinedConnections")),
 			connect.WithClientOptions(opts...),
 		),
 		getConnection: connect.NewClient[v1.GetConnectionRequest, v1.Connection](
@@ -2311,15 +2323,16 @@ func NewConnectionServiceClient(httpClient connect.HTTPClient, baseURL string, o
 
 // connectionServiceClient implements ConnectionServiceClient.
 type connectionServiceClient struct {
-	createConnection    *connect.Client[v1.CreateConnectionRequest, v1.Connection]
-	listConnections     *connect.Client[v1.ListConnectionsRequest, v1.ListConnectionsResponse]
-	getConnection       *connect.Client[v1.GetConnectionRequest, v1.Connection]
-	updateConnection    *connect.Client[v1.UpdateConnectionRequest, v1.Connection]
-	deleteConnection    *connect.Client[v1.GetConnectionRequest, v1.DeleteConnectionResponse]
-	getSpaceConnections *connect.Client[v1.GetSpaceConnectionsRequest, v1.SpaceConnections]
-	setSpaceConnections *connect.Client[v1.SetSpaceConnectionsRequest, v1.SpaceConnections]
-	getSpaceNames       *connect.Client[v1.GetSpaceNamesRequest, v1.SpaceNames]
-	setSpaceNames       *connect.Client[v1.SetSpaceNamesRequest, v1.SpaceNames]
+	createConnection       *connect.Client[v1.CreateConnectionRequest, v1.Connection]
+	listConnections        *connect.Client[v1.ListConnectionsRequest, v1.ListConnectionsResponse]
+	listDefinedConnections *connect.Client[v1.ListDefinedConnectionsRequest, v1.ListDefinedConnectionsResponse]
+	getConnection          *connect.Client[v1.GetConnectionRequest, v1.Connection]
+	updateConnection       *connect.Client[v1.UpdateConnectionRequest, v1.Connection]
+	deleteConnection       *connect.Client[v1.GetConnectionRequest, v1.DeleteConnectionResponse]
+	getSpaceConnections    *connect.Client[v1.GetSpaceConnectionsRequest, v1.SpaceConnections]
+	setSpaceConnections    *connect.Client[v1.SetSpaceConnectionsRequest, v1.SpaceConnections]
+	getSpaceNames          *connect.Client[v1.GetSpaceNamesRequest, v1.SpaceNames]
+	setSpaceNames          *connect.Client[v1.SetSpaceNamesRequest, v1.SpaceNames]
 }
 
 // CreateConnection calls nbsandbox.v1.ConnectionService.CreateConnection.
@@ -2330,6 +2343,11 @@ func (c *connectionServiceClient) CreateConnection(ctx context.Context, req *con
 // ListConnections calls nbsandbox.v1.ConnectionService.ListConnections.
 func (c *connectionServiceClient) ListConnections(ctx context.Context, req *connect.Request[v1.ListConnectionsRequest]) (*connect.Response[v1.ListConnectionsResponse], error) {
 	return c.listConnections.CallUnary(ctx, req)
+}
+
+// ListDefinedConnections calls nbsandbox.v1.ConnectionService.ListDefinedConnections.
+func (c *connectionServiceClient) ListDefinedConnections(ctx context.Context, req *connect.Request[v1.ListDefinedConnectionsRequest]) (*connect.Response[v1.ListDefinedConnectionsResponse], error) {
+	return c.listDefinedConnections.CallUnary(ctx, req)
 }
 
 // GetConnection calls nbsandbox.v1.ConnectionService.GetConnection.
@@ -2371,6 +2389,9 @@ func (c *connectionServiceClient) SetSpaceNames(ctx context.Context, req *connec
 type ConnectionServiceHandler interface {
 	CreateConnection(context.Context, *connect.Request[v1.CreateConnectionRequest]) (*connect.Response[v1.Connection], error)
 	ListConnections(context.Context, *connect.Request[v1.ListConnectionsRequest]) (*connect.Response[v1.ListConnectionsResponse], error)
+	// The operator's connections (connections.defined): what a space's owner
+	// may declare a name as, with the type defined:<name>.
+	ListDefinedConnections(context.Context, *connect.Request[v1.ListDefinedConnectionsRequest]) (*connect.Response[v1.ListDefinedConnectionsResponse], error)
 	// A connection, with where it is bound.
 	GetConnection(context.Context, *connect.Request[v1.GetConnectionRequest]) (*connect.Response[v1.Connection], error)
 	// Rename it, replace its settings, or replace its secret.
@@ -2405,6 +2426,12 @@ func NewConnectionServiceHandler(svc ConnectionServiceHandler, opts ...connect.H
 		ConnectionServiceListConnectionsProcedure,
 		svc.ListConnections,
 		connect.WithSchema(connectionServiceMethods.ByName("ListConnections")),
+		connect.WithHandlerOptions(opts...),
+	)
+	connectionServiceListDefinedConnectionsHandler := connect.NewUnaryHandler(
+		ConnectionServiceListDefinedConnectionsProcedure,
+		svc.ListDefinedConnections,
+		connect.WithSchema(connectionServiceMethods.ByName("ListDefinedConnections")),
 		connect.WithHandlerOptions(opts...),
 	)
 	connectionServiceGetConnectionHandler := connect.NewUnaryHandler(
@@ -2455,6 +2482,8 @@ func NewConnectionServiceHandler(svc ConnectionServiceHandler, opts ...connect.H
 			connectionServiceCreateConnectionHandler.ServeHTTP(w, r)
 		case ConnectionServiceListConnectionsProcedure:
 			connectionServiceListConnectionsHandler.ServeHTTP(w, r)
+		case ConnectionServiceListDefinedConnectionsProcedure:
+			connectionServiceListDefinedConnectionsHandler.ServeHTTP(w, r)
 		case ConnectionServiceGetConnectionProcedure:
 			connectionServiceGetConnectionHandler.ServeHTTP(w, r)
 		case ConnectionServiceUpdateConnectionProcedure:
@@ -2484,6 +2513,10 @@ func (UnimplementedConnectionServiceHandler) CreateConnection(context.Context, *
 
 func (UnimplementedConnectionServiceHandler) ListConnections(context.Context, *connect.Request[v1.ListConnectionsRequest]) (*connect.Response[v1.ListConnectionsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nbsandbox.v1.ConnectionService.ListConnections is not implemented"))
+}
+
+func (UnimplementedConnectionServiceHandler) ListDefinedConnections(context.Context, *connect.Request[v1.ListDefinedConnectionsRequest]) (*connect.Response[v1.ListDefinedConnectionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nbsandbox.v1.ConnectionService.ListDefinedConnections is not implemented"))
 }
 
 func (UnimplementedConnectionServiceHandler) GetConnection(context.Context, *connect.Request[v1.GetConnectionRequest]) (*connect.Response[v1.Connection], error) {

@@ -29,6 +29,7 @@ export const TYPES = {
     fields: [["url", "URL (notebooks call paths under it)", "the API's base URL, with https"],
       ["auth", "Auth (header, basic, oauth2 or none)", "header"],
       ["auth_header", "Header (auth header)", "Authorization"], ["auth_prefix", "Prefix (auth header)", "Bearer "],
+      ["credential", "Credential (stored, or per_run: each run supplies its own; auth header, no secret)", "stored"],
       ["user", "User (auth basic)"], ["token_url", "Token URL (auth oauth2)"], ["client_id", "Client ID (auth oauth2)"],
       ["scope", "Scope (auth oauth2, optional)"], ["audience", "Audience (auth oauth2, optional)"],
       ["ca", "CA certificates (PEM; optional, for https, trusted beside the system's)", "-----BEGIN CERTIFICATE-----", "pem"]] },
@@ -242,18 +243,24 @@ export function spaceConnectionsSection(api, space, role, onConnections) {
   const section = el("section", { class: "section space-connections", hidden: true });
   let model; // {default, envs: [names], names: {name: type}, cells: {env: {name: connId}}}
   let conns = [];
+  let defined = []; // the operator's connections: declared as defined:<name>, bound by nobody
+  const isDefined = (type) => (type || "").startsWith("defined:");
+  const typeLabel = (type) => isDefined(type) ? `Operator's: ${type.slice(8)}` : (TYPES[type] || { label: type }).label;
   const draw = () => {
     const names = Object.keys(model.names).sort();
-    const opts = (env, name) => el("select", { "aria-label": `${name} in ${env}`, onchange: (e) => { model.cells[env][name] = e.target.value; draw(); } },
-      el("option", { value: "" }, "—"),
-      conns.filter((c) => c.type === model.names[name]).map((c) => el("option", { value: c.id, selected: model.cells[env][name] === c.id }, c.name)));
+    const opts = (env, name) => isDefined(model.names[name])
+      ? el("span", { class: "muted", title: "The operator's connection: nothing to choose; each run supplies its own credential" }, "the operator's")
+      : el("select", { "aria-label": `${name} in ${env}`, onchange: (e) => { model.cells[env][name] = e.target.value; draw(); } },
+        el("option", { value: "" }, "—"),
+        conns.filter((c) => c.type === model.names[name]).map((c) => el("option", { value: c.id, selected: model.cells[env][name] === c.id }, c.name)));
     const typeCell = (name) => owner
       ? el("select", { "aria-label": `${name}'s type`, onchange: (e) => {
         model.names[name] = e.target.value;
         for (const env of model.envs) delete model.cells[env][name]; // connections of the old type
         draw();
-      } }, Object.entries(TYPES).map(([k, t]) => el("option", { value: k, selected: model.names[name] === k }, t.label)))
-      : el("span", { class: "muted" }, (TYPES[model.names[name]] || { label: model.names[name] }).label);
+      } }, Object.entries(TYPES).map(([k, t]) => el("option", { value: k, selected: model.names[name] === k }, t.label)),
+      defined.map((d) => el("option", { value: `defined:${d.name}`, selected: model.names[name] === `defined:${d.name}` }, typeLabel(`defined:${d.name}`))))
+      : el("span", { class: "muted" }, typeLabel(model.names[name]));
     // Rows are names, columns environments: say so, and show the
     // environments as the lowercase names they are (the table's headings
     // are uppercase), with which one is the default.
@@ -292,14 +299,14 @@ export function spaceConnectionsSection(api, space, role, onConnections) {
     };
     // What this caller's runs still need: a run needs every name bound in
     // the environment it uses. Saving with gaps is allowed.
-    const missing = model.envs.flatMap((env) => names.filter((n) => !model.cells[env][n]).map((n) => `${n} in ${env}`));
+    const missing = model.envs.flatMap((env) => names.filter((n) => !isDefined(model.names[n]) && !model.cells[env][n]).map((n) => `${n} in ${env}`));
     const why = missing.length ? `Your runs need a connection for ${missing.slice(0, 3).join(", ")}${missing.length > 3 ? ", …" : ""}.` : "";
     const save = el("button", { type: "button" }, icon("save"), "Save");
     save.addEventListener("click", async () => {
       const environments = {};
       for (const env of model.envs) {
         environments[env] = {};
-        for (const [n, id] of Object.entries(model.cells[env])) if (id && model.names[n]) environments[env][n] = id;
+        for (const [n, id] of Object.entries(model.cells[env])) if (id && model.names[n] && !isDefined(model.names[n])) environments[env][n] = id;
       }
       save.disabled = true;
       try {
@@ -333,8 +340,10 @@ export function spaceConnectionsSection(api, space, role, onConnections) {
   };
   const load = async () => {
     try {
-      const [sn, sc, list] = await Promise.all([api.spaceNames(space), api.spaceConnections(space), api.connections()]);
+      const [sn, sc, list, ops] = await Promise.all([api.spaceNames(space), api.spaceConnections(space), api.connections(),
+        api.definedConnections().catch(() => [])]);
       conns = list;
+      defined = ops;
       const envs = [...(sn.environments || [])];
       const cells = {};
       for (const env of envs) {

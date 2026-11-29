@@ -105,6 +105,15 @@ func (a *API) listConnections(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusOK, map[string]any{"items": list})
 }
 
+// listDefinedConnections lists the operator's connections (name, type, URL):
+// what a space's owner may declare a name as ("defined:<name>").
+func (a *API) listDefinedConnections(w http.ResponseWriter, _ *http.Request) {
+	if !a.connectionsOn(w) {
+		return
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"items": a.d.Connections.ListDefined()})
+}
+
 // getConnection is GET /v1/connections/{connection_id}, with where it is used.
 func (a *API) getConnection(w http.ResponseWriter, r *http.Request) {
 	if !a.connectionsOn(w) {
