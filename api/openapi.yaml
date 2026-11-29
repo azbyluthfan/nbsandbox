@@ -1354,7 +1354,7 @@ paths:
     parameters:
       - $ref: "#/components/parameters/SpaceID"
     post:
-      security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.runs] }]
+      security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.sessions] }]
       tags: [sessions]
       summary: Open a notebook's interactive session (or get its open one)
       description: |
@@ -1415,7 +1415,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
     delete:
-      security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.runs] }]
+      security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.sessions] }]
       tags: [sessions]
       summary: End a session (its kernel stops; a read-write session's file changes are written back first)
       responses:
@@ -1431,7 +1431,7 @@ paths:
       - $ref: "#/components/parameters/SpaceID"
       - $ref: "#/components/parameters/SessionID"
     post:
-      security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.runs] }]
+      security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.sessions] }]
       tags: [sessions]
       summary: Stop the cell the session is running (KeyboardInterrupt)
       responses:
@@ -1449,7 +1449,7 @@ paths:
       - $ref: "#/components/parameters/SpaceID"
       - $ref: "#/components/parameters/SessionID"
     post:
-      security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.runs] }]
+      security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.sessions] }]
       tags: [sessions]
       summary: Start the session's kernel again (its variables are gone; the files stay)
       responses:
@@ -1467,7 +1467,7 @@ paths:
       - $ref: "#/components/parameters/SpaceID"
       - $ref: "#/components/parameters/SessionID"
     post:
-      security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.runs] }]
+      security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.sessions] }]
       tags: [sessions]
       summary: Write a read-write session's file changes to the space now
       description: |
@@ -1504,7 +1504,7 @@ paths:
       - $ref: "#/components/parameters/SpaceID"
       - $ref: "#/components/parameters/SessionID"
     get:
-      security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.runs] }]
+      security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.sessions] }]
       tags: [sessions]
       summary: The session's WebSocket (Jupyter messages, both ways)
       description: |

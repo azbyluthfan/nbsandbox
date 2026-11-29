@@ -85,7 +85,7 @@ With tokens instead (see [docs/auth.md](../docs/auth.md)):
 - `NBSANDBOX_TOKEN=<token issued for nbsandbox>`: used as is.
 - Python only: `USER_TOKEN=<a signed-in user's token for your app>` plus `AZURE_TENANT_ID`, `APP_CLIENT_ID`, `APP_CLIENT_SECRET` and `NBSANDBOX_SCOPES` (e.g. `api://<nbsandbox client id>/nbsandbox.read api://<nbsandbox client id>/nbsandbox.runs`): the example exchanges the user's token for an nbsandbox token and caches it until shortly before it expires. nbsandbox then sees the user, so the space belongs to them.
 
-The token needs the scopes for what the example does: `nbsandbox.spaces.write`, `nbsandbox.files.write`, `nbsandbox.runs` and `nbsandbox.read`, plus `nbsandbox.functions.publish` and `nbsandbox.functions.invoke` for the function part. A backend that only calls existing functions needs just `nbsandbox.functions.invoke nbsandbox.read`.
+The token needs the scopes for what the example does: `nbsandbox.spaces.write`, `nbsandbox.files.write`, `nbsandbox.runs` and `nbsandbox.read` (`nbsandbox.sessions` too for the interactive session), plus `nbsandbox.functions.publish` and `nbsandbox.functions.invoke` for the function part. A backend that only calls existing functions needs just `nbsandbox.functions.invoke nbsandbox.read`.
 
 Each client run creates a new space named `example <date time>` (the shared-space example deletes its own); delete it in the web UI or with `DELETE /v1/spaces/{id}` when done.
 

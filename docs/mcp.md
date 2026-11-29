@@ -71,7 +71,8 @@ With OIDC, the agent's token needs the scopes of the tools it uses:
 | `nbsandbox.read` | every listing and read, results and logs, `list_sessions` |
 | `nbsandbox.spaces.write` | `create_space` |
 | `nbsandbox.files.write` | `write_file` |
-| `nbsandbox.runs` | `run_notebook`, `cancel_run`, and the session tools (`open_session`, `run_cell`, `complete_code`, `interrupt_session`, `end_session`) |
+| `nbsandbox.runs` | `run_notebook`, `cancel_run` |
+| `nbsandbox.sessions` | the session tools (`open_session`, `run_cell`, `complete_code`, `interrupt_session`, `end_session`) |
 | `nbsandbox.functions.invoke` | `invoke_function` |
 
 A token with only `nbsandbox.read` and `nbsandbox.functions.invoke` gives an agent the published functions and nothing else: a safe way to let an agent use notebooks someone else wrote and reviewed.

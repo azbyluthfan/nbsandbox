@@ -61,7 +61,7 @@ Notebooks that use `nbsandbox.parameters()`, `nbsandbox.output()`, `emit()` and 
 curl -su alice:… -X POST "$URL/v1/spaces/$SPACE/sessions" -H 'Content-Type: application/json' -d '{"notebook": "analysis.ipynb"}'
 ```
 
-Then open the WebSocket `GET /v1/spaces/{id}/sessions/{session_id}/channel` and exchange Jupyter messages, one JSON object per text message. [api.md](api.md#7-work-interactively-a-session) describes the protocol; the OpenAPI spec lists every endpoint. gRPC has the same as `SessionService` (the channel is a bidirectional stream). Opening, using and ending a session needs the `nbsandbox.runs` scope: a session runs code, as a run does.
+Then open the WebSocket `GET /v1/spaces/{id}/sessions/{session_id}/channel` and exchange Jupyter messages, one JSON object per text message. [api.md](api.md#7-work-interactively-a-session) describes the protocol; the OpenAPI spec lists every endpoint. gRPC has the same as `SessionService` (the channel is a bidirectional stream). Opening, using and ending a session needs the `nbsandbox.sessions` scope (`nbsandbox.runs` allowed it before 0.6). It's a scope of its own, so a token can open sessions without being able to start runs.
 
 AI agents get sessions as MCP tools (`open_session`, `run_cell`, `complete_code`, `end_session`): [mcp.md](mcp.md#tools).
 

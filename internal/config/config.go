@@ -534,7 +534,7 @@ func Default() Settings {
 		UI: UI{Enabled: false, Listen: "127.0.0.1:8090", Auth: "none",
 			Session: UISession{Idle: time.Hour, Max: 12 * time.Hour},
 			OIDC: UIOIDC{Scopes: []string{"openid", "profile", auth.ScopeRead, auth.ScopeSpacesWrite, auth.ScopeFilesWrite,
-				auth.ScopeRuns, auth.ScopeFunctionsInvoke, auth.ScopeFunctionsPublish, auth.ScopeConnections}}},
+				auth.ScopeRuns, auth.ScopeSessions, auth.ScopeFunctionsInvoke, auth.ScopeFunctionsPublish, auth.ScopeConnections}}},
 		Auth: Auth{LoginLimit: LoginLimit{Failures: new5(), Refill: time.Minute}, TrustedProxies: []string{}},
 	}
 }

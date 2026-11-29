@@ -181,6 +181,7 @@ ui:
       - nbsandbox.spaces.write
       - nbsandbox.files.write
       - nbsandbox.runs
+      - nbsandbox.sessions
       - nbsandbox.functions.invoke
       - nbsandbox.functions.publish
       - nbsandbox.connections

@@ -6,7 +6,7 @@ It works the same for a Docker host and any Kubernetes cluster.
 
 ## What it needs
 
-- **Two ordinary user accounts**, different users (the checks probe from one and put secrets in the other's space). Basic-auth users or OIDC tokens with the `nbsandbox.read`, `nbsandbox.write` and `nbsandbox.runs` scopes.
+- **Two ordinary user accounts**, different users (the checks probe from one and put secrets in the other's space). Basic-auth users or OIDC tokens with the `nbsandbox.read`, `nbsandbox.spaces.write`, `nbsandbox.files.write`, `nbsandbox.runs` and `nbsandbox.sessions` scopes.
 - **The deployment's URL.** Over `https` (plain `http` only to localhost).
 - **Optional, Kubernetes:** a kubeconfig that can read services, pods, nodes and network policies. It adds the API server, a worker Pod and the node's kubelet to what a run must not reach, checks that the run's Pod is gone after cancel and timeout, and records the cluster's version and its NetworkPolicies.
 

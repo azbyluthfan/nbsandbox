@@ -31,7 +31,8 @@ Each endpoint needs one scope (listed per operation in [api/openapi.yaml](../api
 | `nbsandbox.read` | list and read spaces, files, runs, results, logs and streams, and sessions; the runtime |
 | `nbsandbox.spaces.write` | create, rename and delete spaces |
 | `nbsandbox.files.write` | upload, edit, move and delete files and folders; promote artifacts |
-| `nbsandbox.runs` | start, cancel and delete runs; open, use and end interactive sessions (a session runs code, as a run does) |
+| `nbsandbox.runs` | start, cancel and delete runs; build a space's packages |
+| `nbsandbox.sessions` | open, use and end interactive sessions (since 0.6; before, `nbsandbox.runs` allowed them). A token can open sessions without being able to start runs, or the other way round |
 | `nbsandbox.functions.invoke` | call functions |
 | `nbsandbox.functions.publish` | publish and delete functions |
 | `nbsandbox.connections` | create, change and delete your connections (data sources), and bind them to your spaces; reading them, never their secrets, needs `nbsandbox.read` |
@@ -198,7 +199,7 @@ ui:
     client_id: nbsandbox-ui
     client_secret: ""          # better: NBSANDBOX_UI_OIDC_CLIENT_SECRET
     scopes: [openid, profile, nbsandbox.read, nbsandbox.spaces.write, nbsandbox.files.write,
-             nbsandbox.runs, nbsandbox.functions.invoke, nbsandbox.functions.publish, nbsandbox.connections]
+             nbsandbox.runs, nbsandbox.sessions, nbsandbox.functions.invoke, nbsandbox.functions.publish, nbsandbox.connections]
 ```
 
 - **The access token decides who the user is.** It is checked by the same rules as an API token (issuer, audience, caller ID, scopes, and introspection when it is on). A sign-in without `nbsandbox.read` is refused; other missing scopes give `403` on what they cover.

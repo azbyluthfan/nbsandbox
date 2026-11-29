@@ -50,6 +50,9 @@
     { "name": "nbsandbox.runs", "protocol": "openid-connect", "attributes": { "include.in.token.scope": "true" },
       "protocolMappers": [ { "name": "aud", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper",
         "config": { "included.client.audience": "nbsandbox", "access.token.claim": "true", "id.token.claim": "false" } } ] },
+    { "name": "nbsandbox.sessions", "protocol": "openid-connect", "attributes": { "include.in.token.scope": "true" },
+      "protocolMappers": [ { "name": "aud", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper",
+        "config": { "included.client.audience": "nbsandbox", "access.token.claim": "true", "id.token.claim": "false" } } ] },
     { "name": "nbsandbox.functions.invoke", "protocol": "openid-connect", "attributes": { "include.in.token.scope": "true" },
       "protocolMappers": [ { "name": "aud", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper",
         "config": { "included.client.audience": "nbsandbox", "access.token.claim": "true", "id.token.claim": "false" } } ] }
@@ -77,7 +80,7 @@
       "redirectUris": ["http://127.0.0.1:8090/ui/callback"],
       "attributes": { "pkce.code.challenge.method": "S256", "post.logout.redirect.uris": "http://127.0.0.1:8090/ui/signed-out" },
       "defaultClientScopes": ["basic"],
-      "optionalClientScopes": ["profile", "nbsandbox.read", "nbsandbox.spaces.write", "nbsandbox.files.write", "nbsandbox.runs", "nbsandbox.functions.invoke"]
+      "optionalClientScopes": ["profile", "nbsandbox.read", "nbsandbox.spaces.write", "nbsandbox.files.write", "nbsandbox.runs", "nbsandbox.sessions", "nbsandbox.functions.invoke"]
     },
     {
       "clientId": "nbsandbox-cli",
@@ -87,7 +90,7 @@
       "standardFlowEnabled": false,
       "directAccessGrantsEnabled": true,
       "defaultClientScopes": ["basic"],
-      "optionalClientScopes": ["backend", "nbsandbox.read", "nbsandbox.spaces.write", "nbsandbox.files.write", "nbsandbox.runs", "nbsandbox.functions.invoke"]
+      "optionalClientScopes": ["backend", "nbsandbox.read", "nbsandbox.spaces.write", "nbsandbox.files.write", "nbsandbox.runs", "nbsandbox.sessions", "nbsandbox.functions.invoke"]
     },
     {
       "clientId": "nbsandbox-backend",
@@ -100,7 +103,7 @@
       "serviceAccountsEnabled": false,
       "attributes": { "standard.token.exchange.enabled": "true" },
       "defaultClientScopes": ["basic"],
-      "optionalClientScopes": ["nbsandbox.read", "nbsandbox.spaces.write", "nbsandbox.files.write", "nbsandbox.runs", "nbsandbox.functions.invoke"]
+      "optionalClientScopes": ["nbsandbox.read", "nbsandbox.spaces.write", "nbsandbox.files.write", "nbsandbox.runs", "nbsandbox.sessions", "nbsandbox.functions.invoke"]
     },
     {
       "clientId": "reader-app",

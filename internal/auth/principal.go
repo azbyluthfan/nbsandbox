@@ -16,6 +16,7 @@ const (
 	ScopeSpacesWrite      = "nbsandbox.spaces.write"      // create, rename, delete spaces
 	ScopeFilesWrite       = "nbsandbox.files.write"       // upload, edit, move, delete files; promote artifacts
 	ScopeRuns             = "nbsandbox.runs"              // start, cancel, delete runs
+	ScopeSessions         = "nbsandbox.sessions"          // open, use and end interactive sessions
 	ScopeFunctionsInvoke  = "nbsandbox.functions.invoke"  // call functions
 	ScopeFunctionsPublish = "nbsandbox.functions.publish" // publish and delete functions
 	ScopeConnections      = "nbsandbox.connections"       // create, change and delete connections; bind them to spaces
@@ -25,7 +26,7 @@ const (
 )
 
 // AllScopes lists every scope, for documentation and tests.
-var AllScopes = []string{ScopeRead, ScopeSpacesWrite, ScopeFilesWrite, ScopeRuns, ScopeFunctionsInvoke, ScopeFunctionsPublish, ScopeConnections, ScopeAdmin}
+var AllScopes = []string{ScopeRead, ScopeSpacesWrite, ScopeFilesWrite, ScopeRuns, ScopeSessions, ScopeFunctionsInvoke, ScopeFunctionsPublish, ScopeConnections, ScopeAdmin}
 
 // Principal is an authenticated caller.
 type Principal struct {
