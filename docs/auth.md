@@ -120,15 +120,25 @@ uploads:
   max_space: 500MiB          # every space's quota
 quotas:
   max_spaces: 20             # spaces per owner (0: no limit)
+  max_runs: 4                # runs queued or running in the spaces one creator owns (0: no limit)
+  max_calls: 20              # function calls queued or running that one caller started (0: no limit)
   owners:                    # exceptions, by caller ID
     - owner: entra:<tid>:<oid>
       max_spaces: 100
       max_space: 5GiB
+      max_runs: 8
 ```
 
 Creating a space past the cap is `413` with code `payload_too_large` and a message naming the cap. The cap holds even when one owner creates many spaces at once.
 
-In a shared space ([sharing.md](sharing.md)), the owner here is the space's creator: its files count toward their `max_space`, and it counts toward their `max_spaces`. Sessions count toward whoever opens them (`sessions.per_user`); runs have no limit yet, until v0.6 ([plan-v0.6.md](plan-v0.6.md#v3-run-limits)). A token's scopes still apply in spaces shared with its caller: a role allows what the scopes do, within the space.
+**Run limits** stop a retry loop or an agent calling repeatedly from filling the queue that every other run waits in:
+
+- **`max_runs`** counts the runs queued or running in the spaces one creator owns, **whoever started them**: a backend that starts every run with one identity, in spaces its users created, is limited per user, not as a whole.
+- **`max_calls`** counts the function calls queued or running that one **caller** started, across every function. A call doesn't count toward `max_runs`, so callers of a popular function don't use up its publisher's limit.
+- **Over a limit,** a run or call is refused, not queued: `429`, code `quota_exceeded`, with `Retry-After` and a message naming the limit. A retry with the same `Idempotency-Key` still returns the original run. The limit holds when many are submitted at once.
+- Sessions have their own limit, `sessions.per_user`.
+
+In a shared space ([sharing.md](sharing.md)), the owner here is the space's creator: its files count toward their `max_space`, and it counts toward their `max_spaces`. Runs count toward its `max_runs`, whoever starts them; function calls toward their caller's `max_calls`; sessions toward whoever opens them (`sessions.per_user`). A token's scopes still apply in spaces shared with its caller: a role allows what the scopes do, within the space.
 
 ### Administration
 

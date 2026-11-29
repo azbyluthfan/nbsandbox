@@ -4,6 +4,21 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 
 ## [Unreleased]
 
+### Upgrading from 0.5.0
+
+- **Breaking: sessions need `nbsandbox.sessions`.** Opening, using and ending interactive sessions needs the new `nbsandbox.sessions` scope; `nbsandbox.runs` no longer allows them. Add the scope at your identity provider (an Entra ID delegated permission or app role, a Keycloak client scope) and to the tokens that open sessions, including the web UI's `ui.oidc.scopes` if you set it. Basic-auth users hold it already. There is no compatibility setting.
+- **Database migrations 21 and 22** run at startup: idempotency keys for creating spaces; indexes for run limits.
+
+### Added
+
+- **A scope for sessions:** a token can open sessions without being able to start runs, or the other way round ([auth.md](docs/auth.md)).
+- **Creating spaces for automation:** `members` in `POST /v1/spaces` (and gRPC `CreateSpace`) grants roles in the same transaction, and an `Idempotency-Key` makes a retried creation return the space the first one made ([api.md](docs/api.md#1-set-up-a-space-and-its-files)).
+- **Run limits:** `quotas.max_runs` (runs queued or running in the spaces one creator owns, whoever started them) and `quotas.max_calls` (function calls queued or running per caller), off by default, with overrides per caller ID; over either, `429` with code `quota_exceeded` ([auth.md](docs/auth.md#quotas-per-owner)).
+
+### Fixed
+
+- **The docs said runs count toward `runs.per_user`,** a setting that never existed; runs had no limit before `quotas.max_runs`.
+
 ## [0.5.0] - 2026-11-28
 
 ### Upgrading from 0.4.0

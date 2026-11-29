@@ -29,11 +29,11 @@ v0.6 makes nbsandbox fit a **backend that runs notebooks on its users' behalf**:
 - **`Idempotency-Key`** on `POST /v1/spaces` (and gRPC `CreateSpace`), with the same rules as runs:
   - keyed by caller, kept for `runs.idempotency_window`;
   - the same key with the same body returns the space it created;
-  - the same key with another body is refused with `409`.
+  - the same key with another body is refused with `422`, as for runs.
 - **`members`** in the body, `[{"principal": "…", "role": "read" | "write" | "owner"}]`:
   - granted in the same transaction as the space, so the space never exists without them;
   - the creator is an owner whatever the list says;
-  - each grant is in the audit log, as a separate grant is.
+  - the grants are listed in the creation's audit row.
 
 ## V3. Run limits
 

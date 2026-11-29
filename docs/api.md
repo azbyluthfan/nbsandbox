@@ -49,6 +49,8 @@ nb -H 'Content-Type: application/json' -d '{"name": "forecast"}' "$NBSANDBOX_URL
 
 Keep the `id`: every other call uses it (`SPACE=6f1c…` below).
 
+**For automation:** `members` grants roles in the same call (`[{"principal": "bob", "role": "write"}]`), so the space never exists without them ([sharing.md](sharing.md)). An `Idempotency-Key` header makes a retry safe: the same key and body within `runs.idempotency_window` (24 hours) return the space the first request created, with `200`; another body with that key is `422`.
+
 **Upload files:** one request takes any number of parts named `file`. It is all or nothing: if one part is refused, nothing is stored. `?folder=` puts them in a folder (created if missing).
 
 ```bash
@@ -338,9 +340,10 @@ With `default_environment`, an owner declares the space's names from these bindi
 | `409` | `conflict` | A writing run or a read-write session is already active in the space; the run is (not) finished yet; the session has ended, or you have too many open; the target path exists; the folder isn't empty. | Wait, cancel, end a session, or pick another path; the message says which. |
 | `412` / `428` | `version_mismatch` / `version_required` | A file save with a stale or missing version. | See [3](#3-edit-a-file-without-overwriting-someone-elses-changes). |
 | `413` | `payload_too_large` | A file, the request, or the space's quota is too large. Nothing was stored. | Make it smaller or free space. |
-| `422` | `unprocessable` | `Idempotency-Key` reused with another body, or missing packages with `dependency_check: reject`. | Use a new key, or fix the imports. |
+| `422` | `unprocessable` | `Idempotency-Key` reused with another body (a run or a space's creation), or missing packages with `dependency_check: reject`. | Use a new key, or fix the imports. |
 | `422` | `packages_failed` | The space's `requirements.txt` couldn't be built ([packages.md](packages.md)); `build_log` says why. | Fix `requirements.txt`; a failed build is retried after a few minutes. |
 | `429` | `too_many_requests` | Too many failed sign-ins for the username or address ([auth.md](auth.md#failed-sign-ins)). | Wait for `Retry-After`. |
+| `429` | `quota_exceeded` | A run limit is reached: the space's creator has `quotas.max_runs` runs queued or running, or you have `quotas.max_calls` function calls ([auth.md](auth.md#quotas-per-owner)). Nothing was queued. | Retry after `Retry-After`, or when a run finishes. |
 | `503` | `docker_unavailable` | Docker isn't reachable. | Retry after `Retry-After`. |
 | `503` | `sessions_unavailable` | No worker can hold a session now: the workers are drained, or none runs sessions. | Retry after `Retry-After`. |
 | `500` | `internal` | A bug. | Report it with the time and request. |
