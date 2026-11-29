@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/azbyluthfan/nbsandbox/internal/auth"
+	"github.com/azbyluthfan/nbsandbox/internal/connections"
 	"github.com/azbyluthfan/nbsandbox/internal/contract"
 	"github.com/azbyluthfan/nbsandbox/internal/deps"
 	"github.com/azbyluthfan/nbsandbox/internal/isolation"
@@ -255,6 +256,10 @@ type SubmitRequest struct {
 	// Environment is the space environment the run reads its names in
 	// ("": the space's default).
 	Environment string
+	// Credentials for names whose connection takes one per run, by name.
+	// Not part of what an IdempotencyKey compares: a retry with a fresh
+	// token returns the original run.
+	Credentials map[string]connections.Credential
 }
 
 // ContractError rejects parameters that don't match the notebook's input
@@ -380,6 +385,10 @@ func (m *Manager) submit(ctx context.Context, owner, spaceID string, req SubmitR
 	// a queued run executes the notebook as it was now, whatever happens to
 	// the file afterwards, on whichever worker starts it.
 	newID := spaces.NewID()
+	creds, err := m.sealCredentials(ctx, newID, owner, names, req.Credentials)
+	if err != nil {
+		return View{}, false, err
+	}
 	runFiles, err := m.d.Spaces.CreateRun(ctx, newID, nb, []byte(params))
 	if err != nil {
 		return View{}, false, err
@@ -395,7 +404,7 @@ func (m *Manager) submit(ctx context.Context, owner, spaceID string, req SubmitR
 		Function: sub.function, Version: sub.version, NotebookSHA256: hex.EncodeToString(sum[:]), Files: runFiles,
 		OutputSchema: outputSchema, OutputMode: sub.outputSchema.GetMode(), ClientApp: clientApp(ctx),
 		ReadOnlySpace: req.ReadOnlySpace || sub.function != "", PackageKey: pkgs.Key,
-		Environment: env, Connections: names,
+		Environment: env, Connections: names, Credentials: creds,
 	}
 	if nr.Limit, err = m.runLimit(ctx, owner, spaceID, sub.function); err != nil {
 		return View{}, false, err
@@ -615,6 +624,9 @@ func (m *Manager) RunRetention(ctx context.Context) {
 	}
 	if len(old) > 0 {
 		m.d.Log.Info("retention: deleted old runs", "count", len(old))
+	}
+	if _, err := m.d.DB.DeleteEndedCredentials(ctx, now.Add(-time.Minute)); err != nil {
+		m.d.Log.Warn("retention: credentials of ended runs and sessions", "error", err)
 	}
 	if _, err := m.d.DB.DeleteIdempotencyBefore(ctx, now.Add(-m.cfg.IdempotencyWindow)); err != nil {
 		m.d.Log.Warn("retention: idempotency keys", "error", err)

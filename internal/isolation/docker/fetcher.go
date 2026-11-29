@@ -7,6 +7,7 @@ import (
 	"bufio"
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -79,6 +80,10 @@ func buildFetcherConfig(spec isolation.RunSpec, kind fetcherKind) (*container.Co
 			"NBSANDBOX_FETCHER_MEMORY=" + strconv.FormatInt(fetcherMemory(spec), 10),
 		},
 		Labels: map[string]string{kind.fetcher: spec.RunID, LabelSpace: spec.SpaceID},
+	}
+	if len(spec.Fetcher.Credentials) > 0 {
+		b, _ := json.Marshal(spec.Fetcher.Credentials)
+		cfg.Env = append(cfg.Env, "NBSANDBOX_FETCHER_CREDENTIALS_JSON="+string(b))
 	}
 	host := &container.HostConfig{
 		NetworkMode:    container.NetworkMode(NetworkName(spec.RunID)),

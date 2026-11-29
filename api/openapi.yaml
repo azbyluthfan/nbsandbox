@@ -716,6 +716,38 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /v1/connections/defined:
+    get:
+      security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.read] }]
+      tags: [connections]
+      summary: The operator's connections
+      description: |
+        Connections the operator defines for every space (connections.defined):
+        http, credential per_run, their URL pinned in settings. A space's owner
+        declares a name as one with the type `defined:<name>`; members bind
+        nothing for it, and each run, session or call supplies its own
+        credential.
+      responses:
+        "200":
+          description: By name
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [name, type, url]
+                      properties:
+                        name: { type: string }
+                        type: { type: string, enum: [http] }
+                        url: { type: string }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /v1/connections/{connection_id}:
     parameters:
       - $ref: "#/components/parameters/ConnectionID"
@@ -855,7 +887,7 @@ paths:
               properties:
                 default_environment: { type: string }
                 environments: { type: array, items: { type: string } }
-                names: { type: object, description: "name -> connection type", additionalProperties: { type: string } }
+                names: { type: object, description: "name -> connection type, or defined:<name> for one of the operator's connections (GET /v1/connections/defined), which nobody binds", additionalProperties: { type: string } }
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/SpaceNames" } } } }
         "400": { $ref: "#/components/responses/BadRequest" }
@@ -1056,6 +1088,7 @@ paths:
               properties:
                 parameters: { $ref: "#/components/schemas/Parameters" }
                 environment: { type: string, description: "The space environment the function's connection names are read in (default: the space's default). It must bind every name the version reads, with connections of the same types." }
+                connection_credentials: { $ref: "#/components/schemas/ConnectionCredentials" }
       responses:
         "200":
           description: |
@@ -1108,6 +1141,7 @@ paths:
               properties:
                 parameters: { $ref: "#/components/schemas/Parameters" }
                 environment: { type: string, description: "The space environment the function's connection names are read in (default: the space's default). It must bind every name the version reads, with connections of the same types." }
+                connection_credentials: { $ref: "#/components/schemas/ConnectionCredentials" }
       responses:
         "200":
           description: With wait, the result; or a replay of an earlier request with the same Idempotency-Key (the run)
@@ -1285,6 +1319,7 @@ paths:
                 environment:
                   type: string
                   description: "The space environment the notebook reads its connections' names in (dev, prod...). Default: the space's default environment."
+                connection_credentials: { $ref: "#/components/schemas/ConnectionCredentials" }
       responses:
         "201": { description: Queued, content: { application/json: { schema: { $ref: "#/components/schemas/Run" } } } }
         "200": { description: Replay of an earlier request with the same Idempotency-Key, content: { application/json: { schema: { $ref: "#/components/schemas/Run" } } } }
@@ -1399,6 +1434,7 @@ paths:
                 notebook: { type: string, description: A .ipynb file in the space }
                 mode: { type: string, enum: [read-write, read-only], default: read-write }
                 environment: { type: string, description: "The space environment its connections' names are read in (default: the space's default). An open session keeps the one it was opened in." }
+                connection_credentials: { $ref: "#/components/schemas/ConnectionCredentials" }
       responses:
         "200": { description: The notebook's open session, content: { application/json: { schema: { $ref: "#/components/schemas/Session" } } } }
         "201": { description: Started, content: { application/json: { schema: { $ref: "#/components/schemas/Session" } } } }
@@ -1448,6 +1484,41 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /v1/spaces/{id}/sessions/{session_id}/credentials/{name}:
+    parameters:
+      - $ref: "#/components/parameters/SpaceID"
+      - $ref: "#/components/parameters/SessionID"
+      - { name: name, in: path, required: true, schema: { type: string } }
+    put:
+      security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.sessions] }]
+      tags: [sessions]
+      summary: Replace a session's credential
+      description: |
+        Replaces the open session's own credential for one of its names whose
+        connection takes one per run (its opener only): its fetcher uses the
+        new one within about a minute, and the kernel keeps its state. Replace
+        it at least 2 minutes before the old one expires. Kubernetes only: on
+        Docker a session keeps the credentials it was opened with (409).
+        Never returned or logged.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [value]
+              properties:
+                value: { type: string, maxLength: 65536 }
+                expires_at: { type: string, format: date-time }
+      responses:
+        "204": { description: Stored, and given to the session's fetcher }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: "The session has ended, or the backend can't replace credentials (Docker)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { $ref: "#/components/responses/SessionsUnavailable" }
   /v1/spaces/{id}/sessions/{session_id}/interrupt:
     parameters:
       - $ref: "#/components/parameters/SpaceID"
@@ -1878,6 +1949,23 @@ components:
               status: { type: string, enum: [queued, running] }
 
   schemas:
+    ConnectionCredentials:
+      type: object
+      description: |
+        Credentials for the names whose connection takes one per run
+        (credential per_run), by name: each such name needs one, and no
+        other name takes one. Never stored as data, returned or logged:
+        kept sealed until the run ends. A run whose credential expires before
+        its time limit ends fails before any notebook code runs (status
+        failed, error kind credential_expired). An Idempotency-Key doesn't
+        compare them: a retry with a fresh token returns the original run.
+      additionalProperties:
+        type: object
+        additionalProperties: false
+        required: [value]
+        properties:
+          value: { type: string, maxLength: 65536, description: "Sent in the connection's auth_header, after its auth_prefix" }
+          expires_at: { type: string, format: date-time, description: When it expires (optional) }
     ConnectionSettings:
       type: object
       description: |
@@ -1895,8 +1983,11 @@ components:
         ("Bearer ") for header, user for basic, token_url, client_id, scope
         and audience for oauth2 (client credentials; the token URL's host must
         be allowed too), ca (PEM certificates trusted beside the system's,
-        for https). The secret is the token (optional for header), the
-        password (basic) or the client secret (oauth2); none takes no secret.
+        for https), credential (stored: the connection's secret; per_run:
+        auth header only, no stored secret, each run, session or call
+        supplies its own in connection_credentials). The secret is the token
+        (optional for header), the password (basic) or the client secret
+        (oauth2); none and per_run take no secret.
       additionalProperties: true
     ConnectionSecretInput:
       type: object
@@ -1967,7 +2058,7 @@ components:
       properties:
         default_environment: { type: string }
         environments: { type: array, items: { type: string } }
-        names: { type: object, description: "name -> connection type", additionalProperties: { type: string } }
+        names: { type: object, description: "name -> connection type, or defined:<name> for one of the operator's connections (GET /v1/connections/defined), which nobody binds", additionalProperties: { type: string } }
         bound:
           type: object
           description: "principal -> environment -> the names they have bound (never to which connection)"

@@ -25,6 +25,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/azbyluthfan/nbsandbox/internal/connections"
 	"github.com/azbyluthfan/nbsandbox/internal/isolation"
 	"github.com/azbyluthfan/nbsandbox/internal/spaces"
 	"github.com/azbyluthfan/nbsandbox/internal/store"
@@ -56,6 +57,9 @@ type Config struct {
 	// StartTimeout bounds a session's start, until its kernel is ready;
 	// 3 minutes if zero.
 	StartTimeout time.Duration
+	// CredentialsReplaceable: the backend replaces an open session's
+	// credentials in its fetcher (Kubernetes).
+	CredentialsReplaceable bool
 }
 
 // DB is the store the manager uses (*store.DB).
@@ -70,6 +74,7 @@ type DB interface {
 	DeleteEndedSessionsBefore(ctx context.Context, t time.Time) (int64, error)
 	Notify(ctx context.Context, channel, payload string) error
 	SessionConnections(ctx context.Context, sessionID string) (map[string]string, error)
+	PutCredentials(ctx context.Context, subject string, creds []store.RunCredential, now time.Time) error
 }
 
 // Spaces is the space service the manager uses (*spaces.Service).
@@ -198,12 +203,36 @@ func (m *Manager) Wake() {
 type DataAccess interface {
 	Resolve(ctx context.Context, caller, spaceID, environment string, only []string) (string, map[string]string, error)
 	Fetcher(ctx context.Context, id, owner string, names map[string]string, expires time.Time) (*isolation.Fetcher, error)
+	// SealCredentials checks and seals a session's per-run credentials
+	// (docs/plan-v0.6.md, V4, V6); Credentials opens them again.
+	SealCredentials(ctx context.Context, subject, owner string, names map[string]string,
+		given map[string]connections.Credential, now time.Time) ([]store.RunCredential, error)
+	Credentials(ctx context.Context, subject string) (map[string]string, error)
 }
+
+// ErrCredentialsFixed: the backend can't replace an open session's
+// credentials (Docker: its fetcher's are in its environment).
+var ErrCredentialsFixed = errors.New("replacing an open session's credentials needs the Kubernetes backend: on Docker, a session keeps the credentials it was opened with; open a new session with fresh ones")
 
 // Open opens a session on the notebook, reading the space's names in
 // environment ("": the space's default), or returns the notebook's open
 // session (which keeps the environment it was opened in).
 func (m *Manager) Open(ctx context.Context, owner, spaceID, notebook, mode, environment string) (store.Session, bool, error) {
+	return m.OpenWith(ctx, owner, spaceID, OpenRequest{Notebook: notebook, Mode: mode, Environment: environment})
+}
+
+// OpenRequest is a session to open: its notebook, mode, environment, and
+// credentials for its names whose connection takes one per run. An open
+// session is returned as it is: replace a credential with
+// ReplaceCredential.
+type OpenRequest struct {
+	Notebook, Mode, Environment string
+	Credentials                 map[string]connections.Credential
+}
+
+// OpenWith is Open with credentials.
+func (m *Manager) OpenWith(ctx context.Context, owner, spaceID string, req OpenRequest) (store.Session, bool, error) {
+	notebook, mode, environment := req.Notebook, req.Mode, req.Environment
 	if !m.Enabled() {
 		return store.Session{}, false, ErrDisabled
 	}
@@ -240,9 +269,19 @@ func (m *Manager) Open(ctx context.Context, owner, spaceID, notebook, mode, envi
 	case environment != "":
 		return store.Session{}, false, &InvalidError{Msg: "environment: connections are off on this nbsandbox"}
 	}
+	id := spaces.NewID()
+	var creds []store.RunCredential
+	switch {
+	case m.d.Data != nil && len(names) > 0:
+		if creds, err = m.d.Data.SealCredentials(ctx, id, owner, names, req.Credentials, m.d.Now()); err != nil {
+			return store.Session{}, false, asInvalid(err)
+		}
+	case len(req.Credentials) > 0:
+		return store.Session{}, false, &InvalidError{Msg: "connection_credentials: this session reads no connections"}
+	}
 	s, created, err := m.d.DB.OpenSession(ctx, store.Session{
-		ID: spaces.NewID(), SpaceID: spaceID, Owner: owner, Notebook: path.Clean(notebook), Mode: mode, CreatedAt: m.d.Now(),
-		Environment: env, Connections: names,
+		ID: id, SpaceID: spaceID, Owner: owner, Notebook: path.Clean(notebook), Mode: mode, CreatedAt: m.d.Now(),
+		Environment: env, Connections: names, Credentials: creds,
 	}, m.cfg.PerUser)
 	if err != nil {
 		return store.Session{}, false, err
@@ -512,4 +551,63 @@ func (m *Manager) waitLive(ctx context.Context, id string) (*live, error) {
 			return nil, fmt.Errorf("%w: %s", ErrEnded, s.EndReason)
 		}
 	}
+}
+
+// asInvalid makes the connections service's refusals the sessions'.
+func asInvalid(err error) error {
+	var ie *connections.InvalidError
+	if errors.As(err, &ie) {
+		return &InvalidError{Msg: ie.Msg}
+	}
+	return err
+}
+
+// ReplaceCredential replaces the credential of one of an open session's
+// per-run names (its opener only; docs/plan-v0.6.md, V6): stored, then given
+// to its fetcher, which uses it within about a minute (the kubelet's sync).
+// Kubernetes only: ErrCredentialsFixed on Docker.
+func (m *Manager) ReplaceCredential(ctx context.Context, owner, spaceID, id, name string, cred connections.Credential) error {
+	if !m.cfg.CredentialsReplaceable {
+		return ErrCredentialsFixed
+	}
+	s, err := m.Get(ctx, owner, spaceID, id)
+	if err != nil {
+		return err
+	}
+	if !s.Open() {
+		return ErrEnded
+	}
+	if m.d.Data == nil {
+		return &InvalidError{Msg: "connections are off on this nbsandbox"}
+	}
+	names, err := m.d.DB.SessionConnections(ctx, s.ID)
+	if err != nil {
+		return err
+	}
+	connID, ok := names[name]
+	if !ok {
+		return &InvalidError{Msg: fmt.Sprintf("%q isn't a name this session reads", name)}
+	}
+	sealed, err := m.d.Data.SealCredentials(ctx, s.ID, s.Owner, map[string]string{name: connID},
+		map[string]connections.Credential{name: cred}, m.d.Now())
+	if err != nil {
+		return asInvalid(err)
+	}
+	if err := m.d.DB.PutCredentials(ctx, s.ID, sealed, m.d.Now()); err != nil {
+		return err
+	}
+	return m.act(ctx, owner, spaceID, id, "credentials", func(l *live) error { return m.pushCredentials(ctx, l.s.ID) })
+}
+
+// pushCredentials gives a held session's fetcher its credentials as stored.
+func (m *Manager) pushCredentials(ctx context.Context, id string) error {
+	u, ok := m.d.Backend.(isolation.FetcherCredentialsUpdater)
+	if !ok {
+		return ErrCredentialsFixed
+	}
+	creds, err := m.d.Data.Credentials(ctx, id)
+	if err != nil {
+		return err
+	}
+	return u.UpdateFetcherCredentials(ctx, id, creds)
 }

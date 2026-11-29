@@ -62,6 +62,14 @@ func (s *Service) Resolve(ctx context.Context, caller, spaceID, environment stri
 	for n, id := range b[env] {
 		out[n] = id
 	}
+	for n, typ := range sn.Names { // the operator's connections: the same for everyone
+		if definedName(typ) != "" && (only == nil || slices.Contains(only, n)) {
+			if _, ok := s.definedSettings(typ); !ok {
+				return "", nil, fmt.Errorf("%w: %q is the operator's connection %s, which this nbsandbox no longer defines", ErrUnavailable, n, typ)
+			}
+			out[n] = typ
+		}
+	}
 	return env, out, nil
 }
 
@@ -75,6 +83,10 @@ func (s *Service) Declared(ctx context.Context, spaceID string) (map[string]stri
 func (s *Service) Types(ctx context.Context, owner string, names map[string]string) (map[string]string, error) {
 	out := make(map[string]string, len(names))
 	for name, id := range names {
+		if definedName(id) != "" {
+			out[name] = id // declared, and versions record, the type defined:<name>
+			continue
+		}
 		c, err := s.d.DB.ConnectionByID(ctx, id)
 		if err != nil || c.Owner != owner {
 			return nil, fmt.Errorf("%w: %q's connection no longer exists", ErrUnavailable, name)
@@ -106,6 +118,9 @@ type FetcherSettings struct {
 	GatewayKey       []byte
 	MemoryBytes      int64 // each fetcher's limits
 	NanoCPUs         int64
+	// HTTPMemoryBytes and HTTPNanoCPUs are the limits of a fetcher whose
+	// run reads only HTTP APIs (connections.fetcher_http_memory, _cpus).
+	HTTPMemoryBytes, HTTPNanoCPUs int64
 	// ServiceAccount is the fetchers' service account (Vault's Kubernetes
 	// auth binds its role to it); FetcherRole that role.
 	ServiceAccount, FetcherRole string
@@ -125,6 +140,9 @@ type fetcherSource struct {
 	SecretFile string `json:"secret_file,omitempty"`
 	// SecretVault: the fetcher reads it from Vault itself.
 	SecretVault *vaultSecret `json:"secret_vault,omitempty"`
+	// Credential: the source's credential is the run's own, this name's
+	// in the fetcher's credentials (isolation.Fetcher.Credentials).
+	Credential string `json:"credential,omitempty"`
 	// Listen: the loopback address of the source's forwarder, which its host
 	// name resolves to in the fetcher (MySQL with tls verify: its client
 	// checks the name it connected to, and skips the check for 127.0.0.1).
@@ -154,6 +172,9 @@ type fetcherConfig struct {
 	} `json:"gateway"`
 	Sources []fetcherSource `json:"sources"`
 	Vault   *fetcherVault   `json:"vault,omitempty"`
+	// HTTPOnly: every source is an HTTP API; the fetcher starts its HTTP
+	// proxy alone, without DuckDB or Arrow Flight.
+	HTTPOnly bool `json:"http_only,omitempty"`
 }
 
 // served are the types a fetcher serves: in SQL, or HTTP APIs through it.
@@ -169,15 +190,16 @@ func (s *Service) Fetcher(ctx context.Context, runID, owner string, names map[st
 	var allow []string
 	var mounts []isolation.SecretMount
 	hosts := map[string]string{}
+	var creds, perRunValues map[string]string // per-run credentials, opened when first needed; those of this fetcher
 	keys := make([]string, 0, len(names))
 	for n := range names {
 		keys = append(keys, n)
 	}
 	sort.Strings(keys)
 	for _, name := range keys {
-		c, err := s.d.DB.ConnectionByID(ctx, names[name])
-		if err != nil || c.Owner != owner {
-			return nil, fmt.Errorf("%w: %q's connection no longer exists", ErrUnavailable, name)
+		c, err := s.connectionFor(ctx, owner, name, names[name])
+		if err != nil {
+			return nil, err
 		}
 		if !served[c.Type] {
 			continue
@@ -196,6 +218,22 @@ func (s *Service) Fetcher(ctx context.Context, runID, owner string, names map[st
 			}
 		}
 		src := fetcherSource{Name: name, Type: c.Type, Settings: settings}
+		if PerRun(c.Type, settings) {
+			if creds == nil {
+				if creds, err = s.openCredentials(ctx, runID); err != nil {
+					return nil, err
+				}
+			}
+			v, ok := creds[name]
+			if !ok {
+				return nil, fmt.Errorf("%w: %q takes a credential per run, and none was supplied", ErrUnavailable, name)
+			}
+			if perRunValues == nil {
+				perRunValues = map[string]string{}
+			}
+			perRunValues[name] = v // given apart from the configuration: replaceable in an open session
+			src.Credential = name
+		}
 		if c.SecretMode != store.SecretNone {
 			if c.SecretProvider != s.d.Secrets.Name() {
 				return nil, fmt.Errorf("%w: %q's credentials are kept by the %s provider, which this nbsandbox no longer uses",
@@ -245,6 +283,11 @@ func (s *Service) Fetcher(ctx context.Context, runID, owner string, names map[st
 	if len(cfg.Sources) == 0 {
 		return nil, nil
 	}
+	cfg.HTTPOnly = cfg.Vault == nil && !slices.ContainsFunc(cfg.Sources, func(src fetcherSource) bool { return src.Type != TypeHTTP })
+	mem, cpus := fs.MemoryBytes, fs.NanoCPUs
+	if cfg.HTTPOnly {
+		mem, cpus = fs.HTTPMemoryBytes, fs.HTTPNanoCPUs
+	}
 	cfg.Token = randomToken()
 	cfg.Gateway.Address = fs.GatewayAddress
 	cfg.Gateway.Token = gateway.Sign(fs.GatewayKey, gateway.Claims{Run: runID, Allow: allow, Exp: expires.Unix()})
@@ -253,7 +296,8 @@ func (s *Service) Fetcher(ctx context.Context, runID, owner string, names map[st
 		return nil, err
 	}
 	return &isolation.Fetcher{Image: fs.Image, Config: b, Token: cfg.Token, Gateway: fs.GatewayContainer, Mounts: mounts, Hosts: hosts,
-		MemoryBytes: fs.MemoryBytes, NanoCPUs: fs.NanoCPUs, VaultLogin: cfg.Vault != nil, ServiceAccount: fs.ServiceAccount}, nil
+		MemoryBytes: mem, NanoCPUs: cpus, VaultLogin: cfg.Vault != nil, ServiceAccount: fs.ServiceAccount,
+		Credentials: perRunValues, HTTPOnly: cfg.HTTPOnly}, nil
 }
 
 // targets are the host:port endpoints a source's fetcher connects to,
@@ -330,4 +374,28 @@ func hostPort(raw string) string {
 		p = "80"
 	}
 	return net.JoinHostPort(strings.ToLower(u.Hostname()), p)
+}
+
+// connectionFor is the connection a run's name resolved to: one of owner's,
+// or the operator's (settings from connections.defined, no secret).
+func (s *Service) connectionFor(ctx context.Context, owner, name, id string) (store.Connection, error) {
+	if definedName(id) != "" {
+		st, ok := s.definedSettings(id)
+		if !ok {
+			return store.Connection{}, fmt.Errorf("%w: %q is the operator's connection %s, which this nbsandbox no longer defines", ErrUnavailable, name, id)
+		}
+		b, _ := json.Marshal(st)
+		return store.Connection{ID: id, Type: TypeHTTP, Settings: string(b), SecretMode: store.SecretNone}, nil
+	}
+	c, err := s.d.DB.ConnectionByID(ctx, id)
+	if err != nil || c.Owner != owner {
+		return store.Connection{}, fmt.Errorf("%w: %q's connection no longer exists", ErrUnavailable, name)
+	}
+	return c, nil
+}
+
+// Credentials are subject's (a session's) per-run credentials, opened, for
+// replacing them in its fetcher.
+func (s *Service) Credentials(ctx context.Context, subject string) (map[string]string, error) {
+	return s.openCredentials(ctx, subject)
 }

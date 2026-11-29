@@ -301,6 +301,9 @@ func (db *DB) submitRun(ctx context.Context, r NewRun, idem *Idempotency, ev *Ev
 			return "", false, 0, err
 		}
 	}
+	if err := insertCredentials(ctx, tx, r.ID, r.Credentials, r.CreatedAt); err != nil {
+		return "", false, 0, err
+	}
 	for _, f := range r.Files {
 		if _, err := tx.ExecContext(ctx, "INSERT INTO run_files(run_id, path, sha256, size) VALUES (?, ?, ?, ?)",
 			r.ID, f.Path, f.SHA256, f.Size); err != nil {

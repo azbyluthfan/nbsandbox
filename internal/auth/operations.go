@@ -29,15 +29,16 @@ const (
 	OpDeleteFile   Op = "DeleteFile"
 	OpCreateFolder Op = "CreateFolder"
 
-	OpCreateConnection    Op = "CreateConnection"
-	OpListConnections     Op = "ListConnections"
-	OpGetConnection       Op = "GetConnection"
-	OpUpdateConnection    Op = "UpdateConnection"
-	OpDeleteConnection    Op = "DeleteConnection"
-	OpGetSpaceConnections Op = "GetSpaceConnections"
-	OpSetSpaceConnections Op = "SetSpaceConnections"
-	OpGetSpaceNames       Op = "GetSpaceNames"
-	OpSetSpaceNames       Op = "SetSpaceNames"
+	OpCreateConnection       Op = "CreateConnection"
+	OpListConnections        Op = "ListConnections"
+	OpListDefinedConnections Op = "ListDefinedConnections"
+	OpGetConnection          Op = "GetConnection"
+	OpUpdateConnection       Op = "UpdateConnection"
+	OpDeleteConnection       Op = "DeleteConnection"
+	OpGetSpaceConnections    Op = "GetSpaceConnections"
+	OpSetSpaceConnections    Op = "SetSpaceConnections"
+	OpGetSpaceNames          Op = "GetSpaceNames"
+	OpSetSpaceNames          Op = "SetSpaceNames"
 
 	OpGetSpacePackages   Op = "GetSpacePackages"
 	OpBuildSpacePackages Op = "BuildSpacePackages"
@@ -82,14 +83,15 @@ const (
 	OpAdminListAudit   Op = "AdminListAudit"
 
 	// Interactive sessions: a notebook's live kernel.
-	OpOpenSession      Op = "OpenSession"
-	OpListSessions     Op = "ListSessions"
-	OpGetSession       Op = "GetSession"
-	OpEndSession       Op = "EndSession"
-	OpInterruptSession Op = "InterruptSession"
-	OpRestartSession   Op = "RestartSession"
-	OpSyncSession      Op = "SyncSession"
-	OpSessionChannel   Op = "SessionChannel"
+	OpOpenSession              Op = "OpenSession"
+	OpListSessions             Op = "ListSessions"
+	OpGetSession               Op = "GetSession"
+	OpEndSession               Op = "EndSession"
+	OpInterruptSession         Op = "InterruptSession"
+	OpRestartSession           Op = "RestartSession"
+	OpSyncSession              Op = "SyncSession"
+	OpSessionChannel           Op = "SessionChannel"
+	OpReplaceSessionCredential Op = "ReplaceSessionCredential"
 
 	OpAdminListSessions Op = "AdminListSessions"
 	OpAdminEndSession   Op = "AdminEndSession"
@@ -176,14 +178,15 @@ var opScopes = map[Op]string{
 
 	// Sessions have their own scope (v0.6): a token that opens sessions
 	// needn't be able to start runs, nor the other way round.
-	OpOpenSession:      ScopeSessions,
-	OpListSessions:     ScopeRead,
-	OpGetSession:       ScopeRead,
-	OpEndSession:       ScopeSessions,
-	OpInterruptSession: ScopeSessions,
-	OpRestartSession:   ScopeSessions,
-	OpSyncSession:      ScopeSessions,
-	OpSessionChannel:   ScopeSessions,
+	OpOpenSession:              ScopeSessions,
+	OpListSessions:             ScopeRead,
+	OpGetSession:               ScopeRead,
+	OpEndSession:               ScopeSessions,
+	OpInterruptSession:         ScopeSessions,
+	OpRestartSession:           ScopeSessions,
+	OpSyncSession:              ScopeSessions,
+	OpSessionChannel:           ScopeSessions,
+	OpReplaceSessionCredential: ScopeSessions,
 
 	OpAdminListSessions: ScopeAdmin,
 	OpAdminEndSession:   ScopeAdmin,
@@ -191,15 +194,16 @@ var opScopes = map[Op]string{
 	// Connections hold credentials: changing them, or which ones a space
 	// uses, needs their own scope; reading them (never their secrets)
 	// needs read.
-	OpCreateConnection:    ScopeConnections,
-	OpListConnections:     ScopeRead,
-	OpGetConnection:       ScopeRead,
-	OpUpdateConnection:    ScopeConnections,
-	OpDeleteConnection:    ScopeConnections,
-	OpGetSpaceConnections: ScopeRead,
-	OpSetSpaceConnections: ScopeConnections,
-	OpGetSpaceNames:       ScopeRead,
-	OpSetSpaceNames:       ScopeConnections,
+	OpCreateConnection:       ScopeConnections,
+	OpListConnections:        ScopeRead,
+	OpListDefinedConnections: ScopeRead,
+	OpGetConnection:          ScopeRead,
+	OpUpdateConnection:       ScopeConnections,
+	OpDeleteConnection:       ScopeConnections,
+	OpGetSpaceConnections:    ScopeRead,
+	OpSetSpaceConnections:    ScopeConnections,
+	OpGetSpaceNames:          ScopeRead,
+	OpSetSpaceNames:          ScopeConnections,
 
 	OpFollowRunResult:      ScopeRead,
 	OpInvokeFunctionStream: ScopeFunctionsInvoke,

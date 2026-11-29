@@ -45,6 +45,7 @@ type Session struct {
 	EndReason, EndedBy           string
 	Environment                  string            // the space environment it read its names in ("" if none)
 	Connections                  map[string]string // when opening: name -> connection id (not read back here)
+	Credentials                  []RunCredential   // when opening: its per-run credentials, sealed (not read back here)
 }
 
 // Open reports whether the session hasn't ended.
@@ -118,6 +119,9 @@ func (db *DB) OpenSession(ctx context.Context, s Session, perUser int) (Session,
 			s.ID, name, id); err != nil {
 			return Session{}, false, err
 		}
+	}
+	if err := insertCredentials(ctx, tx, s.ID, s.Credentials, s.CreatedAt); err != nil {
+		return Session{}, false, err
 	}
 	if err := db.notifyTx(ctx, tx, ChanSessions, s.ID); err != nil {
 		return Session{}, false, err
@@ -196,6 +200,10 @@ func (db *DB) EndSession(ctx context.Context, id, reason, by string, at time.Tim
 		return false, err
 	}
 	n, err := res.RowsAffected()
+	if err == nil {
+		// Its per-run credentials go with it (the cleanup sweep catches a failure).
+		_, _ = db.w.ExecContext(ctx, "DELETE FROM run_credentials WHERE subject = ?", id)
+	}
 	return n == 1, err
 }
 

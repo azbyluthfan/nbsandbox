@@ -88,7 +88,7 @@ func (b *Backend) Run(ctx context.Context, spec isolation.RunSpec, out isolation
 			}
 			return res, err
 		}
-		withFetcher(runPod, addr, spec.Fetcher.Token)
+		withFetcher(runPod, addr, spec.Fetcher)
 	}
 	pods := b.client.CoreV1().Pods(b.cfg.Namespace)
 	name := PodName(spec.RunID)

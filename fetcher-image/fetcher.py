@@ -337,6 +337,10 @@ def connect(cfg):
     allowed = []
     served = []
     apis = {}
+    # The run's own credentials (credential per_run): in the environment
+    # (Docker; dropped once read) or a file the fetcher rereads (Kubernetes).
+    credentials = httpapi.Credentials(os.environ.pop("NBSANDBOX_FETCHER_CREDENTIALS_JSON", ""),
+                                      os.environ.get("NBSANDBOX_FETCHER_CREDENTIALS", ""))
     loaded = set()
     s3_cas = []
     # Secrets in Vault: read now, all at once, and the token revoked.
@@ -436,7 +440,10 @@ def connect(cfg):
         elif typ == "http":
             # Called by the notebook's own code, through httpapi: not in SQL.
             ca = _ca_file(f"{sec}.pem", open(SYSTEM_CAS).read(), s["ca"]) if s.get("ca") else None
-            apis[name] = httpapi.API(name, s, secret, gw["address"], gw["token"], ca)
+            own = None
+            if src.get("credential"):  # the run's own (credential per_run), replaceable in a session
+                own = lambda n=src["credential"]: credentials.get(n)
+            apis[name] = httpapi.API(name, s, secret, gw["address"], gw["token"], ca, credential=own)
         else:
             continue  # not read yet (Azure Blob)
         served.append({"name": name, "type": typ})
@@ -504,15 +511,7 @@ class Fetcher(fl.FlightServerBase):
         raise fl.FlightServerError(f"unknown action {action.type!r}")
 
 
-def main():
-    # The configuration comes in the environment (Docker) or a file (a
-    # mounted Secret); from the environment, it is dropped once read.
-    raw = os.environ.pop("NBSANDBOX_FETCHER_CONFIG_JSON", "")
-    if raw:
-        cfg = json.loads(raw)
-    else:
-        with open(os.environ.get("NBSANDBOX_FETCHER_CONFIG", "/etc/nbsandbox-fetcher/config.json")) as f:
-            cfg = json.load(f)
+def main(cfg):
     listen = os.environ.get("NBSANDBOX_FETCHER_LISTEN", "grpc://0.0.0.0:8815")
     try:
         server = Fetcher(listen, cfg)
@@ -521,11 +520,13 @@ def main():
         sys.exit(1)
     if server.apis:
         http_listen = os.environ.get("NBSANDBOX_FETCHER_HTTP_LISTEN", "0.0.0.0:8816")
-        httpapi.serve(http_listen, cfg["token"], server.apis)
+        httpapi.serve(http_listen, cfg["token"], server.apis, server.served)
         print(f"fetcher: HTTP APIs {', '.join(sorted(server.apis))} on {http_listen}", file=sys.stderr)
     print(f"fetcher: serving {len(server.served)} source(s) on {listen}", file=sys.stderr)
     server.serve()
 
 
 if __name__ == "__main__":
-    main()
+    import start
+
+    main(start.config())

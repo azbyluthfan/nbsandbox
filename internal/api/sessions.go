@@ -13,6 +13,7 @@ import (
 	"github.com/gorilla/websocket"
 
 	"github.com/azbyluthfan/nbsandbox/internal/audit"
+	"github.com/azbyluthfan/nbsandbox/internal/connections"
 	"github.com/azbyluthfan/nbsandbox/internal/obs"
 	"github.com/azbyluthfan/nbsandbox/internal/sessions"
 	"github.com/azbyluthfan/nbsandbox/internal/spaces"
@@ -75,7 +76,7 @@ func writeSessionError(w http.ResponseWriter, r *http.Request, err error) {
 		WriteError(w, http.StatusBadRequest, CodeBadRequest, err.Error())
 	case errors.Is(err, sessions.ErrDisabled):
 		WriteError(w, http.StatusNotFound, CodeNotFound, err.Error())
-	case errors.Is(err, sessions.ErrLimit), errors.Is(err, sessions.ErrEnded):
+	case errors.Is(err, sessions.ErrLimit), errors.Is(err, sessions.ErrEnded), errors.Is(err, sessions.ErrCredentialsFixed):
 		WriteError(w, http.StatusConflict, CodeConflict, err.Error())
 	case errors.Is(err, sessions.ErrDraining), errors.Is(err, sessions.ErrUnavailable), errors.Is(err, sessions.ErrNotHere):
 		w.Header().Set("Retry-After", "30")
@@ -100,15 +101,17 @@ func (a *API) openSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Notebook    string `json:"notebook"`
-		Mode        string `json:"mode"`
-		Environment string `json:"environment"`
+		Notebook              string                            `json:"notebook"`
+		Mode                  string                            `json:"mode"`
+		Environment           string                            `json:"environment"`
+		ConnectionCredentials map[string]connections.Credential `json:"connection_credentials"`
 	}
 	if err := decodeJSON(r, &body, false); err != nil {
 		writeSessionError(w, r, err)
 		return
 	}
-	s, created, err := a.d.Sessions.Open(r.Context(), user(r), r.PathValue("id"), body.Notebook, body.Mode, body.Environment)
+	s, created, err := a.d.Sessions.OpenWith(r.Context(), user(r), r.PathValue("id"), sessions.OpenRequest{
+		Notebook: body.Notebook, Mode: body.Mode, Environment: body.Environment, Credentials: body.ConnectionCredentials})
 	if err != nil {
 		writeSessionError(w, r, err)
 		return
@@ -175,6 +178,27 @@ func (a *API) interruptSession(w http.ResponseWriter, r *http.Request) {
 // restartSession is POST .../restart: a new kernel; variables are gone.
 func (a *API) restartSession(w http.ResponseWriter, r *http.Request) {
 	a.sessionAction(w, r, a.d.Sessions.Restart)
+}
+
+// replaceSessionCredential is PUT .../credentials/{name}: the session's
+// own credential for one of its per-run names, replaced while it is open
+// (Kubernetes; docs/plan-v0.6.md, V6). Never returned or logged.
+func (a *API) replaceSessionCredential(w http.ResponseWriter, r *http.Request) {
+	if !a.sessionsOn(w) {
+		return
+	}
+	var cred connections.Credential
+	if err := decodeJSON(r, &cred, false); err != nil {
+		writeSessionError(w, r, err)
+		return
+	}
+	name := r.PathValue("name")
+	audit.SetDetail(r.Context(), "credential "+name)
+	if err := a.d.Sessions.ReplaceCredential(r.Context(), user(r), r.PathValue("id"), r.PathValue("session_id"), name, cred); err != nil {
+		writeSessionError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (a *API) sessionAction(w http.ResponseWriter, r *http.Request, do func(ctx context.Context, owner, spaceID, id string) error) {

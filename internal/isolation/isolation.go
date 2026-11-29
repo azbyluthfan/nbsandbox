@@ -88,6 +88,24 @@ type Fetcher struct {
 	// FetcherVaultTokenPath; nothing else of the service account.
 	VaultLogin     bool
 	ServiceAccount string
+	// Credentials are the run's or session's own credentials for its
+	// per-run connections, by name (docs/plan-v0.6.md, V4), kept apart from
+	// Config so they can be replaced while a session is open
+	// (FetcherCredentialsUpdater): on Docker NBSANDBOX_FETCHER_CREDENTIALS_JSON,
+	// on Kubernetes a file the fetcher rereads when it changes.
+	Credentials map[string]string
+	// HTTPOnly: every source is an HTTP API, so the fetcher serves only its
+	// HTTP port (no DuckDB, no Arrow Flight): the runner gets no Flight
+	// address and the Flight port stays closed.
+	HTTPOnly bool
+}
+
+// FetcherCredentialsUpdater is a backend that can replace an open
+// session's (or run's) fetcher credentials in place (Kubernetes: the
+// fetcher's Secret, which the kubelet updates in the pod within its sync
+// period). Docker can't: its fetcher's credentials are in its environment.
+type FetcherCredentialsUpdater interface {
+	UpdateFetcherCredentials(ctx context.Context, id string, creds map[string]string) error
 }
 
 // FetcherVaultTokenPath is where a fetcher finds its service account token

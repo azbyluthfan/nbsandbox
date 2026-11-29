@@ -81,6 +81,18 @@ In the kernel alone (the spike), completion takes 2–5 ms without Jedi and 36 m
 
 Every run succeeded and no fetcher, fetcher network or policy was left behind. The CSV is aggregated in the fetcher (DuckDB), so the rates are what the gateway and the source carry, not what reaches the notebook.
 
+### A fetcher for HTTP APIs only
+
+A run whose names are all HTTP APIs gets a fetcher that loads neither DuckDB nor Arrow Flight, with limits of its own (`connections.fetcher_http_memory`, `fetcher_http_cpus`). `make perf-fetcher-http` streams 512 MiB from a test API over TLS through it, into the notebook, at three CPU limits (Docker Desktop, 4 CPUs, 5.8 GiB; 2026-11-29):
+
+| `fetcher_http_cpus` | 512 MiB over TLS | Throughput | Fetcher memory, idle / peak |
+|---|---|---|---|
+| 0.25 | 7.6 s | 67 MiB/s | 25 / 25 MiB |
+| 0.5 | 2.7 s | 191 MiB/s | 14 / 15 MiB |
+| 1 | 1.3 s | 385 MiB/s | 14 / 15 MiB |
+
+Throughput follows the CPU limit (TLS and the copy are the fetcher's work); memory doesn't grow with the stream. The defaults, 128 MiB and 0.25 CPU, reserve an eighth of the memory and a quarter of the CPU of a fetcher that also serves SQL (1 GiB, 1 CPU). Raise `fetcher_http_cpus` for runs that read large responses.
+
 ## A run's footprint
 
 The smoke notebook on Docker Desktop: about 3.7 s of container time, about 300 MB peak memory, 3 s of CPU. The tour's sales report (pandas, 4 months of data): 4.7 s, 124 MB peak, 4.3 s CPU ([tour.md](tour.md)).

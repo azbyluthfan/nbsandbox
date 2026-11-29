@@ -17,6 +17,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/azbyluthfan/nbsandbox/internal/secrets"
@@ -66,7 +67,14 @@ type Deps struct {
 }
 
 // Service manages connections and what spaces bind.
-type Service struct{ d Deps }
+type Service struct {
+	d       Deps
+	defined map[string]map[string]any // the operator's connections' settings, by name (checked)
+
+	sealOnce sync.Once // the per-run credentials' sealer, made when first needed
+	seal     *sealer
+	sealErr  error
+}
 
 // New returns the service.
 func New(d Deps) *Service {
@@ -169,7 +177,7 @@ func (s *Service) check(name, typ string, settings map[string]any) (map[string]a
 func (s *Service) putSecret(ctx context.Context, id, typ string, settings map[string]any, in SecretInput) (mode, provider, ref string, err error) {
 	needed, forbidden, is := secretRule(typ, settings)
 	if forbidden && (in.Value != nil || in.Ref != nil) {
-		return "", "", "", invalid("%s connections with auth %s take no secret", typ, str(settings, "auth"))
+		return "", "", "", invalid("%s", noSecret(typ, settings))
 	}
 	switch {
 	case in.Value != nil && in.Ref != nil, in.None && (in.Value != nil || in.Ref != nil):
@@ -312,7 +320,7 @@ func (s *Service) Update(ctx context.Context, owner, id string, p Patch) (View, 
 	case needed && c.SecretMode == store.SecretNone:
 		return View{}, invalid("%s connections with these settings need a secret: %s", c.Type, is)
 	case forbidden && c.SecretMode != store.SecretNone:
-		return View{}, invalid("%s connections with auth %s take no secret: send \"secret\": {\"none\": true} to remove it", c.Type, str(norm, "auth"))
+		return View{}, invalid("%s: send \"secret\": {\"none\": true} to remove it", noSecret(c.Type, norm))
 	}
 	if err := s.d.DB.UpdateConnection(ctx, c); err != nil {
 		if p.Secret != nil && c.SecretMode == store.SecretManaged && old.SecretMode != store.SecretManaged {
@@ -430,7 +438,7 @@ func (s *Service) SetNames(ctx context.Context, caller, spaceID string, in Names
 	if err := s.ownSpace(ctx, caller, spaceID, spaces.RoleOwner); err != nil {
 		return NamesView{}, err
 	}
-	sn, err := checkNames(in)
+	sn, err := s.checkNames(in)
 	if err != nil {
 		return NamesView{}, err
 	}
@@ -441,7 +449,7 @@ func (s *Service) SetNames(ctx context.Context, caller, spaceID string, in Names
 }
 
 // checkNames checks declarations and settles the default.
-func checkNames(in NamesInput) (store.SpaceNames, error) {
+func (s *Service) checkNames(in NamesInput) (store.SpaceNames, error) {
 	if len(in.Environments) > MaxEnvironments {
 		return store.SpaceNames{}, invalid("at most %d environments", MaxEnvironments)
 	}
@@ -462,8 +470,15 @@ func checkNames(in NamesInput) (store.SpaceNames, error) {
 		if !identifier.MatchString(name) {
 			return store.SpaceNames{}, invalid("names must start with a lowercase letter and have only a-z, 0-9 and _ (they are used in SQL, as in crm.orders), got %q", name)
 		}
+		if definedName(typ) != "" {
+			if _, ok := s.definedSettings(typ); !ok {
+				return store.SpaceNames{}, invalid("%s: %q isn't one of the operator's connections (GET /v1/connections/defined)", name, typ)
+			}
+			continue
+		}
 		if _, ok := types[typ]; !ok {
-			return store.SpaceNames{}, invalid("%s: type must be one of %s, got %q", name, strings.Join(Types(), ", "), typ)
+			return store.SpaceNames{}, invalid("%s: type must be one of %s, or defined:<name> for one of the operator's connections, got %q",
+				name, strings.Join(Types(), ", "), typ)
 		}
 	}
 	sn := store.SpaceNames{Default: in.Default, Environments: envs, Names: in.Names}
@@ -529,9 +544,12 @@ func (s *Service) Space(ctx context.Context, owner, spaceID string) (SpaceView, 
 // bound lacks, sorted.
 func missing(declared map[string]string, bound map[string]string, only []string) []string {
 	var out []string
-	for name := range declared {
+	for name, typ := range declared {
 		if only != nil && !slices.Contains(only, name) {
 			continue
+		}
+		if definedName(typ) != "" {
+			continue // the operator's connection: nothing to bind
 		}
 		if bound[name] == "" {
 			out = append(out, name)
@@ -621,7 +639,12 @@ func (s *Service) SetSpace(ctx context.Context, owner, spaceID string, in SpaceI
 		}
 	}
 	if declaring {
-		sn, err := checkNames(NamesInput{Default: in.Default, Environments: envs, Names: typeOf})
+		for n, typ := range current.Names { // the operator's connections stay declared: nothing binds them
+			if _, bound := typeOf[n]; !bound && definedName(typ) != "" {
+				typeOf[n] = typ
+			}
+		}
+		sn, err := s.checkNames(NamesInput{Default: in.Default, Environments: envs, Names: typeOf})
 		if err != nil {
 			return SpaceView{}, err
 		}
@@ -639,6 +662,8 @@ func (s *Service) SetSpace(ctx context.Context, owner, spaceID string, in SpaceI
 				switch {
 				case !ok:
 					return SpaceView{}, invalid("this space declares no name %q (ask an owner to add it)", name)
+				case definedName(want) != "":
+					return SpaceView{}, invalid("%s is the operator's connection %s: nothing to bind (each run supplies its own credential)", name, want)
 				case byKey[id].Type != want:
 					return SpaceView{}, invalid("%s is a %s name: %q is a %s connection", name, want, byKey[id].Name, byKey[id].Type)
 				}
@@ -652,4 +677,12 @@ func (s *Service) SetSpace(ctx context.Context, owner, spaceID string, in SpaceI
 		return SpaceView{}, err
 	}
 	return s.Space(ctx, owner, spaceID)
+}
+
+// noSecret says why a connection takes no secret.
+func noSecret(typ string, settings map[string]any) string {
+	if PerRun(typ, settings) {
+		return typ + " connections with credential per_run take no secret: each run, session or call supplies its own"
+	}
+	return fmt.Sprintf("%s connections with auth %s take no secret", typ, str(settings, "auth"))
 }

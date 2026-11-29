@@ -16,6 +16,7 @@ import (
 
 	"github.com/azbyluthfan/nbsandbox/internal/audit"
 	"github.com/azbyluthfan/nbsandbox/internal/completions"
+	"github.com/azbyluthfan/nbsandbox/internal/connections"
 	"github.com/azbyluthfan/nbsandbox/internal/contract"
 	"github.com/azbyluthfan/nbsandbox/internal/runs"
 	"github.com/azbyluthfan/nbsandbox/internal/spaces"
@@ -97,6 +98,8 @@ func (a *API) createRun(w http.ResponseWriter, r *http.Request) {
 		Space      string          `json:"space"`
 		// Environment is the space environment the run reads its names in.
 		Environment string `json:"environment"`
+		// ConnectionCredentials for per-run connections, by name.
+		ConnectionCredentials map[string]connections.Credential `json:"connection_credentials"`
 	}
 	if err := decodeJSON(r, &body, false); err != nil {
 		writeRunError(w, r, err)
@@ -117,7 +120,7 @@ func (a *API) createRun(w http.ResponseWriter, r *http.Request) {
 	ctx := context.WithoutCancel(r.Context())
 	v, replay, err := a.d.Runs.Submit(ctx, user(r), r.PathValue("id"), runs.SubmitRequest{
 		Notebook: body.Notebook, Parameters: body.Parameters, IdempotencyKey: r.Header.Get("Idempotency-Key"),
-		ReadOnlySpace: body.Space == "read-only", Environment: body.Environment,
+		ReadOnlySpace: body.Space == "read-only", Environment: body.Environment, Credentials: body.ConnectionCredentials,
 	})
 	if err != nil {
 		writeRunError(w, r, err)

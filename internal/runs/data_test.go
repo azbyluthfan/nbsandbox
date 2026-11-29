@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/azbyluthfan/nbsandbox/internal/connections"
 	"github.com/azbyluthfan/nbsandbox/internal/isolation"
 	"github.com/azbyluthfan/nbsandbox/internal/spaces"
 	"github.com/azbyluthfan/nbsandbox/internal/store"
@@ -18,9 +19,26 @@ import (
 
 // fakeData binds "crm" in dev (the default) and prod, in every space.
 type fakeData struct {
-	mu   sync.Mutex
-	gone bool // the connections were deleted after submission
-	got  map[string]string
+	mu     sync.Mutex
+	gone   bool // the connections were deleted after submission
+	got    map[string]string
+	perRun bool // crm takes a credential per run
+}
+
+// SealCredentials: with perRun, crm needs one; "sealed" is the value.
+func (f *fakeData) SealCredentials(_ context.Context, _, _ string, names map[string]string,
+	given map[string]connections.Credential, _ time.Time) ([]store.RunCredential, error) {
+	var out []store.RunCredential
+	for n, c := range given {
+		if _, ok := names[n]; !ok || !f.perRun {
+			return nil, &spaces.InvalidError{Msg: "connection_credentials: not a per-run name: " + n}
+		}
+		out = append(out, store.RunCredential{Name: n, Sealed: []byte(c.Value), ExpiresAt: c.ExpiresAt})
+	}
+	if _, ok := given["crm"]; f.perRun && !ok {
+		return nil, &spaces.InvalidError{Msg: "connection_credentials: crm takes a credential per run"}
+	}
+	return out, nil
 }
 
 func (f *fakeData) Resolve(_ context.Context, _, _, env string, _ []string) (string, map[string]string, error) {
@@ -178,5 +196,55 @@ func TestFunctionNeedsMatchingConnections(t *testing.T) {
 	off := newEnv(t)
 	if _, _, err := off.m.resolveData(ctx, "alice", sid, SubmitRequest{}, submission{function: "fn", connections: map[string]string{"crm": "postgresql"}}); err == nil {
 		t.Error("ran with connections off")
+	}
+}
+
+// A credential per run (docs/plan-v0.6.md, V4): required when the name's
+// connection takes one, stored with the run, refused at start if it would
+// expire before the run's time limit ends, and deleted when the run ends.
+func TestRunCredentials(t *testing.T) {
+	ctx := context.Background()
+	data := &fakeData{perRun: true}
+	e := newEnvWith(t, func(d *Deps, _ *store.DB, _ string) { d.Data = data })
+	e.be.behave = succeed(50 * time.Millisecond)
+	sid := e.space(t, "alice")
+	var ie *spaces.InvalidError
+	if _, _, err := e.m.Submit(ctx, "alice", sid, SubmitRequest{Notebook: "nb.ipynb"}); !errors.As(err, &ie) {
+		t.Fatalf("without the credential: %v", err)
+	}
+
+	// Long enough: it runs, and its credential is gone afterwards.
+	long := e.m.d.Now().Add(time.Hour + e.m.cfg.Timeout)
+	v, _, err := e.m.Submit(ctx, "alice", sid, SubmitRequest{Notebook: "nb.ipynb",
+		Credentials: map[string]connections.Credential{"crm": {Value: "tok", ExpiresAt: long}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if creds, _ := e.db.Credentials(ctx, v.ID); creds["crm"].ExpiresAt.UnixMilli() != long.UnixMilli() {
+		t.Fatalf("stored with the run: %+v", creds)
+	}
+	if got := e.wait(t, "alice", sid, v.ID, true); got.Status != StatusSucceeded {
+		t.Fatalf("status %s", got.Status)
+	}
+	if creds, _ := e.db.Credentials(ctx, v.ID); len(creds) != 0 {
+		t.Fatalf("credentials left after the run: %+v", creds)
+	}
+
+	// Expiring before the time limit ends: failed before it started.
+	short := e.m.d.Now().Add(e.m.cfg.Timeout / 2)
+	v, _, err = e.m.Submit(ctx, "alice", sid, SubmitRequest{Notebook: "nb.ipynb",
+		Credentials: map[string]connections.Credential{"crm": {Value: "tok", ExpiresAt: short}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.wait(t, "alice", sid, v.ID, true)
+	if r, _ := e.db.RunByID(ctx, v.ID); r.Status != StatusFailed || r.ErrorKind != KindCredentialExpired || r.Fault != FaultCaller ||
+		!strings.Contains(r.Message, `"crm"`) {
+		t.Fatalf("expiring credential: %s %s %s %q", r.Status, r.ErrorKind, r.Fault, r.Message)
+	}
+	for _, r := range e.be.startedRuns() {
+		if r == v.ID {
+			t.Fatal("the run with an expiring credential was started")
+		}
 	}
 }

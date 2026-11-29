@@ -79,7 +79,7 @@ func (b *Backend) StartSession(ctx context.Context, spec isolation.SessionSpec) 
 			cleanup()
 			return nil, err
 		}
-		withFetcher(pod, addr, spec.Fetcher.Token)
+		withFetcher(pod, addr, spec.Fetcher)
 	}
 	cctx, cancel := freshContext(ctx)
 	_, err := pods.Create(cctx, pod, metav1.CreateOptions{})

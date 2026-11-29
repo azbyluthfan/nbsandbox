@@ -83,15 +83,16 @@ POST /v1/spaces/{id}/runs
 - **Never stored as data, returned, or logged:**
   - the run's record says only which names had a credential supplied;
   - the audit log records the names, never the values;
-  - idempotency compares a hash of the body, never the value.
 
 ### Until the run ends
 
-The credential is kept only until its run ends.
+The credential is kept only until its run ends (decided 2026-11-29):
 
-- **Kubernetes:** a Secret for that run, created when the run is submitted, mounted into its fetcher only (as `items`, so a replacement reaches the file), deleted when the run ends. A cleanup sweep removes any left behind. This means the API role can create and delete Secrets in the runs namespace (Helm's Role, `docs/kubernetes.md`).
-- **Docker:** encrypted in nbsandbox's database (`run_credentials`) with `connections.secrets.master_key`, which per-run connections then require. It is deleted when the run ends, and by the same sweep.
-- The fetcher reads the credential from its file, never from its configuration, so the value never enters the run.
+- **Encrypted in nbsandbox's database** (`run_credentials`), with AES-GCM under a key derived from `connections.gateway.key`, which every API and worker process already has. No new key to manage, no new permissions, and the same on both backends.
+- **When the run starts,** its worker decrypts it into the fetcher's configuration: on Kubernetes the fetcher's configuration Secret, deleted with the run; on Docker the fetcher container's environment.
+- **Deleted when the run ends,** and by the cleanup sweep for any left behind.
+- The fetcher reads the credential from its configuration, so the value never enters the run.
+- **Idempotency leaves it out:** an `Idempotency-Key` compares the notebook, parameters and environment, not the credentials. A retry with a refreshed token returns the original run, which keeps the credential it was submitted with.
 
 ### Expiry
 
@@ -129,10 +130,8 @@ connections:
 - **Replacing:** `PUT /v1/spaces/{id}/sessions/{session_id}/credentials/{name}` with `{"value": "…", "expires_at": "…"}`:
   - only by the session's opener (`nbsandbox.sessions`);
   - answers `204` once the new value is stored.
-- **How it reaches the fetcher:** with no new network route into the fetcher.
-  - **Kubernetes:** nbsandboxd updates the Secret, and the kubelet updates the mounted file within its sync period (about a minute by default).
-  - **Docker:** a fetcher's configuration is an environment variable, which can't change in a running container. nbsandboxd replaces the session's fetcher with one carrying the new credential, under the same network alias (decided 2026-11-29). The kernel and its state stay; a request in flight during the swap fails and can be retried. No new Docker permissions.
-  - On Kubernetes, the fetcher rereads the file when it changes.
+- **Kubernetes only** (decided 2026-11-29). A fetcher's per-run credentials are kept apart from its configuration: on Kubernetes a key of the fetcher's Secret, mounted as a directory (not a subPath), so nbsandboxd updates the Secret and the kubelet updates the file within its sync period (about a minute); the fetcher rereads it when it changes. No new network route into the fetcher.
+  - **Docker can't:** the kernel reaches its fetcher by a fixed address in its hosts file (no DNS, on purpose), so the fetcher can't be recreated under it, and its credentials are in its environment. Replacing answers `409`; a Docker session keeps the credentials it was opened with, so open a new session with fresh ones.
   - The docs say to replace a credential at least 2 minutes before it expires.
 - **The kernel and its state are kept.** A cell that got a `401` from an expired credential can simply be run again.
 - **Ending:** the session's credentials are deleted when it ends.

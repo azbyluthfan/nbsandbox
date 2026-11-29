@@ -369,6 +369,9 @@ func (e *executor) finish(ctx context.Context, r store.Run, started time.Time, t
 	} else {
 		e.d.Spaces.Discard(r.SpaceID, r.ID)
 	}
+	if err := e.d.DB.DeleteCredentials(ctx, r.ID); err != nil {
+		log.Warn("delete the run's credentials (the cleanup removes them)", "error", err)
+	}
 	ws := e.readStatus(ctx, r)
 	out := Classify(Evidence{Cause: cause, BackendErr: runErr, Result: res, Status: ws, MemoryLimit: e.cfg.Limits.MemoryBytes})
 	if out.Status == StatusCancelled {

@@ -167,6 +167,15 @@ connections:
   # run's (requests = limits). DuckDB spills past three quarters of it.
   fetcherMemory: 1GiB
   fetcherCpus: 1
+  # A fetcher whose run reads only HTTP APIs: no DuckDB, no Arrow Flight;
+  # about 15-25 MiB used, 67 MiB/s over TLS at 0.25 CPU (docs/perf.md).
+  fetcherHttpMemory: 128MiB
+  fetcherHttpCpus: 0.25
+  # Connections the operator defines for every space (docs/connections.md):
+  # http with credential per_run only, their URL pinned here, no secret.
+  # A space's owner declares a name as one with the type defined:<name>.
+  #   - {name: events, type: http, settings: {url: "https://api.internal/v1/", credential: per_run}}
+  defined: []
   gateway:
     # A Secret with key "key": openssl rand -base64 32. It signs runs'
     # gateway tokens (workers) and checks them (the gateway). Required.

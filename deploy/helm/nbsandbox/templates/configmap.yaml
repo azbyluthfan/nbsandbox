@@ -74,6 +74,9 @@ data:
       fetcher_image: {{ .Values.connections.fetcherImage | quote }}
       fetcher_memory: {{ .Values.connections.fetcherMemory | quote }}
       fetcher_cpus: {{ .Values.connections.fetcherCpus }}
+      fetcher_http_memory: {{ .Values.connections.fetcherHttpMemory | quote }}
+      fetcher_http_cpus: {{ .Values.connections.fetcherHttpCpus }}
+      defined: {{ toJson .Values.connections.defined }}
     {{- end }}
     {{- if .Values.ui.enabled }}
     ui:

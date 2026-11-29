@@ -158,12 +158,49 @@ client = SomeSDK(base_url=c.url, api_key=c.token)
 - **Redirects** aren't followed: one under the connection's URL comes back with the fetcher's address, which requests follows; one elsewhere can't be reached from the run. WebSocket upgrades aren't supported.
 - **Errors** from the fetcher itself (a name the run doesn't have, a path outside the URL, an API it can't reach) raise `nbsandbox.APIError` in `nbsandbox.http()`; other clients see the status, with an `X-Nbsandbox-Error: fetcher` header. The API's own answers, errors included, come back as they are.
 - **In the fetcher's log** (the run's log, `[fetcher]`): each request's name, method, path, status, bytes and time; never query strings, bodies or credentials.
+- **A run that reads only HTTP APIs** gets a lighter fetcher: no DuckDB and no Arrow Flight (so `nbsandbox.sql()` has nothing to query), with limits of its own (`connections.fetcher_http_memory`, `fetcher_http_cpus`; [perf.md](perf.md#a-fetcher-for-http-apis-only)).
+
+### 8. A user's own credential, per run
+
+Some APIs must see the user a run acts for, to apply that user's own rights: a backend that runs notebooks for its users passes each user's (short-lived) token with each run. An `http` connection with `auth: header` can take its credential **per run** instead of storing one:
+
+```sh
+curl -u app:… -X POST https://nbsandbox.example/v1/connections -H 'Content-Type: application/json' -d '{
+  "name": "people", "type": "http", "settings": {"url": "https://api.internal/v1/", "credential": "per_run"}}'
+
+curl -u app:… -X POST https://nbsandbox.example/v1/spaces/$SPACE/runs -H 'Content-Type: application/json' -d '{
+  "notebook": "analysis.ipynb",
+  "connection_credentials": {"people": {"value": "<the user token>", "expires_at": "2026-11-29T15:00:00Z"}}}'
+```
+
+- **The connection keeps no secret.** Every run, session and function call that reads the name supplies its own credential in `connection_credentials`; one without it is refused (`400`), and so is a credential for a name whose connection keeps its own.
+- **It never enters the run**, as a stored one doesn't: the fetcher sends it in `auth_header`, after `auth_prefix` (`Authorization: Bearer <token>`).
+- **Kept only until the run ends:** sealed (AES-GCM, under a key derived from `connections.gateway.key`) for that run and name, in nbsandbox's database; given to the run's fetcher when it starts; deleted when it ends. Never returned or logged.
+- **`expires_at`** (optional): a run whose credential would expire before its time limit ends **fails before any notebook code runs** (status `failed`, error kind `credential_expired`, fault `caller`), so it never fails halfway on the API's `401`. Start a new run with a fresh credential. Without `expires_at`, an expired credential reaches the notebook as the API's own `401`.
+- **An `Idempotency-Key`** compares the notebook, parameters and environment, not the credentials: a retry with a refreshed token returns the original run.
+- **In a session:** open it with `connection_credentials` too, and replace a credential while it is open with `PUT /v1/spaces/{id}/sessions/{session_id}/credentials/{name}` (`{"value": "…", "expires_at": "…"}`; its opener only). The fetcher uses the new one within about a minute, so replace it at least 2 minutes before the old one expires; the kernel keeps its state. **Kubernetes only:** on Docker a session keeps the credentials it was opened with (`409`): open a new session with fresh ones.
+
+### 9. The operator's connections
+
+An operator can define connections once for every space, in settings: `http`, with `credential: per_run`, their URL pinned there.
+
+```yaml
+connections:
+  defined:
+    - name: people
+      type: http
+      settings: {url: "https://api.internal/v1/", credential: per_run}
+```
+
+- **A space's owner declares a name as one** with the type `defined:<name>` (`PUT /v1/spaces/{id}/names` with `"names": {"people": "defined:people"}`, or the web UI's Connections section). `GET /v1/connections/defined` lists them.
+- **Nobody binds it:** every member's runs, sessions and calls use it, each with their own credential (`connection_credentials`). Binding one is refused.
+- **They hold no secret,** so nobody reads with someone else's credential, or the operator's; and their URL can't be changed by an owner, so members' credentials go only where the operator set. nbsandboxd refuses to start with one that isn't `per_run`, has a secret, or points where `connections.allowed` doesn't allow.
 
 ## What a run can and can't reach
 
 | | |
 |---|---|
-| The credentials | Never in the run: only the fetcher has them, for APIs too. The run gets a token for its own fetcher. |
+| The credentials | Never in the run: only the fetcher has them, for APIs too, per-run ones included. The run gets a token for its own fetcher. |
 | The sources directly | No: the run's network is private to it and its fetcher (and the gateway, which needs the fetcher's own token). |
 | An API, beyond its connection | Only paths under the connection's `url`, with the run's token, and certificates checked. |
 | Another run's fetcher | No: each reading run has its own network (Docker), or its own network policies (Kubernetes). |
@@ -198,11 +235,12 @@ connections:
     keySecret: nbsandbox-gateway    # a Secret with key "key": openssl rand -base64 32
     replicas: 2
   fetcherImage: ghcr.io/azbyluthfan/nbsandbox-fetcher:<version>
+  defined: []                       # the operator's connections (9 above)
 ```
 
 - **Secrets:** a connection's secret is a Secret in the runs namespace: one nbsandbox writes (`nbsandbox-conn-<id>`, labelled), or one you manage and reference as `name#key` (GitOps, Sealed Secrets, External Secrets Operator). The fetcher Pod **mounts** it: nbsandboxd never reads it. With the `kubernetes` provider, the API processes get a token and a Role limited to Secrets in the runs namespace; otherwise they still have none.
 - **The gateway** is a Deployment and a Service in the release namespace, with a NetworkPolicy that lets only fetchers in. Allow its egress to your sources in whatever egress controls the cluster has (it needs DNS too).
-- **Each reading run** gets a fetcher Pod in the runs namespace (its own limits, reserved like a run's: `connections.fetcherMemory` and `fetcherCpus`; the run's runtime class; no API credentials, no DNS: the worker resolves the gateway's address), a Secret with its configuration and tokens, and two NetworkPolicies: its runner may reach its fetcher, and nothing else may. A chart policy lets fetchers reach the gateway's port. The workers' Role gains Secrets, NetworkPolicies and listing events (a fetcher that can't mount a referenced Secret fails at once) in the runs namespace.
+- **Each reading run** gets a fetcher Pod in the runs namespace (its own limits, reserved like a run's: `connections.fetcherMemory` and `fetcherCpus`, or `fetcherHttpMemory` and `fetcherHttpCpus` for a run that reads only HTTP APIs; the run's runtime class; no API credentials, no DNS: the worker resolves the gateway's address), a Secret with its configuration, tokens and per-run credentials (mounted as a directory, so a session's replaced credential reaches the Pod within the kubelet's sync period), and two NetworkPolicies: its runner may reach its fetcher, and nothing else may. A chart policy lets fetchers reach the gateway's port. The workers' Role gains Secrets (updating them too, to replace a session's per-run credentials), NetworkPolicies and listing events (a fetcher that can't mount a referenced Secret fails at once) in the runs namespace.
 - The namespace's deny-all and the workers' check that it's enforced are unchanged: the network plugin must enforce NetworkPolicy (Cilium, Calico, Azure's).
 
 ### Vault or OpenBao

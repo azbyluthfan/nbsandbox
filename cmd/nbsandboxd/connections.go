@@ -71,8 +71,20 @@ func newConnections(cfg config.Settings, db *store.DB, logger *slog.Logger) (*co
 	}
 	fs := connections.FetcherSettings{Image: c.FetcherImage, GatewayAddress: c.Gateway.Address, GatewayContainer: gw, GatewayKey: key,
 		MemoryBytes: int64(c.FetcherMemory), NanoCPUs: int64(c.FetcherCPUs * 1e9),
+		HTTPMemoryBytes: int64(c.FetcherHTTPMemory), HTTPNanoCPUs: int64(c.FetcherHTTPCPUs * 1e9),
 		ServiceAccount: c.Secrets.Vault.FetcherServiceAccount, FetcherRole: c.Secrets.Vault.FetcherRole}
-	return connections.New(connections.Deps{DB: db, Secrets: provider, Allowed: connections.NewAllowed(c.Allowed), Fetcher: fs, Log: logger}), nil
+	svc := connections.New(connections.Deps{DB: db, Secrets: provider, Allowed: connections.NewAllowed(c.Allowed), Fetcher: fs, Log: logger})
+	defs := make([]connections.Defined, 0, len(c.Defined))
+	for _, d := range c.Defined {
+		defs = append(defs, connections.Defined{Name: d.Name, Type: d.Type, Settings: d.Settings})
+	}
+	if err := svc.SetDefined(defs); err != nil {
+		return nil, err
+	}
+	if len(defs) > 0 {
+		logger.Info("the operator's connections", "count", len(defs))
+	}
+	return svc, nil
 }
 
 // sessionData is the connections service for sessions (a nil interface,

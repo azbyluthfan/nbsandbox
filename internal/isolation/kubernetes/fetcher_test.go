@@ -14,6 +14,7 @@ import (
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
+	networkingv1 "k8s.io/api/networking/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes/fake"
 
@@ -87,16 +88,43 @@ func TestFetcherPolicies(t *testing.T) {
 func TestRunnerToldWhereItsFetcherIs(t *testing.T) {
 	spec := fetcherSpec()
 	p := buildPod(Config{Namespace: "runs"}, spec)
-	withFetcher(p, "10.0.0.7", "fetcher-token")
+	withFetcher(p, "10.0.0.7", spec.Fetcher)
 	var env []string
 	for _, e := range p.Spec.Containers[0].Env {
 		env = append(env, e.Name+"="+e.Value)
 	}
-	if !slices.Contains(env, "NBSANDBOX_FETCHER=grpc://10.0.0.7:8815") || !slices.Contains(env, "NBSANDBOX_FETCHER_TOKEN=fetcher-token") {
+	if !slices.Contains(env, "NBSANDBOX_FETCHER=grpc://10.0.0.7:8815") || !slices.Contains(env, "NBSANDBOX_FETCHER_TOKEN=fetcher-token") ||
+		!slices.Contains(env, "NBSANDBOX_FETCHER_HTTP=http://10.0.0.7:8816/") {
 		t.Fatalf("env %v", env)
 	}
 	if strings.Contains(strings.Join(env, " "), `"token":"t"`) {
 		t.Fatal("the runner got the fetcher's configuration")
+	}
+
+	// HTTP APIs only: no Flight address, and its port stays closed.
+	spec.Fetcher.HTTPOnly = true
+	p = buildPod(Config{Namespace: "runs"}, spec)
+	withFetcher(p, "10.0.0.7", spec.Fetcher)
+	for _, e := range p.Spec.Containers[0].Env {
+		if e.Name == "NBSANDBOX_FETCHER" {
+			t.Fatalf("an HTTP-only fetcher's run got a Flight address: %s", e.Value)
+		}
+	}
+	for _, pol := range buildFetcherPolicies(Config{Namespace: "runs"}, spec, runFetcher) {
+		for _, rule := range append(pol.Spec.Ingress, []networkingv1.NetworkPolicyIngressRule{}...) {
+			for _, port := range rule.Ports {
+				if port.Port.IntVal == 8815 {
+					t.Fatalf("%s allows the Flight port", pol.Name)
+				}
+			}
+		}
+		for _, rule := range pol.Spec.Egress {
+			for _, port := range rule.Ports {
+				if port.Port.IntVal == 8815 {
+					t.Fatalf("%s allows the Flight port", pol.Name)
+				}
+			}
+		}
 	}
 }
 
@@ -291,5 +319,53 @@ func TestPodUsage(t *testing.T) {
 	}
 	if u, err := b.RunUsage(context.Background(), "r1"); err != nil || u.CPUs != 1 || u.MemoryBytes != 1<<30 {
 		t.Fatalf("%+v %v", u, err)
+	}
+}
+
+// A fetcher's per-run credentials (docs/plan-v0.6.md, V6): in its Secret,
+// mounted as a directory the kubelet keeps up to date, and replaced in
+// place for an open session.
+func TestFetcherCredentials(t *testing.T) {
+	ctx := context.Background()
+	cfg := Config{Namespace: "runs", WorkerID: "w1"}
+	spec := fetcherSpec()
+	spec.Fetcher.Credentials = map[string]string{"people": "user-ann"}
+	sec := buildFetcherConfigSecret(cfg, spec, runFetcher)
+	if string(sec.Data[fetcherCredentialsKey]) != `{"people":"user-ann"}` || strings.Contains(string(sec.Data["config.json"]), "user-ann") {
+		t.Fatalf("secret data: %q", sec.Data)
+	}
+	p := buildFetcherPod(cfg, spec, runFetcher, "10.96.0.9:3128")
+	c := p.Spec.Containers[0]
+	var mounted bool
+	for _, m := range c.VolumeMounts {
+		if m.Name == "credentials" {
+			mounted = m.SubPath == "" && m.MountPath+"/"+fetcherCredentialsKey == fetcherCredentialsPath
+		}
+	}
+	var env string
+	for _, e := range c.Env {
+		if e.Name == "NBSANDBOX_FETCHER_CREDENTIALS" {
+			env = e.Value
+		}
+	}
+	if !mounted || env != fetcherCredentialsPath {
+		t.Fatalf("mounted %v (a directory, not a subPath), env %q", mounted, env)
+	}
+
+	client := fake.NewClientset(sec)
+	b := NewBackend(cfg, client, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err := b.UpdateFetcherCredentials(ctx, spec.RunID, map[string]string{"people": "user-ann-2"}); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := client.CoreV1().Secrets("runs").Get(ctx, FetcherName(spec.RunID), metav1.GetOptions{})
+	if string(got.Data[fetcherCredentialsKey]) != `{"people":"user-ann-2"}` || string(got.Data["config.json"]) != string(spec.Fetcher.Config) {
+		t.Fatalf("after replacing: %q", got.Data)
+	}
+	// Only nbsandbox's own Secret.
+	other := sec.DeepCopy()
+	other.Name, other.Labels = FetcherName("other"), nil
+	_, _ = client.CoreV1().Secrets("runs").Create(ctx, other, metav1.CreateOptions{})
+	if err := b.UpdateFetcherCredentials(ctx, "other", map[string]string{}); err == nil {
+		t.Fatal("updated a Secret that isn't nbsandbox's")
 	}
 }

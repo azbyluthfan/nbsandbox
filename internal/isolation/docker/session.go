@@ -44,9 +44,11 @@ func buildSessionConfig(spec isolation.SessionSpec) (*container.Config, *contain
 	}
 	if spec.Fetcher != nil { // its network is the session's own (buildContainerConfig)
 		cfg.Env = append(cfg.Env,
-			isolation.FetcherEnv+"=grpc://"+FetcherName(spec.SessionID)+":"+strconv.Itoa(isolation.FetcherPort),
 			isolation.FetcherHTTPEnv+"=http://"+FetcherName(spec.SessionID)+":"+strconv.Itoa(isolation.FetcherHTTPPort)+"/",
 			isolation.FetcherTokenEnv+"="+spec.Fetcher.Token)
+		if !spec.Fetcher.HTTPOnly { // SQL sources: Arrow Flight too
+			cfg.Env = append(cfg.Env, isolation.FetcherEnv+"=grpc://"+FetcherName(spec.SessionID)+":"+strconv.Itoa(isolation.FetcherPort))
+		}
 	}
 	cfg.Labels = map[string]string{LabelSession: spec.SessionID, LabelSpace: spec.SpaceID}
 	cfg.OpenStdin, cfg.StdinOnce = true, false

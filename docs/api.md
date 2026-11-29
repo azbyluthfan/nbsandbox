@@ -297,7 +297,7 @@ Then open the WebSocket `GET …/sessions/{session_id}/channel` and exchange **J
 | `POST …/sessions/{session_id}/sync` | write a read-write session's file changes to the space now (also every 5 minutes, and at the end) |
 | `DELETE …/sessions/{session_id}` | end it |
 
-**Read-write and read-only.** A read-write session (the default) holds the space's write lock, like a writing run: no writing run starts while it's open (`409`), and what the kernel writes in `/space` is written back. While something else writes the space, a new session is read-only instead (`mode` says which). A session **ends by itself** after 30 minutes with no cell running and nobody connected, or 8 hours after it started. Open it with `"environment"` to read the space's connections in that environment ([connections.md](connections.md#5-in-an-interactive-session)).
+**Read-write and read-only.** A read-write session (the default) holds the space's write lock, like a writing run: no writing run starts while it's open (`409`), and what the kernel writes in `/space` is written back. While something else writes the space, a new session is read-only instead (`mode` says which). A session **ends by itself** after 30 minutes with no cell running and nobody connected, or 8 hours after it started. Open it with `"environment"` to read the space's connections in that environment ([connections.md](connections.md#5-in-an-interactive-session)), and `"connection_credentials"` for names whose connection takes a credential per run; replace one while it is open with `PUT …/sessions/{session_id}/credentials/{name}` (Kubernetes; [connections.md](connections.md#8-a-users-own-credential-per-run)).
 
 ## 8. Connections: your data sources
 
