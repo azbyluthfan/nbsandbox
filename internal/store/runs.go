@@ -52,6 +52,30 @@ type NewRun struct {
 	PackageKey                                   string            // the package set it needs ("" if none): it waits until the set is ready
 	Environment                                  string            // the space environment its names were read in ("" if none)
 	Connections                                  map[string]string // name -> connection id, as resolved at submission
+	// Limit, if set, refuses the run when Key already has Limit.Max runs
+	// queued or running (quotas.max_runs, quotas.max_calls).
+	Limit *RunLimit
+}
+
+// RunLimit is a limit on runs queued or running: of the spaces Key created
+// (function calls aside), or of the function calls Key started (Calls).
+type RunLimit struct {
+	Key   string
+	Max   int
+	Calls bool
+}
+
+// RunLimitError: Key already has Max runs (or calls) queued or running.
+type RunLimitError struct {
+	Max, Active int
+	Calls       bool
+}
+
+func (e *RunLimitError) Error() string {
+	if e.Calls {
+		return fmt.Sprintf("you already have %d function calls queued or running, the most allowed (quotas.max_calls %d); retry when one finishes", e.Active, e.Max)
+	}
+	return fmt.Sprintf("this space's creator already has %d runs queued or running in their spaces, the most allowed (quotas.max_runs %d); retry when one finishes", e.Active, e.Max)
 }
 
 func boolInt(b bool) int {

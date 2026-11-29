@@ -329,6 +329,7 @@ func (s *server) toErr(err error) error {
 		sa   *runs.ErrStillActive
 		de   *runs.DependencyError
 		pf   *runs.PackagesFailedError
+		rl   *runs.LimitError
 		code connect.Code
 	)
 	switch {
@@ -349,7 +350,7 @@ func (s *server) toErr(err error) error {
 		code = connect.CodeFailedPrecondition
 	case errors.As(err, &pe), errors.As(err, &ie), errors.As(err, &cte):
 		code = connect.CodeInvalidArgument
-	case errors.As(err, &le):
+	case errors.As(err, &le), errors.As(err, &rl):
 		code = connect.CodeResourceExhausted
 	case errors.Is(err, runs.ErrDockerUnavailable):
 		code = connect.CodeUnavailable

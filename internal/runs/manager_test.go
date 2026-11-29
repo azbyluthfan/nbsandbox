@@ -700,3 +700,65 @@ func compact(raw json.RawMessage) string {
 	_ = json.Compact(&b, raw)
 	return b.String()
 }
+
+// Run limits (docs/plan-v0.6.md, V3): runs count toward their space's
+// creator, whoever starts them; function calls toward their caller; a replay
+// isn't refused; an override per caller ID applies.
+func TestRunLimits(t *testing.T) {
+	e := newEnv(t, func(c *Config) {
+		c.MaxRuns, c.MaxCalls = 1, 1
+		c.RunLimits = map[string]RunLimits{"carol": {MaxRuns: 2}}
+	})
+	e.be.behave = succeed(500 * time.Millisecond)
+	ctx := context.Background()
+	a1, a2 := e.space(t, "alice"), e.space(t, "alice")
+	if _, err := e.sp.PutMember(ctx, "alice", a2, "bob", spaces.RoleWrite); err != nil {
+		t.Fatal(err)
+	}
+	first, _, err := e.m.Submit(ctx, "alice", a1, SubmitRequest{Notebook: "nb.ipynb", IdempotencyKey: "k"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// bob, in alice's other space: alice's limit, not his.
+	var le *LimitError
+	if _, _, err := e.m.Submit(ctx, "bob", a2, SubmitRequest{Notebook: "nb.ipynb"}); !errors.As(err, &le) || !strings.Contains(le.Msg, "max_runs 1") {
+		t.Fatalf("bob in alice's space at her limit: %v", err)
+	}
+	// A replay returns the run, limit or not.
+	if again, replay, err := e.m.Submit(ctx, "alice", a1, SubmitRequest{Notebook: "nb.ipynb", IdempotencyKey: "k"}); err != nil || !replay || again.ID != first.ID {
+		t.Fatalf("replay at the limit: %v %v", replay, err)
+	}
+	// bob's own space has a limit of its own.
+	b1 := e.space(t, "bob")
+	if _, _, err := e.m.Submit(ctx, "bob", b1, SubmitRequest{Notebook: "nb.ipynb"}); err != nil {
+		t.Fatalf("bob in his own space: %v", err)
+	}
+	// carol's override: 2.
+	c1, c2, c3 := e.space(t, "carol"), e.space(t, "carol"), e.space(t, "carol")
+	for _, sid := range []string{c1, c2} {
+		if _, _, err := e.m.Submit(ctx, "carol", sid, SubmitRequest{Notebook: "nb.ipynb"}); err != nil {
+			t.Fatalf("carol within her override: %v", err)
+		}
+	}
+	if _, _, err := e.m.Submit(ctx, "carol", c3, SubmitRequest{Notebook: "nb.ipynb"}); !errors.As(err, &le) {
+		t.Fatalf("carol over her override: %v", err)
+	}
+
+	// A function call counts toward its caller, not toward the runs limit:
+	// alice is at her runs limit, and her function can still be called.
+	if _, err := e.m.Publish(ctx, "alice", a2, "fn", PublishRequest{Notebook: "nb.ipynb"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := e.m.Invoke(ctx, "bob", a2, "fn", InvokeRequest{}); err != nil {
+		t.Fatalf("bob calls alice's function: %v", err)
+	}
+	if _, _, err := e.m.Invoke(ctx, "bob", a2, "fn", InvokeRequest{}); !errors.As(err, &le) || !strings.Contains(le.Msg, "max_calls 1") {
+		t.Fatalf("bob's second call: %v", err)
+	}
+
+	// Once alice's run ends, she can start another.
+	e.wait(t, "alice", a1, first.ID, true)
+	if _, _, err := e.m.Submit(ctx, "alice", a1, SubmitRequest{Notebook: "nb.ipynb"}); err != nil {
+		t.Fatalf("after her run ended: %v", err)
+	}
+}
