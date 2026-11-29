@@ -6,6 +6,7 @@ package spaces
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -15,6 +16,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -75,6 +77,9 @@ type Config struct {
 	MaxSpaces int
 	// Owners overrides MaxSpaces and MaxSpace for particular owner IDs.
 	Owners map[string]OwnerLimits
+	// IdempotencyWindow is how long an Idempotency-Key on a space's creation
+	// returns that space (runs.idempotency_window; default 24h).
+	IdempotencyWindow time.Duration
 }
 
 // OwnerLimits are one owner's limits; zero fields keep the defaults.
@@ -245,31 +250,114 @@ func validName(name string) error {
 
 // Create makes a new, empty space owned by owner.
 func (s *Service) Create(ctx context.Context, owner, name string) (Space, error) {
-	name = strings.TrimSpace(name)
+	sp, _, err := s.CreateWith(ctx, owner, CreateRequest{Name: name})
+	return sp, err
+}
+
+// MaxCreateMembers is the most roles a space's creation may grant.
+const MaxCreateMembers = 100
+
+// Grant is a role granted when a space is created.
+type Grant struct {
+	Principal string `json:"principal"`
+	Role      Role   `json:"role"`
+}
+
+// CreateRequest is a space to create (docs/plan-v0.6.md, V2): its name, the
+// roles it grants in the same transaction, and an optional idempotency key.
+type CreateRequest struct {
+	Name           string
+	Members        []Grant
+	IdempotencyKey string
+}
+
+// ErrIdempotencyMismatch: the Idempotency-Key was used with another request.
+var ErrIdempotencyMismatch = errors.New("Idempotency-Key was already used with another request")
+
+// CreateWith makes a new, empty space owned by owner, granting req.Members
+// their roles in the same transaction: the space never exists without them.
+// The creator is an owner whatever the list says (an entry for them is
+// ignored). With an IdempotencyKey seen within the window it returns the
+// space that key created (replay true).
+func (s *Service) CreateWith(ctx context.Context, owner string, req CreateRequest) (Space, bool, error) {
+	name := strings.TrimSpace(req.Name)
 	if err := validName(name); err != nil {
-		return Space{}, err
+		return Space{}, false, err
+	}
+	if len(req.Members) > MaxCreateMembers {
+		return Space{}, false, invalid("a space's creation grants at most %d roles", MaxCreateMembers)
+	}
+	now := s.now()
+	var members []store.Member
+	seen := map[string]bool{}
+	for _, g := range req.Members {
+		if err := validPrincipal(g.Principal); err != nil {
+			return Space{}, false, err
+		}
+		if !ValidRole(g.Role) {
+			return Space{}, false, invalid("%s: role must be read, write or owner", g.Principal)
+		}
+		if seen[g.Principal] {
+			return Space{}, false, invalid("%s is listed twice", g.Principal)
+		}
+		seen[g.Principal] = true
+		if g.Principal == owner {
+			continue
+		}
+		members = append(members, store.Member{Principal: g.Principal, Role: string(g.Role), GrantedBy: owner, GrantedAt: now})
+	}
+	var idem *store.Idempotency
+	if req.IdempotencyKey != "" {
+		if len(req.IdempotencyKey) > 255 {
+			return Space{}, false, invalid("Idempotency-Key is at most 255 characters")
+		}
+		window := s.cfg.IdempotencyWindow
+		if window <= 0 {
+			window = 24 * time.Hour
+		}
+		idem = &store.Idempotency{Owner: owner, Key: req.IdempotencyKey, BodyHash: createHash(name, members), Since: now.Add(-window)}
 	}
 	id := NewID()
 	dir := s.Dir(id)
 	if err := os.Mkdir(dir, 0o700); err != nil {
-		return Space{}, fmt.Errorf("create space dir: %w", err)
+		return Space{}, false, fmt.Errorf("create space dir: %w", err)
 	}
 	for _, sub := range []string{RunsDir, WorkDir} {
 		if err := os.Mkdir(filepath.Join(dir, sub), 0o700); err != nil {
 			_ = os.RemoveAll(dir)
-			return Space{}, fmt.Errorf("create %s dir: %w", sub, err)
+			return Space{}, false, fmt.Errorf("create %s dir: %w", sub, err)
 		}
 	}
-	now := s.now()
 	maxSpaces, quota := s.limitsFor(owner)
-	if err := s.db.CreateSpaceCapped(ctx, store.Space{ID: id, Owner: owner, Name: name, CreatedAt: now, UpdatedAt: now}, maxSpaces); err != nil {
+	got, replay, err := s.db.CreateSpaceWith(ctx, store.Space{ID: id, Owner: owner, Name: name, CreatedAt: now, UpdatedAt: now},
+		maxSpaces, members, idem)
+	if err != nil || replay {
 		_ = os.RemoveAll(dir)
-		if errors.Is(err, store.ErrSpaceLimit) {
-			return Space{}, &LimitError{Msg: fmt.Sprintf("you already have %d spaces, the most allowed; delete one first", maxSpaces)}
-		}
-		return Space{}, err
 	}
-	return Space{ID: id, Name: name, CreatedAt: now, UpdatedAt: now, Usage: Usage{QuotaBytes: quota}}, nil
+	switch {
+	case errors.Is(err, store.ErrSpaceLimit):
+		return Space{}, false, &LimitError{Msg: fmt.Sprintf("you already have %d spaces, the most allowed; delete one first", maxSpaces)}
+	case errors.Is(err, store.ErrIdempotencyMismatch):
+		return Space{}, false, ErrIdempotencyMismatch
+	case err != nil:
+		return Space{}, false, err
+	case replay:
+		sp, err := s.Get(ctx, owner, got)
+		return sp, true, err
+	}
+	return Space{ID: id, Name: name, CreatedAt: now, UpdatedAt: now, Usage: Usage{QuotaBytes: quota}}, false, nil
+}
+
+// createHash identifies a creation's body for its idempotency key: the name
+// and the roles, in a fixed order.
+func createHash(name string, members []store.Member) string {
+	ms := make([]string, 0, len(members))
+	for _, m := range members {
+		ms = append(ms, m.Principal+"\x00"+m.Role)
+	}
+	sort.Strings(ms)
+	h := sha256.Sum256([]byte(name + "\x01" + strings.Join(ms, "\x01")))
+	return hex.EncodeToString(h[:])
 }
 
 // Get returns a space caller has any role in, with its usage.

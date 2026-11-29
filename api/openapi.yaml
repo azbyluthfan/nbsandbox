@@ -89,6 +89,16 @@ paths:
       security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.spaces.write] }]
       tags: [spaces]
       summary: Create a space
+      description: |
+        The caller creates the space and is its owner (its account). `members`
+        grants roles in the same transaction, so the space never exists
+        without them; an entry for the caller is ignored. With an
+        Idempotency-Key, a retry with the same key and body returns the
+        space the first request created (`200`) instead of making another,
+        for `runs.idempotency_window`; the same key with another body is
+        refused (`422`).
+      parameters:
+        - { name: Idempotency-Key, in: header, required: false, schema: { type: string, maxLength: 255 } }
       requestBody:
         required: false
         content:
@@ -98,8 +108,20 @@ paths:
               additionalProperties: false
               properties:
                 name: { type: string, maxLength: 100 }
+                members:
+                  type: array
+                  maxItems: 100
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [principal, role]
+                    properties:
+                      principal: { type: string, maxLength: 256, description: A caller ID }
+                      role: { type: string, enum: [read, write, owner] }
       responses:
+        "200": { description: "The space this Idempotency-Key created", content: { application/json: { schema: { $ref: "#/components/schemas/Space" } } } }
         "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Space" } } } }
+        "422": { description: "The Idempotency-Key was already used with another request", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
@@ -1354,7 +1376,7 @@ paths:
     parameters:
       - $ref: "#/components/parameters/SpaceID"
     post:
-      security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.runs] }]
+      security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.sessions] }]
       tags: [sessions]
       summary: Open a notebook's interactive session (or get its open one)
       description: |
@@ -1415,7 +1437,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
     delete:
-      security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.runs] }]
+      security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.sessions] }]
       tags: [sessions]
       summary: End a session (its kernel stops; a read-write session's file changes are written back first)
       responses:
@@ -1431,7 +1453,7 @@ paths:
       - $ref: "#/components/parameters/SpaceID"
       - $ref: "#/components/parameters/SessionID"
     post:
-      security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.runs] }]
+      security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.sessions] }]
       tags: [sessions]
       summary: Stop the cell the session is running (KeyboardInterrupt)
       responses:
@@ -1449,7 +1471,7 @@ paths:
       - $ref: "#/components/parameters/SpaceID"
       - $ref: "#/components/parameters/SessionID"
     post:
-      security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.runs] }]
+      security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.sessions] }]
       tags: [sessions]
       summary: Start the session's kernel again (its variables are gone; the files stay)
       responses:
@@ -1467,7 +1489,7 @@ paths:
       - $ref: "#/components/parameters/SpaceID"
       - $ref: "#/components/parameters/SessionID"
     post:
-      security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.runs] }]
+      security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.sessions] }]
       tags: [sessions]
       summary: Write a read-write session's file changes to the space now
       description: |
@@ -1504,7 +1526,7 @@ paths:
       - $ref: "#/components/parameters/SpaceID"
       - $ref: "#/components/parameters/SessionID"
     get:
-      security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.runs] }]
+      security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.sessions] }]
       tags: [sessions]
       summary: The session's WebSocket (Jupyter messages, both ways)
       description: |
@@ -1823,7 +1845,7 @@ components:
   responses:
     BadRequest: { description: Invalid request, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
     Unauthorized: { description: "Missing or wrong credentials, or an invalid or expired token (WWW-Authenticate says which schemes are accepted)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-    TooManyRequests: { description: "Too many failed sign-ins with this username or from this address (basic auth): retry after Retry-After seconds. The password isn't checked meanwhile", headers: { Retry-After: { schema: { type: integer } } }, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    TooManyRequests: { description: "Too many failed sign-ins with this username or from this address (basic auth): retry after Retry-After seconds; the password isn't checked meanwhile. Or, starting a run or calling a function, a run limit is reached (code quota_exceeded: quotas.max_runs for runs in the spaces their creator owns, quotas.max_calls for a caller's function calls); nothing was queued", headers: { Retry-After: { schema: { type: integer } } }, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
     Forbidden: { description: "The access token lacks this endpoint's scope (code forbidden; WWW-Authenticate names the scope). Basic-auth users hold every scope", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
     NotFound: { description: Missing, or owned by another user, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
     Conflict: { description: A run is active in the space, or the run is (not) finished, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }

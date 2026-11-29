@@ -94,10 +94,15 @@ uploads:
 # "<prefix>:<claim>..." for a token (e.g. entra:<tid>:<oid>).
 quotas:
   max_spaces: 0          # spaces per owner; 0 = no limit
+  max_runs: 0            # runs queued or running in the spaces one creator owns, whoever
+                         # started them, function calls aside; 0 = no limit. Over it: 429
+  max_calls: 0           # function calls queued or running that one caller started; 0 = no limit
   # owners:
   #   - owner: alice
   #     max_spaces: 50
   #     max_space: 5GiB    # this owner's space quota instead of uploads.max_space
+  #     max_runs: 8
+  #     max_calls: 20
 
 runs:
   concurrency: 2
@@ -181,6 +186,7 @@ ui:
       - nbsandbox.spaces.write
       - nbsandbox.files.write
       - nbsandbox.runs
+      - nbsandbox.sessions
       - nbsandbox.functions.invoke
       - nbsandbox.functions.publish
       - nbsandbox.connections

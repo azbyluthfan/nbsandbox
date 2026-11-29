@@ -320,29 +320,79 @@ var ErrSpaceLimit = errors.New("space limit reached")
 // (0: no limit). Two creates for one owner at the same moment are
 // serialised, so the cap holds.
 func (db *DB) CreateSpaceCapped(ctx context.Context, sp Space, maxSpaces int) error {
-	if maxSpaces <= 0 {
-		return db.CreateSpace(ctx, sp)
+	_, _, err := db.CreateSpaceWith(ctx, sp, maxSpaces, nil, nil)
+	return err
+}
+
+// CreateSpaceWith inserts a space, the roles it grants (members), and an
+// optional idempotency key, in one transaction, unless its owner already has
+// maxSpaces (0: no limit). With a key seen within its window it inserts
+// nothing and returns the space that key made (replay), or
+// ErrIdempotencyMismatch for another body.
+func (db *DB) CreateSpaceWith(ctx context.Context, sp Space, maxSpaces int, members []Member, idem *Idempotency) (string, bool, error) {
+	id, replay, err := db.createSpace(ctx, sp, maxSpaces, members, idem)
+	if idem != nil && uniqueViolation(err, "space_idempotency_pkey") {
+		// The same key arrived twice at once and the other request won.
+		return db.createSpace(ctx, sp, maxSpaces, members, idem)
 	}
+	return id, replay, err
+}
+
+func (db *DB) createSpace(ctx context.Context, sp Space, maxSpaces int, members []Member, idem *Idempotency) (string, bool, error) {
 	tx, err := db.w.BeginTx(ctx, nil)
 	if err != nil {
-		return err
+		return "", false, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(?, hashtext(?))", spaceCapLock, sp.Owner); err != nil {
-		return err
+	if idem != nil {
+		var hash, spaceID string
+		var created int64
+		err := tx.QueryRowContext(ctx, "SELECT body_hash, space_id, created_at FROM space_idempotency WHERE owner = ? AND key = ?",
+			idem.Owner, idem.Key).Scan(&hash, &spaceID, &created)
+		switch {
+		case err == nil && time.UnixMilli(created).After(idem.Since):
+			if hash != idem.BodyHash {
+				return "", false, ErrIdempotencyMismatch
+			}
+			return spaceID, true, nil
+		case err == nil: // expired: forget it
+			if _, err := tx.ExecContext(ctx, "DELETE FROM space_idempotency WHERE owner = ? AND key = ?", idem.Owner, idem.Key); err != nil {
+				return "", false, err
+			}
+		case !errors.Is(err, sql.ErrNoRows):
+			return "", false, err
+		}
 	}
-	var n int
-	if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM spaces WHERE owner = ?", sp.Owner).Scan(&n); err != nil {
-		return err
-	}
-	if n >= maxSpaces {
-		return ErrSpaceLimit
+	if maxSpaces > 0 {
+		if _, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(?, hashtext(?))", spaceCapLock, sp.Owner); err != nil {
+			return "", false, err
+		}
+		var n int
+		if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM spaces WHERE owner = ?", sp.Owner).Scan(&n); err != nil {
+			return "", false, err
+		}
+		if n >= maxSpaces {
+			return "", false, ErrSpaceLimit
+		}
 	}
 	if _, err := tx.ExecContext(ctx, "INSERT INTO spaces(id, owner, name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
 		sp.ID, sp.Owner, sp.Name, sp.CreatedAt.UnixMilli(), sp.UpdatedAt.UnixMilli()); err != nil {
-		return err
+		return "", false, err
 	}
-	return tx.Commit()
+	for _, m := range members {
+		if _, err := tx.ExecContext(ctx,
+			"INSERT INTO space_members(space_id, principal, role, granted_by, granted_at) VALUES (?, ?, ?, ?, ?)",
+			sp.ID, m.Principal, m.Role, m.GrantedBy, m.GrantedAt.UnixMilli()); err != nil {
+			return "", false, err
+		}
+	}
+	if idem != nil {
+		if _, err := tx.ExecContext(ctx, "INSERT INTO space_idempotency(owner, key, body_hash, space_id, created_at) VALUES (?, ?, ?, ?, ?)",
+			idem.Owner, idem.Key, idem.BodyHash, sp.ID, sp.CreatedAt.UnixMilli()); err != nil {
+			return "", false, err
+		}
+	}
+	return sp.ID, false, tx.Commit()
 }
 
 // spaceCapLock is the advisory lock class of CreateSpaceCapped (per owner).

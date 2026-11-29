@@ -174,15 +174,16 @@ var opScopes = map[Op]string{
 	OpAdminSetDrain:    ScopeAdmin,
 	OpAdminListAudit:   ScopeAdmin,
 
-	// A session runs code: the runs scope, as starting a run.
-	OpOpenSession:      ScopeRuns,
+	// Sessions have their own scope (v0.6): a token that opens sessions
+	// needn't be able to start runs, nor the other way round.
+	OpOpenSession:      ScopeSessions,
 	OpListSessions:     ScopeRead,
 	OpGetSession:       ScopeRead,
-	OpEndSession:       ScopeRuns,
-	OpInterruptSession: ScopeRuns,
-	OpRestartSession:   ScopeRuns,
-	OpSyncSession:      ScopeRuns,
-	OpSessionChannel:   ScopeRuns,
+	OpEndSession:       ScopeSessions,
+	OpInterruptSession: ScopeSessions,
+	OpRestartSession:   ScopeSessions,
+	OpSyncSession:      ScopeSessions,
+	OpSessionChannel:   ScopeSessions,
 
 	OpAdminListSessions: ScopeAdmin,
 	OpAdminEndSession:   ScopeAdmin,

@@ -264,6 +264,11 @@ func (db *DB) submitRun(ctx context.Context, r NewRun, idem *Idempotency, ev *Ev
 	if r.ParametersJSON == "" {
 		r.ParametersJSON = "{}"
 	}
+	if r.Limit != nil {
+		if err := checkRunLimit(ctx, tx, *r.Limit); err != nil {
+			return "", false, 0, err
+		}
+	}
 	if !r.ReadOnlySpace {
 		// A read-write session holds the space's write lock too (see
 		// OpenSession, which takes the same row lock).
@@ -320,11 +325,48 @@ func (db *DB) submitRun(ctx context.Context, r NewRun, idem *Idempotency, ev *Ev
 	return r.ID, false, seq, tx.Commit()
 }
 
-// DeleteIdempotencyBefore removes expired idempotency keys.
+// DeleteIdempotencyBefore removes expired idempotency keys, of runs and of
+// space creations.
 func (db *DB) DeleteIdempotencyBefore(ctx context.Context, t time.Time) (int64, error) {
 	res, err := db.w.ExecContext(ctx, "DELETE FROM idempotency WHERE created_at < ?", t.UnixMilli())
 	if err != nil {
 		return 0, err
 	}
-	return res.RowsAffected()
+	n, _ := res.RowsAffected()
+	// Keys of space creations (the same window).
+	res, err = db.w.ExecContext(ctx, "DELETE FROM space_idempotency WHERE created_at < ?", t.UnixMilli())
+	if err != nil {
+		return n, err
+	}
+	m, _ := res.RowsAffected()
+	return n + m, nil
+}
+
+// runLimitLock is the advisory lock class of checkRunLimit (per key).
+const runLimitLock = 7_310_005
+
+// checkRunLimit refuses a run whose key already has l.Max runs queued or
+// running. Submissions for one key are serialised until the transaction
+// ends, so concurrent ones can't overshoot.
+func checkRunLimit(ctx context.Context, tx txn, l RunLimit) error {
+	kind := "runs"
+	if l.Calls {
+		kind = "calls"
+	}
+	if _, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(?, hashtext(?))", runLimitLock, kind+":"+l.Key); err != nil {
+		return err
+	}
+	q := `SELECT COUNT(*) FROM runs r JOIN spaces s ON s.id = r.space_id
+		WHERE s.owner = ? AND r.function = '' AND r.status IN ('queued', 'running')`
+	if l.Calls {
+		q = "SELECT COUNT(*) FROM runs WHERE owner = ? AND function <> '' AND status IN ('queued', 'running')"
+	}
+	var n int
+	if err := tx.QueryRowContext(ctx, q, l.Key).Scan(&n); err != nil {
+		return err
+	}
+	if n >= l.Max {
+		return &RunLimitError{Max: l.Max, Active: n, Calls: l.Calls}
+	}
+	return nil
 }

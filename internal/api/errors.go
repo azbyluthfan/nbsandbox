@@ -29,6 +29,7 @@ const (
 	CodeTooManyRequests     = "too_many_requests"    // too many failed sign-ins (429, Retry-After)
 	CodePackagesFailed      = "packages_failed"      // the space's requirements.txt could not be built (422)
 	CodeSessionsUnavailable = "sessions_unavailable" // no worker can hold the session now (drained, or none runs sessions) (503)
+	CodeQuotaExceeded       = "quota_exceeded"       // a run limit is reached (429, Retry-After): quotas.max_runs or max_calls
 	CodeInternal            = "internal"
 )
 

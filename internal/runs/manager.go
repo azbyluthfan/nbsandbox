@@ -77,6 +77,44 @@ type Config struct {
 	// PackagesWait is how long a publish waits for the space's packages
 	// to be built (default 15m).
 	PackagesWait time.Duration
+
+	// MaxRuns and MaxCalls are the run limits (quotas.max_runs, max_calls;
+	// 0: no limit), RunLimits their overrides per caller ID.
+	MaxRuns, MaxCalls int
+	RunLimits         map[string]RunLimits
+}
+
+// RunLimits are one caller ID's run limits; zero fields keep the defaults.
+type RunLimits struct{ MaxRuns, MaxCalls int }
+
+// runLimit is the limit a submission is checked against: a function call
+// counts toward its caller, any other run toward its space's creator.
+func (m *Manager) runLimit(ctx context.Context, caller, spaceID, function string) (*store.RunLimit, error) {
+	if function != "" {
+		n := m.cfg.MaxCalls
+		if o := m.cfg.RunLimits[caller].MaxCalls; o != 0 {
+			n = o
+		}
+		if n <= 0 {
+			return nil, nil
+		}
+		return &store.RunLimit{Key: caller, Max: n, Calls: true}, nil
+	}
+	if m.cfg.MaxRuns <= 0 && len(m.cfg.RunLimits) == 0 {
+		return nil, nil
+	}
+	creator, err := m.d.DB.SpaceOwner(ctx, spaceID)
+	if err != nil {
+		return nil, err
+	}
+	n := m.cfg.MaxRuns
+	if o := m.cfg.RunLimits[creator].MaxRuns; o != 0 {
+		n = o
+	}
+	if n <= 0 {
+		return nil, nil
+	}
+	return &store.RunLimit{Key: creator, Max: n}, nil
 }
 
 // Deps are the manager's collaborators.
@@ -359,10 +397,14 @@ func (m *Manager) submit(ctx context.Context, owner, spaceID string, req SubmitR
 		ReadOnlySpace: req.ReadOnlySpace || sub.function != "", PackageKey: pkgs.Key,
 		Environment: env, Connections: names,
 	}
+	if nr.Limit, err = m.runLimit(ctx, owner, spaceID, sub.function); err != nil {
+		return View{}, false, err
+	}
 	pos := 1
 	if n, err := m.d.DB.QueueLength(ctx); err == nil {
 		pos = n + 1
 	}
+	var le *store.RunLimitError
 	id, replay, seq, err := m.d.DB.SubmitRunWithEvent(ctx, nr, idem,
 		m.event(store.Run{ID: nr.ID, SpaceID: spaceID, Function: nr.Function, Version: nr.Version}, StatusQueued, pos, nil))
 	// On a refusal or a replay the stored snapshot is unreferenced: the
@@ -374,6 +416,8 @@ func (m *Manager) submit(ctx context.Context, owner, spaceID string, req SubmitR
 		return View{}, false, ErrSpaceBusy
 	case errors.Is(err, store.ErrIdempotencyMismatch):
 		return View{}, false, ErrIdempotencyMismatch
+	case errors.As(err, &le):
+		return View{}, false, &LimitError{Msg: le.Error()}
 	case err != nil:
 		return View{}, false, err
 	}
@@ -759,3 +803,13 @@ func retryDB(ctx context.Context, write func() error) error {
 		wait = min(2*wait, 2*time.Second)
 	}
 }
+
+// LimitError: the run limit that applies is reached (quotas.max_runs or
+// max_calls). Answered with 429 and Retry-After; nothing was queued.
+type LimitError struct{ Msg string }
+
+func (e *LimitError) Error() string { return e.Msg }
+
+// LimitRetryAfter is the Retry-After a LimitError is answered with: runs
+// end on their own time, so a short fixed wait.
+const LimitRetryAfter = 10

@@ -433,8 +433,14 @@ type Uploads struct {
 type Quotas struct {
 	// MaxSpaces bounds how many spaces one owner may have (0: no limit).
 	MaxSpaces int `yaml:"max_spaces"`
+	// MaxRuns bounds the runs queued or running in the spaces one creator
+	// owns, whoever started them, function calls aside (0: no limit).
+	MaxRuns int `yaml:"max_runs"`
+	// MaxCalls bounds the function calls queued or running that one caller
+	// started, across every function (0: no limit).
+	MaxCalls int `yaml:"max_calls"`
 	// Owners raise or lower the limits for particular owners; a zero field
-	// keeps the default (max_spaces, uploads.max_space).
+	// keeps the default (max_spaces, uploads.max_space, max_runs, max_calls).
 	Owners []OwnerQuota `yaml:"owners"`
 }
 
@@ -443,6 +449,8 @@ type OwnerQuota struct {
 	Owner         string `yaml:"owner"`
 	MaxSpaces     int    `yaml:"max_spaces"`
 	MaxSpaceBytes Size   `yaml:"max_space"`
+	MaxRuns       int    `yaml:"max_runs"`
+	MaxCalls      int    `yaml:"max_calls"`
 }
 
 // Runs configures the run queue and lifecycle.
@@ -534,7 +542,7 @@ func Default() Settings {
 		UI: UI{Enabled: false, Listen: "127.0.0.1:8090", Auth: "none",
 			Session: UISession{Idle: time.Hour, Max: 12 * time.Hour},
 			OIDC: UIOIDC{Scopes: []string{"openid", "profile", auth.ScopeRead, auth.ScopeSpacesWrite, auth.ScopeFilesWrite,
-				auth.ScopeRuns, auth.ScopeFunctionsInvoke, auth.ScopeFunctionsPublish, auth.ScopeConnections}}},
+				auth.ScopeRuns, auth.ScopeSessions, auth.ScopeFunctionsInvoke, auth.ScopeFunctionsPublish, auth.ScopeConnections}}},
 		Auth: Auth{LoginLimit: LoginLimit{Failures: new5(), Refill: time.Minute}, TrustedProxies: []string{}},
 	}
 }
@@ -899,6 +907,9 @@ func (s Settings) Validate() error {
 	if s.Quotas.MaxSpaces < 0 {
 		add("quotas.max_spaces: must be 0 (no limit) or more, got %d", s.Quotas.MaxSpaces)
 	}
+	if s.Quotas.MaxRuns < 0 || s.Quotas.MaxCalls < 0 {
+		add("quotas.max_runs and quotas.max_calls: must be 0 (no limit) or more, got %d and %d", s.Quotas.MaxRuns, s.Quotas.MaxCalls)
+	}
 	seen := map[string]bool{}
 	for i, o := range s.Quotas.Owners {
 		switch {
@@ -908,6 +919,8 @@ func (s Settings) Validate() error {
 			add("quotas.owners[%d]: owner %q is listed twice", i, o.Owner)
 		case o.MaxSpaces < 0 || o.MaxSpaceBytes < 0 || (o.MaxSpaceBytes > 0 && o.MaxSpaceBytes < s.Uploads.MaxFile):
 			add("quotas.owners[%d]: max_spaces must not be negative, and max_space must be 0 or at least uploads.max_file", i)
+		case o.MaxRuns < 0 || o.MaxCalls < 0:
+			add("quotas.owners[%d]: max_runs and max_calls must not be negative", i)
 		}
 		seen[o.Owner] = true
 	}

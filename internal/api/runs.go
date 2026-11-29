@@ -10,6 +10,7 @@ import (
 	"mime"
 	"net/http"
 	"path"
+	"strconv"
 	"strings"
 	"time"
 
@@ -46,6 +47,7 @@ func writeRunError(w http.ResponseWriter, r *http.Request, err error) {
 		pf *runs.PackagesFailedError
 		ce *contract.Error
 		sa *runs.ErrStillActive
+		rl *runs.LimitError
 	)
 	switch {
 	case errors.As(err, &ce):
@@ -59,6 +61,9 @@ func writeRunError(w http.ResponseWriter, r *http.Request, err error) {
 			"error":  ErrorDetail{Code: CodeConflict, Message: sa.Error()},
 			"status": sa.Status,
 		})
+	case errors.As(err, &rl):
+		w.Header().Set("Retry-After", strconv.Itoa(runs.LimitRetryAfter))
+		WriteError(w, http.StatusTooManyRequests, CodeQuotaExceeded, rl.Error())
 	case errors.Is(err, runs.ErrDockerUnavailable):
 		w.Header().Set("Retry-After", "10")
 		WriteError(w, http.StatusServiceUnavailable, CodeDockerUnavailable, err.Error())

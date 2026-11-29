@@ -108,7 +108,7 @@ func run(ctx context.Context, args []string, opt serveOptions) error {
 	}
 	spaceSvc, err := spaces.New(spaces.Config{
 		DataDir: cfg.DataDir, MaxFile: int64(cfg.Uploads.MaxFile), MaxSpace: int64(cfg.Uploads.MaxSpace),
-		MaxSpaces: cfg.Quotas.MaxSpaces, Owners: owners,
+		MaxSpaces: cfg.Quotas.MaxSpaces, Owners: owners, IdempotencyWindow: cfg.Runs.IdempotencyWindow,
 	}, db, blobs, logger)
 	if err != nil {
 		return err
@@ -228,6 +228,7 @@ func run(ctx context.Context, args []string, opt serveOptions) error {
 		IdempotencyWindow: cfg.Runs.IdempotencyWindow, RetentionEvery: cfg.Runs.CleanupEvery,
 		WorkerID: id, NoExecute: !cfg.Executes(), SharedWorkers: cfg.Role != config.RoleAll, Lease: cfg.Runs.Lease,
 		RequireSchemas: cfg.Functions.RequireSchemas,
+		MaxRuns:        cfg.Quotas.MaxRuns, MaxCalls: cfg.Quotas.MaxCalls, RunLimits: runLimits(cfg),
 	}, runDeps)
 	// Interactive sessions: held by workers whose backend runs them.
 	var sessBackend isolation.SessionBackend
@@ -536,4 +537,15 @@ func runtimeLabel(cfg config.Settings) string {
 		return cfg.Docker.Runtime
 	}
 	return "runc"
+}
+
+// runLimits are quotas.owners' run limits, by caller ID.
+func runLimits(cfg config.Settings) map[string]runs.RunLimits {
+	out := map[string]runs.RunLimits{}
+	for _, o := range cfg.Quotas.Owners {
+		if o.MaxRuns != 0 || o.MaxCalls != 0 {
+			out[o.Owner] = runs.RunLimits{MaxRuns: o.MaxRuns, MaxCalls: o.MaxCalls}
+		}
+	}
+	return out
 }

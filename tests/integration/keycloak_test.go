@@ -106,7 +106,7 @@ func asToken(t *testing.T, tok, method, path string, body any) apiclient.Respons
 	return r
 }
 
-const allScopes = "nbsandbox.read nbsandbox.spaces.write nbsandbox.files.write nbsandbox.runs"
+const allScopes = "nbsandbox.read nbsandbox.spaces.write nbsandbox.files.write nbsandbox.runs nbsandbox.sessions"
 
 // A Keycloak user runs a notebook with a token; the space is theirs
 // (kc:<sub>), the other user can't see it, and basic-auth users neither.

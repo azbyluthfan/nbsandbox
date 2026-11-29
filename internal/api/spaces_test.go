@@ -407,3 +407,79 @@ func TestUploadRequiresMultipart(t *testing.T) {
 		t.Fatalf("no parts: %d %s", rec.Code, rec.Body)
 	}
 }
+
+// Creating a space for automation (docs/plan-v0.6.md, V2): members granted
+// in the same call, and an Idempotency-Key that makes a retry safe.
+func TestCreateSpaceWithMembersAndKey(t *testing.T) {
+	e := newEnv(t)
+	create := func(key, body string) *httptest.ResponseRecorder {
+		t.Helper()
+		h := map[string]string{"Content-Type": "application/json"}
+		if key != "" {
+			h["Idempotency-Key"] = key
+		}
+		return e.reqWithHeader("POST", "/v1/spaces", "alice", strings.NewReader(body), h)
+	}
+	body := `{"name": "for bob", "members": [{"principal": "bob", "role": "write"}, {"principal": "alice", "role": "read"}]}`
+	first := create("k1", body)
+	if first.Code != http.StatusCreated {
+		t.Fatalf("create: %d %s", first.Code, first.Body)
+	}
+	var sp spaceJSON
+	_ = json.Unmarshal(first.Body.Bytes(), &sp)
+
+	// bob has his role at once; alice's own entry changed nothing.
+	var bobs spaceJSON
+	_ = json.Unmarshal(e.req("GET", "/v1/spaces/"+sp.ID, "bob", nil, "").Body.Bytes(), &bobs)
+	if bobs.Role != "write" || bobs.Owner != "alice" {
+		t.Fatalf("bob's view: %+v", bobs)
+	}
+	var mine spaceJSON
+	_ = json.Unmarshal(e.req("GET", "/v1/spaces/"+sp.ID, "alice", nil, "").Body.Bytes(), &mine)
+	if mine.Role != "owner" {
+		t.Fatalf("alice's role: %q", mine.Role)
+	}
+
+	// A retry returns the same space; another body with the key is refused.
+	again := create("k1", body)
+	var same spaceJSON
+	_ = json.Unmarshal(again.Body.Bytes(), &same)
+	if again.Code != http.StatusOK || same.ID != sp.ID {
+		t.Fatalf("retry: %d %s, want 200 and %s", again.Code, again.Body, sp.ID)
+	}
+	if c := create("k1", `{"name": "other"}`).Code; c != http.StatusUnprocessableEntity {
+		t.Fatalf("the key with another body: %d, want 422", c)
+	}
+	var list struct{ Items []spaceJSON }
+	_ = json.Unmarshal(e.req("GET", "/v1/spaces", "alice", nil, "").Body.Bytes(), &list)
+	if len(list.Items) != 1 {
+		t.Fatalf("alice has %d spaces, want 1", len(list.Items))
+	}
+
+	// Another caller's same key is theirs alone; without a key, every create
+	// makes a space.
+	if c := e.reqWithHeader("POST", "/v1/spaces", "bob", strings.NewReader(body),
+		map[string]string{"Content-Type": "application/json", "Idempotency-Key": "k1"}).Code; c != http.StatusCreated {
+		t.Fatalf("bob with alice's key: %d, want 201", c)
+	}
+	for range 2 {
+		if c := create("", `{"name": "x"}`).Code; c != http.StatusCreated {
+			t.Fatalf("create without a key: %d", c)
+		}
+	}
+
+	// Bad grants refuse the whole creation: nothing is made.
+	for _, bad := range []string{
+		`{"name": "x", "members": [{"principal": "bob", "role": "admin"}]}`,
+		`{"name": "x", "members": [{"principal": "bob", "role": "read"}, {"principal": "bob", "role": "write"}]}`,
+		`{"name": "x", "members": [{"principal": " bob", "role": "read"}]}`,
+	} {
+		if c := create("", bad).Code; c != http.StatusBadRequest {
+			t.Errorf("%s: %d, want 400", bad, c)
+		}
+	}
+	_ = json.Unmarshal(e.req("GET", "/v1/spaces?role=owner", "alice", nil, "").Body.Bytes(), &list) // bob's space grants her read
+	if len(list.Items) != 3 {
+		t.Fatalf("alice has %d spaces after refused creations, want 3", len(list.Items))
+	}
+}

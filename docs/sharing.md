@@ -21,7 +21,7 @@ A role goes to a **caller ID**, exactly as nbsandbox records callers: a username
 | Cancel or delete anyone's run; end anyone's session (without seeing into it) | | | ✓ |
 
 - **The creator** is always an owner and the space's **account**: its files count toward the creator's quota. They can **hand the space over** to another owner, who becomes its creator; they stay an owner. An administrator can hand over any space (`PATCH /v1/admin/spaces/{id}`).
-- **Sessions count toward whoever opens them** (`sessions.per_user`), not the space's creator. Runs have no limit per caller or per creator yet; v0.6 adds limits per space creator and per caller of functions ([plan-v0.6.md](plan-v0.6.md#v3-run-limits)).
+- **Runs count toward the space's creator** (`quotas.max_runs`), whoever starts them; **function calls toward their caller** (`quotas.max_calls`); **sessions toward whoever opens them** (`sessions.per_user`) ([auth.md](auth.md#quotas-per-owner)).
 - **Without a role,** the space doesn't exist for you: `404`, as for a missing one. **With a role too low,** `403`, saying which role is needed.
 - **A token's scopes still apply:** a reader with `nbsandbox.runs` still can't start runs in a space where they only read, and a writer whose token lacks it can't either.
 - **Sessions stay private** to whoever opened them: two members opening the same notebook each get their own (still one read-write session per space at a time). Owners see who has one open and can end it.
@@ -37,6 +37,10 @@ A role goes to a **caller ID**, exactly as nbsandbox records callers: a username
 ## Through the API
 
 ```sh
+# alice creates a space already shared with bob (one call: it never exists without his role):
+curl -u alice:… -X POST https://nbsandbox.example/v1/spaces -H 'Content-Type: application/json' -H 'Idempotency-Key: 7d3e…' \
+  -d '{"name": "forecast", "members": [{"principal": "bob", "role": "write"}]}'
+
 # alice grants bob write, and carol (signed in with Keycloak) read:
 curl -u alice:… -X PUT https://nbsandbox.example/v1/spaces/$SPACE/members/bob -H 'Content-Type: application/json' -d '{"role": "write"}'
 curl -u alice:… -X PUT "https://nbsandbox.example/v1/spaces/$SPACE/members/kc:$CAROL_SUB" -H 'Content-Type: application/json' -d '{"role": "read"}'
