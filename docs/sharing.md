@@ -21,7 +21,7 @@ A role goes to a **caller ID**, exactly as nbsandbox records callers: a username
 | Cancel or delete anyone's run; end anyone's session (without seeing into it) | | | ✓ |
 
 - **The creator** is always an owner and the space's **account**: its files count toward the creator's quota. They can **hand the space over** to another owner, who becomes its creator; they stay an owner. An administrator can hand over any space (`PATCH /v1/admin/spaces/{id}`).
-- **Runs and sessions count toward whoever starts them** (`runs.per_user`, `sessions.per_user`), not the space's creator.
+- **Sessions count toward whoever opens them** (`sessions.per_user`), not the space's creator. Runs have no limit per caller or per creator yet; v0.6 adds one per space creator ([plan-v0.6.md](plan-v0.6.md#v3-a-run-limit-per-space-creator)).
 - **Without a role,** the space doesn't exist for you: `404`, as for a missing one. **With a role too low,** `403`, saying which role is needed.
 - **A token's scopes still apply:** a reader with `nbsandbox.runs` still can't start runs in a space where they only read, and a writer whose token lacks it can't either.
 - **Sessions stay private** to whoever opened them: two members opening the same notebook each get their own (still one read-write session per space at a time). Owners see who has one open and can end it.

@@ -72,6 +72,20 @@ The second phase of reading data where it lives, and shared spaces. The [CHANGEL
 - **Shared spaces:** a space's creator grants others `read`, `write` or `owner` by caller ID; every member sees the space's runs, and each reads data with their own connections under the names the space's owners declare, functions included ([sharing.md](docs/sharing.md)).
 - **Checked:** the isolation report's new rows for both, the soak with a second member, and the upgrade from 0.4.0 turning existing bindings into declarations.
 
+## Planned for v0.6
+
+For a backend that runs notebooks on its users' behalf: it creates its users' spaces, starts runs with its own identity, and opens sessions with its users' tokens. The design is in [plan-v0.6.md](docs/plan-v0.6.md):
+
+- **A user's credential for one run:** an `http` connection can take its credential per run or session (a user's short-lived token), never stored as data, never in the run, gone when the run ends; a run whose credential would expire before its time limit fails before any code runs; an open session's credential can be replaced.
+- **Connections the operator defines:** one definition in settings, URL pinned, no stored secret; spaces opt in by name.
+- **A run limit per space creator:** runs queued or running, refused with `429` over it.
+- **A scope for sessions:** `nbsandbox.sessions`, apart from `nbsandbox.runs`.
+- **Creating spaces for automation:** an `Idempotency-Key`, and members granted in the same call.
+- **Usage for sessions:** CPU seconds and peak memory, and a list of ended sessions to collect.
+- **A fetcher for HTTP only:** limits of its own, without DuckDB.
+- **Run sizes:** chosen per run from an operator's list, each size allowed by a scope.
+- **Custom packages on Kubernetes.**
+
 ## Next
 - **Authentication against Entra ID, end to end.** Keycloak is tested end to end (tokens, scopes, audience, token exchange); Entra ID is unit-tested against a local issuer and documented, and needs the same end-to-end test with a real tenant.
 - **Sandboxes on real clusters.** Run the suite under GKE Sandbox (gVisor) and AKS Pod Sandboxing (Kata), and add a GKE Terraform example beside the AKS one. `nbsandbox-report check` makes each one a deploy, a check and a teardown.
@@ -84,9 +98,7 @@ The second phase of reading data where it lives, and shared spaces. The [CHANGEL
 | Groups in shared spaces | Grant a role to an identity provider's group (a configured claim, such as `groups`), so a team's members get access as they join; the same grants table, another kind of principal ([plan](docs/plan-shared-spaces.md)) | auth, spaces, web UI |
 | Deeper lint in the editor | ruff (as WebAssembly, in the browser): undefined names, unused imports, common mistakes across all cells | web UI |
 | Bring your own image | A space or function names its own image (any language or package set), pinned by digest from an allowed registry, with the runner contract installed. Only with gVisor or a sandbox RuntimeClass: a foreign image must not get `runc`'s level of trust | runner images, isolation, runs |
-| Custom packages on Kubernetes | Package sets on Kubernetes: build pods with an egress policy of their own, and a per-node cache of sets mounted read-only into run pods (a copy per run would be slow for large sets) | isolation, runs, Helm |
 | Other notebook languages | R first, then Julia if asked for. One runner image per language, chosen from the notebook's kernel against an allow-list (smaller and patched separately, rather than one image with every language): the language's kernel, parameter injection (papermill supports R and Julia), a `nbsandbox.output()` equivalent writing the same status file, its package list for the missing-import check, and editor highlighting. Until then, non-Python notebooks are refused | runner images, runs, web UI |
-| Resource tiers | e.g. small and large runs, chosen from a configured list; with data access, a choice of runner sizes and counts per run ([plan](docs/plan-data-access.md#a-run-with-several-runners)) | isolation, runs |
 | Distributed runs | One run over several machines: an orchestrator and workers on the run's private network, each reading its share of the data; DuckDB per worker first, a distributed engine (DataFusion with Ballista, or Daft on Ray) when a workload needs one ([plan](docs/plan-data-access.md#distributed-mode)) | isolation, runs, Helm |
 | Injected credentials | A connection's raw credential given to the notebook's own code, for clients that need it themselves (an SDK that signs requests or runs its own OAuth flow, a database driver in the notebook), redacted from logs, outputs and results, with the run's network open to that endpoint only, through the gateway ([plan](docs/plan-data-access.md#two-modes-mediated-and-injected)). Waits for a client that needs it | runs, runner image, gateway |
 | Iceberg and Azure Blob | Iceberg tables and their catalogs, and Azure Blob Storage, read like the other sources | fetcher |
