@@ -328,3 +328,58 @@ nbsandbox.output(out)`)})
 		fmt.Sprintf("%s (%s): %s", got.Status, got.ErrorKind, got.Message), got.Status == "failed" && got.ErrorKind == "credential_expired")
 	assertNoReadLeftovers(t)
 }
+
+// A session's per-run credential replaced while it is open
+// (docs/plan-v0.6.md, V6): on Kubernetes the next calls carry the new one,
+// the kernel's state kept; on Docker replacing is refused (409).
+func TestConnectionsSessionPerRunCredential(t *testing.T) {
+	needConnections(t)
+	apiSource(t)
+	conn := connection(t, "user-api", "http", map[string]any{"url": apiURL("user-api/"), "credential": "per_run"}, "")
+	sp := space(t, "alice")
+	upload(t, "alice", sp, "", map[string]string{"s.ipynb": codeNotebook("x = 1")})
+	bind(t, sp, "dev", map[string]map[string]string{"dev": {"people": conn}})
+	r := jsonCall(t, "POST", "/v1/spaces/"+sp+"/sessions", "alice", map[string]any{"notebook": "s.ipynb",
+		"connection_credentials": map[string]any{"people": map[string]any{"value": "user-ann"}}}, nil)
+	if r.Code != http.StatusCreated {
+		t.Fatalf("open: %d %s", r.Code, r.Body)
+	}
+	var s sessionJSON
+	r.json(t, &s)
+	t.Cleanup(func() {
+		call(t, "DELETE", "/v1/spaces/"+sp+"/sessions/"+s.ID, "alice", nil, nil)
+		assertNoSessionContainer(t, s.ID)
+	})
+	k := connectSession(t, "alice", sp, s.ID)
+	if out, _ := k.run(`import nbsandbox; kept = 42; print(nbsandbox.http("people").get("whoami").json()["user"])`); strings.TrimSpace(out) != "user-ann" {
+		t.Fatalf("before: %q", out)
+	}
+	put := func(v string) response {
+		return jsonCall(t, "PUT", "/v1/spaces/"+sp+"/sessions/"+s.ID+"/credentials/people", "alice", map[string]any{"value": v}, nil)
+	}
+	if !onKubernetes {
+		if r := put("user-ann-2"); r.Code != http.StatusConflict || !strings.Contains(string(r.Body), "Kubernetes") {
+			t.Fatalf("replacing on Docker: %d %s, want 409", r.Code, r.Body)
+		}
+		return
+	}
+	if r := put("user-ann-2"); r.Code != http.StatusNoContent {
+		t.Fatalf("replace: %d %s", r.Code, r.Body)
+	}
+	// The kubelet updates the mounted Secret within its sync period.
+	deadline := time.Now().Add(3 * time.Minute)
+	var out string
+	for time.Now().Before(deadline) {
+		out, _ = k.run(`print(kept, nbsandbox.http("people").get("whoami").json()["user"])`)
+		if strings.TrimSpace(out) == "42 user-ann-2" {
+			break
+		}
+		time.Sleep(5 * time.Second)
+	}
+	if strings.TrimSpace(out) != "42 user-ann-2" {
+		t.Fatalf("after replacing: %q", out)
+	}
+	if r := jsonCall(t, "PUT", "/v1/spaces/"+sp+"/sessions/"+s.ID+"/credentials/people", "bob", map[string]any{"value": "x"}, nil); r.Code != http.StatusNotFound {
+		t.Errorf("bob replacing alice's: %d", r.Code)
+	}
+}
