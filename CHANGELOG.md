@@ -30,6 +30,7 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 
 - **The docs said runs count toward `runs.per_user`,** a setting that never existed; runs had no limit before `quotas.max_runs`.
 - **`check-deployment.md` named a scope that doesn't exist** (`nbsandbox.write`); it lists the scopes the check uses.
+- **A run or read-write session could wipe its space's files when it ended.** Writing its changes back ignored errors reading its working copy, so an unreadable copy looked empty and every file it started from was deleted. A read error now stops the write-back, and a session's end tries it three times before giving its changes up (logged as an error). Found by the 12 h soak, twice in about 1,900 sessions.
 
 ### Not yet
 
