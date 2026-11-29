@@ -373,3 +373,50 @@ func contains(xs []string, x string) bool {
 	}
 	return false
 }
+
+// A session's usage (docs/plan-v0.6.md, V8): sampled by its worker, summed,
+// and listed once it ends, with a cursor.
+func TestSessionUsageEnded(t *testing.T) {
+	sp := space(t, "alice")
+	upload(t, "alice", sp, "", map[string]string{"u.ipynb": codeNotebook("x = 1")})
+	s := openSession(t, "alice", sp, "u.ipynb", "read-only")
+	k := connectSession(t, "alice", sp, s.ID)
+	k.run("import time\nblob = bytearray(64 << 20)\nt0 = time.time()\nwhile time.time() - t0 < 8: pass")
+	time.Sleep(6 * time.Second) // at least one more sample
+	var u struct {
+		CPUSeconds      float64 `json:"cpu_seconds"`
+		PeakMemoryBytes int64   `json:"peak_memory_bytes"`
+		Samples         []any   `json:"samples"`
+	}
+	if r := call(t, "GET", "/v1/spaces/"+sp+"/sessions/"+s.ID+"/usage", "alice", nil, nil); r.Code != http.StatusOK {
+		t.Fatalf("usage: %d %s", r.Code, r.Body)
+	} else {
+		r.json(t, &u)
+	}
+	if len(u.Samples) < 2 || u.PeakMemoryBytes < 64<<20 || u.CPUSeconds <= 0 {
+		t.Fatalf("usage while open: %d samples, peak %d, cpu %.2f s", len(u.Samples), u.PeakMemoryBytes, u.CPUSeconds)
+	}
+	if r := call(t, "GET", "/v1/spaces/"+sp+"/sessions/"+s.ID+"/usage", "bob", nil, nil); r.Code != http.StatusNotFound {
+		t.Errorf("bob reading alice's usage: %d", r.Code)
+	}
+	call(t, "DELETE", "/v1/spaces/"+sp+"/sessions/"+s.ID, "alice", nil, nil)
+	var page struct {
+		Items []struct {
+			ID    string `json:"id"`
+			Usage struct {
+				Samples int `json:"samples"`
+			} `json:"usage"`
+		} `json:"items"`
+		NextCursor string `json:"next_cursor"`
+	}
+	call(t, "GET", "/v1/spaces/"+sp+"/sessions?status=ended", "alice", nil, nil).json(t, &page)
+	if len(page.Items) != 1 || page.Items[0].ID != s.ID || page.Items[0].Usage.Samples < 2 || page.NextCursor == "" {
+		t.Fatalf("ended: %+v", page)
+	}
+	next := page.NextCursor
+	page.Items = nil
+	call(t, "GET", "/v1/spaces/"+sp+"/sessions?status=ended&ended_after="+next, "alice", nil, nil).json(t, &page)
+	if len(page.Items) != 0 {
+		t.Fatalf("after the cursor: %+v", page)
+	}
+}

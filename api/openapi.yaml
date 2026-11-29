@@ -1089,6 +1089,7 @@ paths:
                 parameters: { $ref: "#/components/schemas/Parameters" }
                 environment: { type: string, description: "The space environment the function's connection names are read in (default: the space's default). It must bind every name the version reads, with connections of the same types." }
                 connection_credentials: { $ref: "#/components/schemas/ConnectionCredentials" }
+                size: { type: string, description: "One of the sizes GET /v1/runtime lists (default: default_size); another than the default needs the scope nbsandbox.size.<name> (403 without it)" }
       responses:
         "200":
           description: |
@@ -1142,6 +1143,7 @@ paths:
                 parameters: { $ref: "#/components/schemas/Parameters" }
                 environment: { type: string, description: "The space environment the function's connection names are read in (default: the space's default). It must bind every name the version reads, with connections of the same types." }
                 connection_credentials: { $ref: "#/components/schemas/ConnectionCredentials" }
+                size: { type: string, description: "One of the sizes GET /v1/runtime lists (default: default_size); another than the default needs the scope nbsandbox.size.<name> (403 without it)" }
       responses:
         "200":
           description: With wait, the result; or a replay of an earlier request with the same Idempotency-Key (the run)
@@ -1320,6 +1322,7 @@ paths:
                   type: string
                   description: "The space environment the notebook reads its connections' names in (dev, prod...). Default: the space's default environment."
                 connection_credentials: { $ref: "#/components/schemas/ConnectionCredentials" }
+                size: { type: string, description: "One of the sizes GET /v1/runtime lists (default: default_size); another than the default needs the scope nbsandbox.size.<name> (403 without it)" }
       responses:
         "201": { description: Queued, content: { application/json: { schema: { $ref: "#/components/schemas/Run" } } } }
         "200": { description: Replay of an earlier request with the same Idempotency-Key, content: { application/json: { schema: { $ref: "#/components/schemas/Run" } } } }
@@ -1448,9 +1451,20 @@ paths:
     get:
       security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.read] }]
       tags: [sessions]
-      summary: The space's open sessions
+      summary: The space's open sessions, or its ended ones with their usage
+      description: |
+        Open sessions: the caller's, or everyone's for an owner of the space.
+        With `status=ended`: the ended sessions (the same visibility), in the
+        order they ended, each with its usage (CPU seconds and peak memory,
+        summed from its samples), and `next_cursor` to pass as
+        `ended_after` next time: a backend collects each session once.
+        Ended sessions are kept for `sessions.retention` (7 days).
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [open, ended], default: open } }
+        - { name: ended_after, in: query, required: false, schema: { type: string }, description: "status=ended: the previous page's next_cursor" }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 100 } }
       responses:
-        "200": { description: Open sessions, content: { application/json: { schema: { $ref: "#/components/schemas/SessionList" } } } }
+        "200": { description: Sessions, content: { application/json: { schema: { $ref: "#/components/schemas/SessionList" } } } }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
@@ -1484,6 +1498,40 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /v1/spaces/{id}/sessions/{session_id}/usage:
+    parameters:
+      - $ref: "#/components/parameters/SpaceID"
+      - $ref: "#/components/parameters/SessionID"
+    get:
+      security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.read] }]
+      tags: [sessions]
+      summary: A session's resource use
+      description: Its samples over its life and their sum; its opener, or an owner of the space.
+      responses:
+        "200":
+          description: Its usage
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [cpu_seconds, peak_memory_bytes, samples]
+                properties:
+                  cpu_seconds: { type: number }
+                  peak_memory_bytes: { type: integer }
+                  samples:
+                    type: array
+                    items:
+                      type: object
+                      required: [at, memory_bytes, cpus]
+                      properties:
+                        at: { type: string, format: date-time }
+                        memory_bytes: { type: integer }
+                        cpus: { type: number }
+                        written_bytes: { type: integer }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /v1/spaces/{id}/sessions/{session_id}/credentials/{name}:
     parameters:
       - $ref: "#/components/parameters/SpaceID"
@@ -2081,11 +2129,20 @@ components:
         owner: { type: string, description: Administrators only }
         worker: { type: string, description: The worker holding it (administrators only) }
         environment: { type: string, description: "The space environment it reads its connections' names in; absent if the space binds none" }
+        usage:
+          type: object
+          description: "In the list of ended sessions: its resource use, summed from its samples (every 5 s, every minute after its first hour)"
+          required: [cpu_seconds, peak_memory_bytes, samples]
+          properties:
+            cpu_seconds: { type: number }
+            peak_memory_bytes: { type: integer }
+            samples: { type: integer }
     SessionList:
       type: object
       required: [items]
       properties:
         items: { type: array, items: { $ref: "#/components/schemas/Session" } }
+        next_cursor: { type: string, description: "status=ended: pass as ended_after to get the sessions that end after these" }
     RunEvent:
       description: |
         The data of a `progress` or `cell` event: what a run reported while
@@ -2380,6 +2437,7 @@ components:
         version: { type: integer, description: The function version, for an invocation }
         read_only_space: { type: boolean, description: The run sees the space (or the function's bundle) read-only }
         environment: { type: string, description: "The space environment the run read its connections' names in; absent if the space binds none" }
+        size: { type: string, description: "Its size, one of limits.sizes (absent without sizes)" }
         worker: { type: string, description: "The worker that holds or held the run (GET /v1/workers); absent before one took it" }
         parameters: { $ref: "#/components/schemas/Parameters" }
         status: { $ref: "#/components/schemas/RunStatus" }
@@ -2509,6 +2567,7 @@ components:
         rendered: { type: boolean }
         partial: { type: boolean, description: output.ipynb holds the cells that completed }
         log_truncated: { type: boolean }
+        size: { type: string, description: "The run's size, one of limits.sizes (absent without sizes)" }
         dependency_warnings: { type: array, items: { $ref: "#/components/schemas/DependencyWarning" } }
         usage:
           type: object
@@ -2550,7 +2609,9 @@ components:
         packages: { type: object, additionalProperties: { type: string }, description: Distribution name → version }
         modules: { type: array, items: { type: string }, description: "Top-level module names a notebook can import (standard library, installed packages, nbsandbox)" }
         runtime: { type: string }
-        limits: { type: object }
+        limits: { type: object, description: "The default size's limits, or every run's without sizes" }
+        sizes: { type: object, additionalProperties: { type: object }, description: "The sizes a run may choose (limits.sizes), each with its limits; another than default_size needs the scope nbsandbox.size.<name>" }
+        default_size: { type: string }
         docker:
           type: object
           properties:

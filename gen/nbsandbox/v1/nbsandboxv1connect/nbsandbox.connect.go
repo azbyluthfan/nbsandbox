@@ -208,6 +208,9 @@ const (
 	// SessionServiceGetSessionProcedure is the fully-qualified name of the SessionService's GetSession
 	// RPC.
 	SessionServiceGetSessionProcedure = "/nbsandbox.v1.SessionService/GetSession"
+	// SessionServiceGetSessionUsageProcedure is the fully-qualified name of the SessionService's
+	// GetSessionUsage RPC.
+	SessionServiceGetSessionUsageProcedure = "/nbsandbox.v1.SessionService/GetSessionUsage"
 	// SessionServiceEndSessionProcedure is the fully-qualified name of the SessionService's EndSession
 	// RPC.
 	SessionServiceEndSessionProcedure = "/nbsandbox.v1.SessionService/EndSession"
@@ -1964,6 +1967,8 @@ type SessionServiceClient interface {
 	OpenSession(context.Context, *connect.Request[v1.OpenSessionRequest]) (*connect.Response[v1.Session], error)
 	ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error)
 	GetSession(context.Context, *connect.Request[v1.GetSessionRequest]) (*connect.Response[v1.Session], error)
+	// A session's samples and their sum (its opener, or an owner of the space).
+	GetSessionUsage(context.Context, *connect.Request[v1.GetSessionRequest]) (*connect.Response[v1.SessionUsage], error)
 	// Ends it: its kernel stops; a read-write session's file changes are
 	// written back first.
 	EndSession(context.Context, *connect.Request[v1.GetSessionRequest]) (*connect.Response[v1.Session], error)
@@ -2010,6 +2015,12 @@ func NewSessionServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(sessionServiceMethods.ByName("GetSession")),
 			connect.WithClientOptions(opts...),
 		),
+		getSessionUsage: connect.NewClient[v1.GetSessionRequest, v1.SessionUsage](
+			httpClient,
+			baseURL+SessionServiceGetSessionUsageProcedure,
+			connect.WithSchema(sessionServiceMethods.ByName("GetSessionUsage")),
+			connect.WithClientOptions(opts...),
+		),
 		endSession: connect.NewClient[v1.GetSessionRequest, v1.Session](
 			httpClient,
 			baseURL+SessionServiceEndSessionProcedure,
@@ -2054,6 +2065,7 @@ type sessionServiceClient struct {
 	openSession              *connect.Client[v1.OpenSessionRequest, v1.Session]
 	listSessions             *connect.Client[v1.ListSessionsRequest, v1.ListSessionsResponse]
 	getSession               *connect.Client[v1.GetSessionRequest, v1.Session]
+	getSessionUsage          *connect.Client[v1.GetSessionRequest, v1.SessionUsage]
 	endSession               *connect.Client[v1.GetSessionRequest, v1.Session]
 	interruptSession         *connect.Client[v1.GetSessionRequest, v1.SessionActionResponse]
 	replaceSessionCredential *connect.Client[v1.ReplaceSessionCredentialRequest, v1.SessionActionResponse]
@@ -2075,6 +2087,11 @@ func (c *sessionServiceClient) ListSessions(ctx context.Context, req *connect.Re
 // GetSession calls nbsandbox.v1.SessionService.GetSession.
 func (c *sessionServiceClient) GetSession(ctx context.Context, req *connect.Request[v1.GetSessionRequest]) (*connect.Response[v1.Session], error) {
 	return c.getSession.CallUnary(ctx, req)
+}
+
+// GetSessionUsage calls nbsandbox.v1.SessionService.GetSessionUsage.
+func (c *sessionServiceClient) GetSessionUsage(ctx context.Context, req *connect.Request[v1.GetSessionRequest]) (*connect.Response[v1.SessionUsage], error) {
+	return c.getSessionUsage.CallUnary(ctx, req)
 }
 
 // EndSession calls nbsandbox.v1.SessionService.EndSession.
@@ -2113,6 +2130,8 @@ type SessionServiceHandler interface {
 	OpenSession(context.Context, *connect.Request[v1.OpenSessionRequest]) (*connect.Response[v1.Session], error)
 	ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error)
 	GetSession(context.Context, *connect.Request[v1.GetSessionRequest]) (*connect.Response[v1.Session], error)
+	// A session's samples and their sum (its opener, or an owner of the space).
+	GetSessionUsage(context.Context, *connect.Request[v1.GetSessionRequest]) (*connect.Response[v1.SessionUsage], error)
 	// Ends it: its kernel stops; a read-write session's file changes are
 	// written back first.
 	EndSession(context.Context, *connect.Request[v1.GetSessionRequest]) (*connect.Response[v1.Session], error)
@@ -2153,6 +2172,12 @@ func NewSessionServiceHandler(svc SessionServiceHandler, opts ...connect.Handler
 		SessionServiceGetSessionProcedure,
 		svc.GetSession,
 		connect.WithSchema(sessionServiceMethods.ByName("GetSession")),
+		connect.WithHandlerOptions(opts...),
+	)
+	sessionServiceGetSessionUsageHandler := connect.NewUnaryHandler(
+		SessionServiceGetSessionUsageProcedure,
+		svc.GetSessionUsage,
+		connect.WithSchema(sessionServiceMethods.ByName("GetSessionUsage")),
 		connect.WithHandlerOptions(opts...),
 	)
 	sessionServiceEndSessionHandler := connect.NewUnaryHandler(
@@ -2199,6 +2224,8 @@ func NewSessionServiceHandler(svc SessionServiceHandler, opts ...connect.Handler
 			sessionServiceListSessionsHandler.ServeHTTP(w, r)
 		case SessionServiceGetSessionProcedure:
 			sessionServiceGetSessionHandler.ServeHTTP(w, r)
+		case SessionServiceGetSessionUsageProcedure:
+			sessionServiceGetSessionUsageHandler.ServeHTTP(w, r)
 		case SessionServiceEndSessionProcedure:
 			sessionServiceEndSessionHandler.ServeHTTP(w, r)
 		case SessionServiceInterruptSessionProcedure:
@@ -2230,6 +2257,10 @@ func (UnimplementedSessionServiceHandler) ListSessions(context.Context, *connect
 
 func (UnimplementedSessionServiceHandler) GetSession(context.Context, *connect.Request[v1.GetSessionRequest]) (*connect.Response[v1.Session], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nbsandbox.v1.SessionService.GetSession is not implemented"))
+}
+
+func (UnimplementedSessionServiceHandler) GetSessionUsage(context.Context, *connect.Request[v1.GetSessionRequest]) (*connect.Response[v1.SessionUsage], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nbsandbox.v1.SessionService.GetSessionUsage is not implemented"))
 }
 
 func (UnimplementedSessionServiceHandler) EndSession(context.Context, *connect.Request[v1.GetSessionRequest]) (*connect.Response[v1.Session], error) {

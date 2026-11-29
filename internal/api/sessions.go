@@ -6,8 +6,10 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
+	"strconv"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -15,6 +17,7 @@ import (
 	"github.com/azbyluthfan/nbsandbox/internal/audit"
 	"github.com/azbyluthfan/nbsandbox/internal/connections"
 	"github.com/azbyluthfan/nbsandbox/internal/obs"
+	"github.com/azbyluthfan/nbsandbox/internal/runs"
 	"github.com/azbyluthfan/nbsandbox/internal/sessions"
 	"github.com/azbyluthfan/nbsandbox/internal/spaces"
 	"github.com/azbyluthfan/nbsandbox/internal/store"
@@ -36,6 +39,16 @@ type SessionView struct {
 	// Administrators also see who owns it and where it runs.
 	Owner  string `json:"owner,omitempty"`
 	Worker string `json:"worker,omitempty"`
+	// Usage is an ended session's resource use, in the list of ended
+	// sessions (docs/plan-v0.6.md, V8).
+	Usage *SessionUsageSummary `json:"usage,omitempty"`
+}
+
+// SessionUsageSummary sums a session's samples.
+type SessionUsageSummary struct {
+	CPUSeconds      float64 `json:"cpu_seconds"`
+	PeakMemoryBytes int64   `json:"peak_memory_bytes"`
+	Samples         int     `json:"samples"`
 }
 
 func sessionView(s store.Session, admin bool) SessionView {
@@ -131,6 +144,16 @@ func (a *API) listSessions(w http.ResponseWriter, r *http.Request) {
 	if !a.sessionsOn(w) {
 		return
 	}
+	q := r.URL.Query()
+	switch q.Get("status") {
+	case "", "open":
+	case "ended":
+		a.listEndedSessions(w, r)
+		return
+	default:
+		WriteError(w, http.StatusBadRequest, CodeBadRequest, `status must be "open" (the default) or "ended"`)
+		return
+	}
 	list, err := a.d.Sessions.List(r.Context(), user(r), r.PathValue("id"))
 	if err != nil {
 		writeSessionError(w, r, err)
@@ -141,6 +164,55 @@ func (a *API) listSessions(w http.ResponseWriter, r *http.Request) {
 		items = append(items, sessionView(s, false))
 	}
 	WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
+// listEndedSessions is GET .../sessions?status=ended: the space's ended
+// sessions with their usage, in the order they ended, after ended_after
+// (the previous page's next_cursor).
+func (a *API) listEndedSessions(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	limit := sessions.MaxEndedPage
+	if v := q.Get("limit"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 || n > sessions.MaxEndedPage {
+			WriteError(w, http.StatusBadRequest, CodeBadRequest, fmt.Sprintf("limit must be between 1 and %d", sessions.MaxEndedPage))
+			return
+		}
+		limit = n
+	}
+	list, usage, next, err := a.d.Sessions.Ended(r.Context(), user(r), r.PathValue("id"), q.Get("ended_after"), limit)
+	if err != nil {
+		writeSessionError(w, r, err)
+		return
+	}
+	items := make([]SessionView, 0, len(list))
+	for _, s := range list {
+		v := sessionView(s, false)
+		v.Owner = s.Owner // the owners of the space see everyone's
+		u := usage[s.ID]
+		v.Usage = &SessionUsageSummary{CPUSeconds: u.CPUSeconds, PeakMemoryBytes: u.PeakMemoryBytes, Samples: u.Samples}
+		items = append(items, v)
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"items": items, "next_cursor": next})
+}
+
+// getSessionUsage is GET .../sessions/{session_id}/usage: its samples
+// and their sum (its opener, or an owner of the space).
+func (a *API) getSessionUsage(w http.ResponseWriter, r *http.Request) {
+	if !a.sessionsOn(w) {
+		return
+	}
+	_, u, err := a.d.Sessions.Usage(r.Context(), user(r), r.PathValue("id"), r.PathValue("session_id"))
+	if err != nil {
+		writeSessionError(w, r, err)
+		return
+	}
+	samples := make([]runs.UsageSample, 0, len(u.Samples))
+	for _, s := range u.Samples {
+		samples = append(samples, runs.UsageSample{At: s.At.UTC(), MemoryBytes: s.MemoryBytes, CPUs: float64(s.CPUMillicores) / 1000,
+			WrittenBytes: s.WrittenBytes})
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"cpu_seconds": u.Sum.CPUSeconds, "peak_memory_bytes": u.Sum.PeakMemoryBytes, "samples": samples})
 }
 
 // getSession is GET /v1/spaces/{id}/sessions/{session_id}, open or ended.

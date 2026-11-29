@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -78,6 +79,12 @@ type Config struct {
 	// PackagesWait is how long a publish waits for the space's packages
 	// to be built (default 15m).
 	PackagesWait time.Duration
+
+	// Sizes are what a run may choose (limits.sizes; docs/plan-v0.6.md,
+	// V9), DefaultSize the one a run gets without choosing. Empty: one
+	// size, Limits and Timeout.
+	Sizes       map[string]Size
+	DefaultSize string
 
 	// MaxRuns and MaxCalls are the run limits (quotas.max_runs, max_calls;
 	// 0: no limit), RunLimits their overrides per caller ID.
@@ -260,6 +267,8 @@ type SubmitRequest struct {
 	// Not part of what an IdempotencyKey compares: a retry with a fresh
 	// token returns the original run.
 	Credentials map[string]connections.Credential
+	// Size is one of limits.sizes ("": the default).
+	Size string
 }
 
 // ContractError rejects parameters that don't match the notebook's input
@@ -384,6 +393,10 @@ func (m *Manager) submit(ctx context.Context, owner, spaceID string, req SubmitR
 	// The notebook snapshot is stored before the row and recorded with it:
 	// a queued run executes the notebook as it was now, whatever happens to
 	// the file afterwards, on whichever worker starts it.
+	size, err := m.chooseSize(ctx, req.Size)
+	if err != nil {
+		return View{}, false, err
+	}
 	newID := spaces.NewID()
 	creds, err := m.sealCredentials(ctx, newID, owner, names, req.Credentials)
 	if err != nil {
@@ -404,7 +417,7 @@ func (m *Manager) submit(ctx context.Context, owner, spaceID string, req SubmitR
 		Function: sub.function, Version: sub.version, NotebookSHA256: hex.EncodeToString(sum[:]), Files: runFiles,
 		OutputSchema: outputSchema, OutputMode: sub.outputSchema.GetMode(), ClientApp: clientApp(ctx),
 		ReadOnlySpace: req.ReadOnlySpace || sub.function != "", PackageKey: pkgs.Key,
-		Environment: env, Connections: names, Credentials: creds,
+		Environment: env, Connections: names, Credentials: creds, Size: size,
 	}
 	if nr.Limit, err = m.runLimit(ctx, owner, spaceID, sub.function); err != nil {
 		return View{}, false, err
@@ -766,6 +779,20 @@ func (m *Manager) Holding() []string {
 	return out
 }
 
+// HeldLimits are the limits of a run this worker holds: its size's (the
+// compute view's reserved totals).
+func (m *Manager) HeldLimits(id string) isolation.Limits {
+	m.ex.mu.Lock()
+	a := m.ex.active[id]
+	m.ex.mu.Unlock()
+	size := ""
+	if a != nil {
+		size = a.size
+	}
+	l, _ := m.cfg.sizeOf(size)
+	return l
+}
+
 // RunStatus returns a run's current status (for log streaming), after
 // checking the caller owns the space.
 func (m *Manager) RunStatus(ctx context.Context, owner, spaceID, runID string) (string, error) {
@@ -825,3 +852,57 @@ func (e *LimitError) Error() string { return e.Msg }
 // LimitRetryAfter is the Retry-After a LimitError is answered with: runs
 // end on their own time, so a short fixed wait.
 const LimitRetryAfter = 10
+
+// Size is one of limits.sizes: a run's limits and time limit.
+type Size struct {
+	Limits  isolation.Limits
+	Timeout time.Duration
+}
+
+// ScopeSizePrefix: a size other than the default needs the scope
+// nbsandbox.size.<name>.
+const ScopeSizePrefix = "nbsandbox.size."
+
+// ErrSizeForbidden: the caller's token lacks the size's scope (403).
+type ErrSizeForbidden struct{ Size string }
+
+func (e *ErrSizeForbidden) Error() string {
+	return fmt.Sprintf("size %q needs the scope %s%s", e.Size, ScopeSizePrefix, e.Size)
+}
+
+// sizeOf is a run's limits and time limit: its size's, or the one size.
+func (c Config) sizeOf(name string) (isolation.Limits, time.Duration) {
+	if z, ok := c.Sizes[name]; ok {
+		return z.Limits, z.Timeout
+	}
+	if z, ok := c.Sizes[c.DefaultSize]; ok {
+		return z.Limits, z.Timeout
+	}
+	return c.Limits, c.Timeout
+}
+
+// chooseSize settles a new run's size: the default if it names none; one
+// of the sizes, with its scope, otherwise.
+func (m *Manager) chooseSize(ctx context.Context, name string) (string, error) {
+	if len(m.cfg.Sizes) == 0 {
+		if name != "" {
+			return "", &spaces.InvalidError{Msg: "size: this nbsandbox has no sizes (limits.sizes); every run gets the same limits"}
+		}
+		return "", nil
+	}
+	if name == "" || name == m.cfg.DefaultSize {
+		return m.cfg.DefaultSize, nil
+	}
+	if _, ok := m.cfg.Sizes[name]; !ok {
+		known := make([]string, 0, len(m.cfg.Sizes))
+		for n := range m.cfg.Sizes {
+			known = append(known, n)
+		}
+		sort.Strings(known)
+		return "", &spaces.InvalidError{Msg: fmt.Sprintf("size must be one of %s, got %q", strings.Join(known, ", "), name)}
+	}
+	if p, ok := auth.From(ctx); ok && !p.Has(ScopeSizePrefix+name) {
+		return "", &ErrSizeForbidden{Size: name}
+	}
+	return name, nil
+}

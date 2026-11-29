@@ -57,6 +57,8 @@ type NewRun struct {
 	Limit *RunLimit
 	// Credentials supplied for per-run connections, stored with the run.
 	Credentials []RunCredential
+	// Size is the run's size, from limits.sizes ("" if none).
+	Size string
 }
 
 // RunLimit is a limit on runs queued or running: of the spaces Key created

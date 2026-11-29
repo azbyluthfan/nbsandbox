@@ -49,6 +49,7 @@ func writeRunError(w http.ResponseWriter, r *http.Request, err error) {
 		ce *contract.Error
 		sa *runs.ErrStillActive
 		rl *runs.LimitError
+		sf *runs.ErrSizeForbidden
 	)
 	switch {
 	case errors.As(err, &ce):
@@ -62,6 +63,9 @@ func writeRunError(w http.ResponseWriter, r *http.Request, err error) {
 			"error":  ErrorDetail{Code: CodeConflict, Message: sa.Error()},
 			"status": sa.Status,
 		})
+	case errors.As(err, &sf):
+		w.Header().Set("WWW-Authenticate", `Bearer error="insufficient_scope", scope="`+runs.ScopeSizePrefix+sf.Size+`"`)
+		WriteError(w, http.StatusForbidden, CodeForbidden, sf.Error())
 	case errors.As(err, &rl):
 		w.Header().Set("Retry-After", strconv.Itoa(runs.LimitRetryAfter))
 		WriteError(w, http.StatusTooManyRequests, CodeQuotaExceeded, rl.Error())
@@ -100,6 +104,8 @@ func (a *API) createRun(w http.ResponseWriter, r *http.Request) {
 		Environment string `json:"environment"`
 		// ConnectionCredentials for per-run connections, by name.
 		ConnectionCredentials map[string]connections.Credential `json:"connection_credentials"`
+		// Size is one of limits.sizes ("": the default).
+		Size string `json:"size"`
 	}
 	if err := decodeJSON(r, &body, false); err != nil {
 		writeRunError(w, r, err)
@@ -120,7 +126,7 @@ func (a *API) createRun(w http.ResponseWriter, r *http.Request) {
 	ctx := context.WithoutCancel(r.Context())
 	v, replay, err := a.d.Runs.Submit(ctx, user(r), r.PathValue("id"), runs.SubmitRequest{
 		Notebook: body.Notebook, Parameters: body.Parameters, IdempotencyKey: r.Header.Get("Idempotency-Key"),
-		ReadOnlySpace: body.Space == "read-only", Environment: body.Environment, Credentials: body.ConnectionCredentials,
+		ReadOnlySpace: body.Space == "read-only", Environment: body.Environment, Credentials: body.ConnectionCredentials, Size: body.Size,
 	})
 	if err != nil {
 		writeRunError(w, r, err)
@@ -321,8 +327,12 @@ type RuntimeInfo struct {
 	// flag imports the image lacks).
 	Modules []string      `json:"modules"`
 	Runtime string        `json:"runtime"`
-	Limits  RuntimeLimits `json:"limits"`
-	Docker  struct {
+	Limits  RuntimeLimits `json:"limits"` // the default size's, or every run's
+	// Sizes a run may choose (limits.sizes): each one's limits; another
+	// than DefaultSize needs the scope nbsandbox.size.<name>.
+	Sizes       map[string]RuntimeLimits `json:"sizes,omitempty"`
+	DefaultSize string                   `json:"default_size,omitempty"`
+	Docker      struct {
 		Version         string `json:"version"`
 		OperatingSystem string `json:"operating_system"`
 	} `json:"docker"`

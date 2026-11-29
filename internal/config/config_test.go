@@ -447,3 +447,39 @@ func TestPublicDevKey(t *testing.T) {
 		t.Error("another key taken for a development key")
 	}
 }
+
+// Run sizes (docs/plan-v0.6.md, V9): each sets what differs from limits;
+// the default must be one of them.
+func TestRunSizes(t *testing.T) {
+	s := Default()
+	s.Limits.Sizes = map[string]RunSize{"small": {}, "large": {Memory: 8 * GiB, CPUs: 4, Timeout: 30 * time.Minute}}
+	s.Limits.DefaultSize = "small"
+	if err := s.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	if l := s.Limits.Of("large"); l.Memory != 8*GiB || l.CPUs != 4 || l.Timeout != 30*time.Minute || l.PIDs != s.Limits.PIDs || l.TmpSize != s.Limits.TmpSize {
+		t.Fatalf("large: %+v", l)
+	}
+	if l := s.Limits.Of("small"); l.Memory != s.Limits.Memory || l.Timeout != s.Limits.Timeout {
+		t.Fatalf("small: %+v", l)
+	}
+	if l := s.Limits.Of("none"); l.Memory != s.Limits.Memory {
+		t.Fatalf("unknown: %+v", l)
+	}
+	for name, mod := range map[string]func(*Settings){
+		"no default":       func(s *Settings) { s.Limits.DefaultSize = "" },
+		"unknown default":  func(s *Settings) { s.Limits.DefaultSize = "medium" },
+		"bad name":         func(s *Settings) { s.Limits.Sizes["Large!"] = RunSize{} },
+		"too little":       func(s *Settings) { s.Limits.Sizes["tiny"] = RunSize{Memory: 64 * MiB} },
+		"negative":         func(s *Settings) { s.Limits.Sizes["neg"] = RunSize{CPUs: -1} },
+		"default, no size": func(s *Settings) { s.Limits.Sizes = nil },
+	} {
+		c := Default()
+		c.Limits.Sizes = map[string]RunSize{"small": {}}
+		c.Limits.DefaultSize = "small"
+		mod(&c)
+		if err := c.Validate(); err == nil || !strings.Contains(err.Error(), "limits.") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}

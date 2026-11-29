@@ -7,7 +7,7 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 ### Upgrading from 0.5.0
 
 - **Breaking: sessions need `nbsandbox.sessions`.** Opening, using and ending interactive sessions needs the new `nbsandbox.sessions` scope; `nbsandbox.runs` no longer allows them. Add the scope at your identity provider (an Entra ID delegated permission or app role, a Keycloak client scope) and to the tokens that open sessions, including the web UI's `ui.oidc.scopes` if you set it. Basic-auth users hold it already. There is no compatibility setting.
-- **Database migrations 21, 22 and 23** run at startup: idempotency keys for creating spaces; indexes for run limits; per-run credentials.
+- **Database migrations 21 to 25** run at startup: idempotency keys for creating spaces; indexes for run limits; per-run credentials; session samples; run sizes.
 - **The fetcher image's entry point is `start.py`** (it was `fetcher.py`); a fetcher's per-run credentials are a second key of its Secret on Kubernetes, mounted beside its configuration. Nothing to configure.
 
 ### Added
@@ -18,6 +18,8 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 
 - **A user's own credential, per run:** an `http` connection with `credential: per_run` keeps no secret; each run, session or function call supplies its own in `connection_credentials` (a user's short-lived token), sealed until the run ends and never in the run. With `expires_at`, a run whose credential would expire before its time limit fails before any code runs (`credential_expired`). An open session's credential can be replaced (Kubernetes) ([connections.md](docs/connections.md#8-a-users-own-credential-per-run)).
 - **The operator's connections:** `connections.defined` defines `http`, per-run connections once for every space, their URL pinned in settings; a space's owner declares a name as one (`defined:<name>`), and nobody binds it ([connections.md](docs/connections.md#9-the-operators-connections)).
+- **Usage for sessions:** a session's memory and CPU are sampled like a run's; `GET …/sessions/{session_id}/usage` returns them and their sum, and `GET …/sessions?status=ended` lists ended sessions with their usage, with a cursor, for a backend to collect each once ([sessions.md](docs/sessions.md#usage)).
+- **Run sizes:** `limits.sizes` lets a run or call choose its size (`"size": "large"`); a size other than `default_size` needs the scope `nbsandbox.size.<name>`. The run records its size; sessions use the default ([operations.md](docs/operations.md#run-sizes)).
 - **A fetcher for HTTP APIs only:** a run that reads only HTTP APIs gets a fetcher without DuckDB or Arrow Flight, with limits of its own (`connections.fetcher_http_memory`, `fetcher_http_cpus`: 128 MiB and 0.25 CPU, measured in [perf.md](docs/perf.md#a-fetcher-for-http-apis-only)).
 
 ### Fixed

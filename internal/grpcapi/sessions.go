@@ -81,6 +81,25 @@ func (s *server) ListSessions(ctx context.Context, req *connect.Request[pb.ListS
 	if err := s.sessionIDs(req.Msg.SpaceId, ""); err != nil {
 		return nil, err
 	}
+	switch req.Msg.Status {
+	case "", "open":
+	case "ended":
+		list, usage, next, err := s.d.Sessions.Ended(ctx, owner(ctx), req.Msg.SpaceId, req.Msg.EndedAfter, int(req.Msg.Limit))
+		if err != nil {
+			return nil, s.sessionErr(err)
+		}
+		out := &pb.ListSessionsResponse{NextCursor: next}
+		for _, sess := range list {
+			v := toSession(sess, false)
+			v.Owner = sess.Owner
+			u := usage[sess.ID]
+			v.Usage = &pb.SessionUsageSummary{CpuSeconds: u.CPUSeconds, PeakMemoryBytes: u.PeakMemoryBytes, Samples: int32(u.Samples)} //nolint:gosec // at most MaxRunSamples
+			out.Items = append(out.Items, v)
+		}
+		return connect.NewResponse(out), nil
+	default:
+		return nil, invalid(`status must be "open" (the default) or "ended"`)
+	}
 	list, err := s.d.Sessions.List(ctx, owner(ctx), req.Msg.SpaceId)
 	if err != nil {
 		return nil, s.sessionErr(err)
@@ -88,6 +107,23 @@ func (s *server) ListSessions(ctx context.Context, req *connect.Request[pb.ListS
 	out := &pb.ListSessionsResponse{}
 	for _, sess := range list {
 		out.Items = append(out.Items, toSession(sess, false))
+	}
+	return connect.NewResponse(out), nil
+}
+
+// GetSessionUsage implements SessionService.
+func (s *server) GetSessionUsage(ctx context.Context, req *connect.Request[pb.GetSessionRequest]) (*connect.Response[pb.SessionUsage], error) {
+	if err := s.sessionIDs(req.Msg.SpaceId, req.Msg.SessionId); err != nil {
+		return nil, err
+	}
+	_, u, err := s.d.Sessions.Usage(ctx, owner(ctx), req.Msg.SpaceId, req.Msg.SessionId)
+	if err != nil {
+		return nil, s.sessionErr(err)
+	}
+	out := &pb.SessionUsage{CpuSeconds: u.Sum.CPUSeconds, PeakMemoryBytes: u.Sum.PeakMemoryBytes}
+	for _, smp := range u.Samples {
+		out.Samples = append(out.Samples, &pb.RunUsageSample{At: timestamppb.New(smp.At), MemoryBytes: smp.MemoryBytes,
+			Cpus: float64(smp.CPUMillicores) / 1000, WrittenBytes: smp.WrittenBytes})
 	}
 	return connect.NewResponse(out), nil
 }

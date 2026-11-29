@@ -330,6 +330,7 @@ func (s *server) toErr(err error) error {
 		de   *runs.DependencyError
 		pf   *runs.PackagesFailedError
 		rl   *runs.LimitError
+		sf   *runs.ErrSizeForbidden
 		code connect.Code
 	)
 	switch {
@@ -339,7 +340,7 @@ func (s *server) toErr(err error) error {
 		code = connect.CodeCanceled
 	case errors.Is(err, spaces.ErrNotFound), errors.Is(err, store.ErrNotFound):
 		return connect.NewError(connect.CodeNotFound, errors.New("not found"))
-	case errors.As(err, &fe):
+	case errors.As(err, &fe), errors.As(err, &sf):
 		code = connect.CodePermissionDenied
 	case errors.Is(err, spaces.ErrExists):
 		code = connect.CodeAlreadyExists

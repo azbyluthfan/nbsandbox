@@ -46,6 +46,7 @@ type Result struct {
 	Rendered           bool            `json:"rendered"`
 	Partial            bool            `json:"partial"`
 	LogTruncated       bool            `json:"log_truncated"`
+	Size               string          `json:"size,omitempty"` // one of limits.sizes
 	DependencyWarnings []deps.Warning  `json:"dependency_warnings,omitempty"`
 	Usage              ResultUsage     `json:"usage"`
 	Limits             ResultLimits    `json:"limits"`
@@ -83,15 +84,16 @@ type ResultImage struct {
 
 func (c *core) buildResult(ctx context.Context, r store.Run, out Outcome, ws *WrapperStatus, res isolation.RunResult,
 	started *time.Time, finished time.Time, truncated bool) Result {
+	lim, timeout := c.cfg.sizeOf(r.Size)
 	rs := Result{
 		SchemaVersion: ResultSchemaVersion, RunID: r.ID, SpaceID: r.SpaceID, Notebook: r.Notebook,
 		NotebookSHA256: r.NotebookSHA256, Function: r.Function, Version: r.Version,
 		Parameters: json.RawMessage(r.ParametersJSON), Status: out.Status, ErrorKind: out.ErrorKind,
 		Fault: out.Fault, Retryable: Retryable(out.Status), Message: out.Message, Error: out.Cell,
-		Rendered: out.Rendered, LogTruncated: truncated,
+		Rendered: out.Rendered, LogTruncated: truncated, Size: r.Size,
 		Limits: ResultLimits{
-			MemoryBytes: c.cfg.Limits.MemoryBytes, CPUs: float64(c.cfg.Limits.NanoCPUs) / 1e9, PIDs: c.cfg.Limits.PIDs,
-			TmpBytes: c.cfg.Limits.TmpfsBytes, TimeoutSeconds: c.cfg.Timeout.Seconds(), LogBytes: c.cfg.LogCap,
+			MemoryBytes: lim.MemoryBytes, CPUs: float64(lim.NanoCPUs) / 1e9, PIDs: lim.PIDs,
+			TmpBytes: lim.TmpfsBytes, TimeoutSeconds: timeout.Seconds(), LogBytes: c.cfg.LogCap,
 		},
 		Image:   ResultImage{Ref: c.cfg.Image, ID: c.d.ImageID()},
 		Runtime: runtimeName(c.cfg.Runtime), CreatedAt: r.CreatedAt.UTC(), StartedAt: utc(started), FinishedAt: finished.UTC(),
@@ -118,14 +120,14 @@ func (c *core) buildResult(ctx context.Context, r store.Run, out Outcome, ws *Wr
 	// An OOM kill means the run's memory reached its limit. Where nothing
 	// recorded the peak (gVisor and Kubernetes kill the whole container,
 	// the runner with it), the limit is the peak.
-	if out.Status == StatusOOM && rs.Usage.PeakMemoryBytes == nil && c.cfg.Limits.MemoryBytes > 0 {
-		peak := c.cfg.Limits.MemoryBytes
+	if out.Status == StatusOOM && rs.Usage.PeakMemoryBytes == nil && lim.MemoryBytes > 0 {
+		peak := lim.MemoryBytes
 		rs.Usage.PeakMemoryBytes = &peak
 	}
 	// A sampled peak (gVisor) can read above the run's limit: gVisor sees
 	// the whole Pod's limit, sidecar included. Never report more than the run had.
-	if p := rs.Usage.PeakMemoryBytes; p != nil && c.cfg.Limits.MemoryBytes > 0 && *p > c.cfg.Limits.MemoryBytes {
-		peak := c.cfg.Limits.MemoryBytes
+	if p := rs.Usage.PeakMemoryBytes; p != nil && lim.MemoryBytes > 0 && *p > lim.MemoryBytes {
+		peak := lim.MemoryBytes
 		rs.Usage.PeakMemoryBytes = &peak
 	}
 	if r.OutputMode == contract.ModeStream {
@@ -180,6 +182,8 @@ type View struct {
 	Client string `json:"client,omitempty"` // the application that started it on its user's behalf
 	// Environment is the space environment the run read its names in.
 	Environment string `json:"environment,omitempty"`
+	// Size is the run's size, one of limits.sizes.
+	Size string `json:"size,omitempty"`
 	// Worker is the worker that holds or held it ("" before one took it).
 	Worker        string          `json:"worker,omitempty"`
 	Parameters    json.RawMessage `json:"parameters"`
@@ -205,7 +209,7 @@ type View struct {
 func (m *Manager) view(ctx context.Context, r store.Run, withResult bool) View {
 	v := View{
 		ID: r.ID, SpaceID: r.SpaceID, Notebook: r.Notebook, NotebookSHA256: r.NotebookSHA256,
-		Function: r.Function, Version: r.Version, ReadOnlySpace: !r.WritesSpace, Owner: r.Owner, Client: r.ClientApp, Environment: r.Environment,
+		Function: r.Function, Version: r.Version, ReadOnlySpace: !r.WritesSpace, Owner: r.Owner, Client: r.ClientApp, Environment: r.Environment, Size: r.Size,
 		Worker:     r.Worker,
 		Parameters: json.RawMessage(r.ParametersJSON),
 		Status:     r.Status, ErrorKind: r.ErrorKind, Fault: r.Fault, Retryable: Retryable(r.Status), Message: r.Message,
@@ -334,17 +338,19 @@ func (m *Manager) Usage(ctx context.Context, owner, spaceID, runID string) (Usag
 	if err := m.d.Spaces.Allowed(ctx, owner, spaceID, spaces.RoleRead); err != nil {
 		return UsageView{}, err
 	}
-	if _, err := m.d.DB.GetRun(ctx, spaceID, runID); errors.Is(err, store.ErrNotFound) {
+	r, err := m.d.DB.GetRun(ctx, spaceID, runID)
+	if errors.Is(err, store.ErrNotFound) {
 		return UsageView{}, spaces.ErrNotFound
 	} else if err != nil {
 		return UsageView{}, err
 	}
+	lim, _ := m.cfg.sizeOf(r.Size)
 	ss, err := m.d.DB.RunSamples(ctx, runID)
 	if err != nil {
 		return UsageView{}, err
 	}
 	v := UsageView{IntervalSeconds: int(cmp.Or(m.cfg.SampleEvery, 5*time.Second) / time.Second), Samples: make([]UsageSample, 0, len(ss)),
-		Limits: UsageLimits{MemoryBytes: m.cfg.Limits.MemoryBytes, CPUs: float64(m.cfg.Limits.NanoCPUs) / 1e9}}
+		Limits: UsageLimits{MemoryBytes: lim.MemoryBytes, CPUs: float64(lim.NanoCPUs) / 1e9}}
 	for _, s := range ss {
 		v.Samples = append(v.Samples, UsageSample{At: s.At.UTC(), MemoryBytes: s.MemoryBytes, CPUs: float64(s.CPUMillicores) / 1000,
 			WrittenBytes: s.WrittenBytes})

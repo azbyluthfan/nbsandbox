@@ -33,6 +33,7 @@ Each endpoint needs one scope (listed per operation in [api/openapi.yaml](../api
 | `nbsandbox.files.write` | upload, edit, move and delete files and folders; promote artifacts |
 | `nbsandbox.runs` | start, cancel and delete runs; build a space's packages |
 | `nbsandbox.sessions` | open, use and end interactive sessions (since 0.6; before, `nbsandbox.runs` allowed them). A token can open sessions without being able to start runs, or the other way round |
+| `nbsandbox.size.<name>` | start runs and call functions with the size `<name>`, one of `limits.sizes` other than the default ([operations.md](operations.md#run-sizes)); the default size needs none |
 | `nbsandbox.functions.invoke` | call functions |
 | `nbsandbox.functions.publish` | publish and delete functions |
 | `nbsandbox.connections` | create, change and delete your connections (data sources), and bind them to your spaces; reading them, never their secrets, needs `nbsandbox.read` |

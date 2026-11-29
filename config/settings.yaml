@@ -85,6 +85,13 @@ limits:
   shm_size: 64MiB
   log_cap: 10MiB
   timeout: 10m
+  # Run sizes (docs/operations.md#run-sizes): a run or call names one; another than the
+  # default needs the scope nbsandbox.size.<name>. Sessions use the default.
+  # Each size sets what differs from the limits above.
+  sizes: {}
+  #   small: {memory: 2GiB, cpus: 1, timeout: 10m}
+  #   large: {memory: 8GiB, cpus: 4, timeout: 30m}
+  default_size: ""                  # required with sizes
 
 uploads:
   max_file: 50MiB

@@ -79,7 +79,14 @@ A session reads its space's connections like a run ([connections.md](connections
 | Sessions a worker holds, beside `runs.concurrency` | 4 | `sessions.per_worker` |
 | One output larger than this is replaced by a notice | 2 MiB | `sessions.max_message` |
 
-A session has a run's resource limits (`limits:` in `settings.yaml`): memory, CPUs, processes, `/tmp`. A cell that uses more memory than the limit kills the kernel. Where only the kernel is killed, the session starts a new one (its variables are gone) and goes on: Docker with runc, and Kubernetes with gVisor (which enforces the limit inside its sandbox). Where the whole container is killed, the session ends, saying why, its files written back, and you start a new one: Kubernetes with the default runtime (the kubelet's `memory.oom.group`), and Docker with gVisor (runsc), where the host kills the sandbox that holds the notebook's memory. A long cell is never cut off by the idle rule; `sessions.max` still applies. The run time limit (`limits.timeout`) applies to runs, not to cells.
+A session has a run's resource limits (`limits:` in `settings.yaml`, the default size's when there are [sizes](operations.md#run-sizes)): memory, CPUs, processes, `/tmp`. A cell that uses more memory than the limit kills the kernel. Where only the kernel is killed, the session starts a new one (its variables are gone) and goes on: Docker with runc, and Kubernetes with gVisor (which enforces the limit inside its sandbox). Where the whole container is killed, the session ends, saying why, its files written back, and you start a new one: Kubernetes with the default runtime (the kubelet's `memory.oom.group`), and Docker with gVisor (runsc), where the host kills the sandbox that holds the notebook's memory. A long cell is never cut off by the idle rule; `sessions.max` still applies. The run time limit (`limits.timeout`) applies to runs, not to cells.
+
+## Usage
+
+A session's worker samples it as it does a run: memory and CPU every 5 seconds (every minute after its first hour). Its opener, and the space's owners, can read it:
+
+- **`GET /v1/spaces/{id}/sessions/{session_id}/usage`**: its samples and their sum, CPU seconds and peak memory (gRPC `GetSessionUsage`).
+- **`GET /v1/spaces/{id}/sessions?status=ended`**: the space's ended sessions, in the order they ended, each with its usage, and a `next_cursor` to pass as `ended_after` next time, so a backend that bills or meters sessions collects each once (gRPC `ListSessions` with `status: ended`). Ended sessions are kept for `sessions.retention` (7 days): collect well within it.
 
 ## For operators
 
