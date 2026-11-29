@@ -130,6 +130,9 @@ func buildFetcherPolicies(cfg Config, spec isolation.RunSpec, kind fetcherKind) 
 	httpPort := intstr.FromInt32(isolation.FetcherHTTPPort)
 	tcp := corev1.ProtocolTCP
 	ports := []networkingv1.NetworkPolicyPort{{Protocol: &tcp, Port: &port}, {Protocol: &tcp, Port: &httpPort}}
+	if spec.Fetcher != nil && spec.Fetcher.HTTPOnly {
+		ports = ports[1:] // no Arrow Flight
+	}
 	runner := &metav1.LabelSelector{MatchLabels: map[string]string{kind.peer: spec.RunID}}
 	fetcher := &metav1.LabelSelector{MatchLabels: map[string]string{kind.label: spec.RunID}}
 	meta := func(name string) metav1.ObjectMeta {
@@ -264,13 +267,15 @@ func buildFetcherPod(cfg Config, spec isolation.RunSpec, kind fetcherKind, gatew
 }
 
 // withFetcher tells the run Pod's runner where its fetcher is.
-func withFetcher(pod *corev1.Pod, addr, token string) {
+func withFetcher(pod *corev1.Pod, addr string, f *isolation.Fetcher) {
 	for i := range pod.Spec.Containers {
 		if c := &pod.Spec.Containers[i]; c.Name == runnerContainer {
+			if !f.HTTPOnly { // SQL sources: Arrow Flight too
+				c.Env = append(c.Env, corev1.EnvVar{Name: isolation.FetcherEnv, Value: "grpc://" + net.JoinHostPort(addr, strconv.Itoa(isolation.FetcherPort))})
+			}
 			c.Env = append(c.Env,
-				corev1.EnvVar{Name: isolation.FetcherEnv, Value: "grpc://" + net.JoinHostPort(addr, strconv.Itoa(isolation.FetcherPort))},
 				corev1.EnvVar{Name: isolation.FetcherHTTPEnv, Value: "http://" + net.JoinHostPort(addr, strconv.Itoa(isolation.FetcherHTTPPort)) + "/"},
-				corev1.EnvVar{Name: isolation.FetcherTokenEnv, Value: token})
+				corev1.EnvVar{Name: isolation.FetcherTokenEnv, Value: f.Token})
 		}
 	}
 }

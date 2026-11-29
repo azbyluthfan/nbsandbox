@@ -362,6 +362,21 @@ class Handler(BaseHTTPRequestHandler):
                 got = got[len(api.token_prefix) :]
         return bool(got) and _same(got, want)
 
+    def _connections(self, start):
+        """GET /_connections: the run's names and their types, for a run
+        whose fetcher serves HTTP only (nbsandbox.connections())."""
+        self._discard_body()
+        got = self.headers.get(TOKEN_HEADER) or ""
+        if not got or not _same(got, self.server.token):
+            return self._fail(401, f"the run's token is needed ({TOKEN_HEADER})")
+        body = (json.dumps(self.server.served) + "\n").encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+        _log("_connections", self.command, "/_connections", 200, 0, len(body), f"{time.time() - start:.3f}s")
+
     def _proxy(self):
         if not self.server.slots.acquire(blocking=False):
             self._discard_body()
@@ -379,6 +394,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._fail(400, "call the fetcher's address, not the API's: nbsandbox.http(name) or nbsandbox.connection(name).url")
         name, _, rest = raw_path.lstrip("/").partition("/")
         name = urllib.parse.unquote(name)
+        if name == "_connections" and not rest:  # no connection's name starts with "_"
+            return self._connections(start)
         api = self.server.apis.get(name)
         if api is None:
             self._discard_body()
@@ -508,16 +525,49 @@ class Server(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
-    def __init__(self, listen, token, apis):
+    def __init__(self, listen, token, apis, served=None):
         host, port = listen.rsplit(":", 1)
         super().__init__((host, int(port)), Handler)
         self.token, self.apis, self.listen = token, apis, listen
+        # Every name the run reads, with its type (GET /_connections).
+        self.served = served if served is not None else [{"name": n, "type": "http"} for n in sorted(apis)]
         self.slots = threading.BoundedSemaphore(MAX_REQUESTS)
 
 
-def serve(listen, token, apis):
+SYSTEM_CAS = "/etc/ssl/certs/ca-certificates.crt"
+
+
+def ca_file(name, *pems):
+    """Writes certificates to a file of the fetcher's own (a tmpfs)."""
+    os.makedirs("/tmp/nbsandbox-ca", mode=0o700, exist_ok=True)
+    path = f"/tmp/nbsandbox-ca/{name}"
+    with open(path, "w") as f:
+        f.write("\n".join(p.strip() + "\n" for p in pems))
+    return path
+
+
+def apis_from(cfg, gw, credentials):
+    """The HTTP APIs of a configuration's http sources (name -> API)."""
+    apis = {}
+    for i, src in enumerate(cfg.get("sources", [])):
+        if src["type"] != "http":
+            continue
+        name, s = src["name"], src.get("settings", {})
+        secret = src.get("secret", "")
+        if src.get("secret_file"):  # a mounted Secret (Kubernetes): nbsandboxd never read it
+            with open(src["secret_file"]) as f:
+                secret = f.read().strip()
+        ca = ca_file(f"nbs_{i}.pem", open(SYSTEM_CAS).read(), s["ca"]) if s.get("ca") else None
+        own = None
+        if src.get("credential"):  # the run's own (credential per_run), replaceable in a session
+            own = lambda n=src["credential"]: credentials.get(n)  # noqa: E731
+        apis[name] = API(name, s, secret, gw["address"], gw["token"], ca, credential=own)
+    return apis
+
+
+def serve(listen, token, apis, served=None):
     """Starts serving apis (name -> API) on listen (host:port) in the
     background; returns the server."""
-    srv = Server(listen, token, apis)
+    srv = Server(listen, token, apis, served)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv

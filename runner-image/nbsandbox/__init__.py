@@ -248,6 +248,8 @@ _flight = []
 def _fetcher():
     addr = _os.environ.get("NBSANDBOX_FETCHER", "")
     if not addr:
+        if _os.environ.get("NBSANDBOX_FETCHER_HTTP"):
+            raise QueryError("this run reads only HTTP APIs: call them with nbsandbox.http(name); there is nothing to query in SQL")
         raise QueryError("this run reads no connections: its space binds no names, or connections are off")
     if not _flight:
         import pyarrow.flight as fl
@@ -308,6 +310,18 @@ def stream(query):
 
 def connections():
     """The names this run can read, and their type: [{"name": ..., "type": ...}]."""
+    if not _os.environ.get("NBSANDBOX_FETCHER") and _os.environ.get("NBSANDBOX_FETCHER_HTTP"):
+        # A fetcher for HTTP APIs only (no SQL, no Arrow Flight): it lists
+        # the run's names on its HTTP port.
+        import urllib.request
+
+        req = urllib.request.Request(_os.environ["NBSANDBOX_FETCHER_HTTP"].rstrip("/") + "/_connections",
+                                     headers={"X-Nbsandbox-Token": _os.environ.get("NBSANDBOX_FETCHER_TOKEN", "")})
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return _json.loads(r.read())
+        except OSError as e:
+            raise APIError(f"the fetcher can't be reached: {e}") from None
     fl, client, opts = _fetcher()
     try:
         results = list(client.do_action(fl.Action("connections", b""), opts))

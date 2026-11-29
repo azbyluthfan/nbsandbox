@@ -14,6 +14,7 @@ import (
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
+	networkingv1 "k8s.io/api/networking/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes/fake"
 
@@ -87,16 +88,43 @@ func TestFetcherPolicies(t *testing.T) {
 func TestRunnerToldWhereItsFetcherIs(t *testing.T) {
 	spec := fetcherSpec()
 	p := buildPod(Config{Namespace: "runs"}, spec)
-	withFetcher(p, "10.0.0.7", "fetcher-token")
+	withFetcher(p, "10.0.0.7", spec.Fetcher)
 	var env []string
 	for _, e := range p.Spec.Containers[0].Env {
 		env = append(env, e.Name+"="+e.Value)
 	}
-	if !slices.Contains(env, "NBSANDBOX_FETCHER=grpc://10.0.0.7:8815") || !slices.Contains(env, "NBSANDBOX_FETCHER_TOKEN=fetcher-token") {
+	if !slices.Contains(env, "NBSANDBOX_FETCHER=grpc://10.0.0.7:8815") || !slices.Contains(env, "NBSANDBOX_FETCHER_TOKEN=fetcher-token") ||
+		!slices.Contains(env, "NBSANDBOX_FETCHER_HTTP=http://10.0.0.7:8816/") {
 		t.Fatalf("env %v", env)
 	}
 	if strings.Contains(strings.Join(env, " "), `"token":"t"`) {
 		t.Fatal("the runner got the fetcher's configuration")
+	}
+
+	// HTTP APIs only: no Flight address, and its port stays closed.
+	spec.Fetcher.HTTPOnly = true
+	p = buildPod(Config{Namespace: "runs"}, spec)
+	withFetcher(p, "10.0.0.7", spec.Fetcher)
+	for _, e := range p.Spec.Containers[0].Env {
+		if e.Name == "NBSANDBOX_FETCHER" {
+			t.Fatalf("an HTTP-only fetcher's run got a Flight address: %s", e.Value)
+		}
+	}
+	for _, pol := range buildFetcherPolicies(Config{Namespace: "runs"}, spec, runFetcher) {
+		for _, rule := range append(pol.Spec.Ingress, []networkingv1.NetworkPolicyIngressRule{}...) {
+			for _, port := range rule.Ports {
+				if port.Port.IntVal == 8815 {
+					t.Fatalf("%s allows the Flight port", pol.Name)
+				}
+			}
+		}
+		for _, rule := range pol.Spec.Egress {
+			for _, port := range rule.Ports {
+				if port.Port.IntVal == 8815 {
+					t.Fatalf("%s allows the Flight port", pol.Name)
+				}
+			}
+		}
 	}
 }
 

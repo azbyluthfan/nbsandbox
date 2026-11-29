@@ -223,6 +223,8 @@ connections:
   fetcher_image: nbsandbox-fetcher:dev  # NBSANDBOX_FETCHER_IMAGE: reads a run's sources (make fetcher-image)
   fetcher_memory: 1GiB              # each fetcher's limits, beside its run's; DuckDB spills past 3/4 of it
   fetcher_cpus: 1
+  fetcher_http_memory: 128MiB       # a fetcher whose run reads only HTTP APIs: no DuckDB, no Arrow Flight;
+  fetcher_http_cpus: 0.25           # about 15-25 MiB used, 67 MiB/s over TLS at 0.25 CPU (docs/perf.md)
   # Connections the operator defines for every space (docs/connections.md):
   # http with credential per_run only. They hold no secret: each run,
   # session or call supplies its own; their URL is pinned here. An owner

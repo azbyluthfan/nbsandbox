@@ -71,6 +71,7 @@ func newConnections(cfg config.Settings, db *store.DB, logger *slog.Logger) (*co
 	}
 	fs := connections.FetcherSettings{Image: c.FetcherImage, GatewayAddress: c.Gateway.Address, GatewayContainer: gw, GatewayKey: key,
 		MemoryBytes: int64(c.FetcherMemory), NanoCPUs: int64(c.FetcherCPUs * 1e9),
+		HTTPMemoryBytes: int64(c.FetcherHTTPMemory), HTTPNanoCPUs: int64(c.FetcherHTTPCPUs * 1e9),
 		ServiceAccount: c.Secrets.Vault.FetcherServiceAccount, FetcherRole: c.Secrets.Vault.FetcherRole}
 	svc := connections.New(connections.Deps{DB: db, Secrets: provider, Allowed: connections.NewAllowed(c.Allowed), Fetcher: fs, Log: logger})
 	defs := make([]connections.Defined, 0, len(c.Defined))

@@ -95,7 +95,7 @@ func TestDefinedConnections(t *testing.T) {
 	var cfg fetcherConfig
 	_ = json.Unmarshal(f.Config, &cfg)
 	if len(cfg.Sources) != 1 || cfg.Sources[0].Credential != "events" || f.Credentials["events"] != "bobs-token" ||
-		cfg.Sources[0].Settings["url"] != "https://api.internal/v1/" {
+		cfg.Sources[0].Settings["url"] != "https://api.internal/v1/" || !cfg.HTTPOnly || !f.HTTPOnly {
 		t.Fatalf("fetcher: %+v", cfg.Sources)
 	}
 

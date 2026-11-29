@@ -10,6 +10,7 @@ import os
 import ssl
 import threading
 import time
+import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 TOKEN = "api-SECRET-tok-42"
@@ -77,6 +78,18 @@ class API(BaseHTTPRequestHandler):
             return self.send(200, {"admin": True})
         if not self.authorized():
             return self.send(401, {"error": "unauthorized", "path": self.path})
+        if self.path.startswith("/user-api/big"):
+            # ?mb=N: N MiB of a fixed pattern, as a stream (the HTTP-only
+            # fetcher's throughput, docs/perf.md).
+            mb = int(urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("mb", ["1"])[0])
+            self.send_response(200)
+            self.send_header("Content-Type", "application/vnd.apache.arrow.stream")
+            self.send_header("Content-Length", str(mb << 20))
+            self.end_headers()
+            block = bytes(range(256)) * 4096  # 1 MiB
+            for _ in range(mb):
+                self.wfile.write(block)
+            return
         if self.path.startswith("/user-api/whoami"):
             return self.send(200, {"user": self.headers.get("Authorization", "").removeprefix("Bearer ")})
         if self.path.endswith("/events"):

@@ -84,6 +84,9 @@ func TestPerRunCredentials(t *testing.T) {
 			t.Errorf("%s's secret: %q, want %q", src.Name, src.Secret, want)
 		}
 	}
+	if f.HTTPOnly || cfg.HTTPOnly {
+		t.Fatal("a fetcher with a database source is HTTP only")
+	}
 	if f.Credentials["events"] != "user-token" || strings.Contains(string(f.Config), "user-token") {
 		t.Fatalf("the run's own credential: %v (in the configuration: %v)", f.Credentials, strings.Contains(string(f.Config), "user-token"))
 	}

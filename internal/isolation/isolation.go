@@ -94,6 +94,10 @@ type Fetcher struct {
 	// (FetcherCredentialsUpdater): on Docker NBSANDBOX_FETCHER_CREDENTIALS_JSON,
 	// on Kubernetes a file the fetcher rereads when it changes.
 	Credentials map[string]string
+	// HTTPOnly: every source is an HTTP API, so the fetcher serves only its
+	// HTTP port (no DuckDB, no Arrow Flight): the runner gets no Flight
+	// address and the Flight port stays closed.
+	HTTPOnly bool
 }
 
 // FetcherCredentialsUpdater is a backend that can replace an open

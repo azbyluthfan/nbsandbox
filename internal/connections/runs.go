@@ -118,6 +118,9 @@ type FetcherSettings struct {
 	GatewayKey       []byte
 	MemoryBytes      int64 // each fetcher's limits
 	NanoCPUs         int64
+	// HTTPMemoryBytes and HTTPNanoCPUs are the limits of a fetcher whose
+	// run reads only HTTP APIs (connections.fetcher_http_memory, _cpus).
+	HTTPMemoryBytes, HTTPNanoCPUs int64
 	// ServiceAccount is the fetchers' service account (Vault's Kubernetes
 	// auth binds its role to it); FetcherRole that role.
 	ServiceAccount, FetcherRole string
@@ -169,6 +172,9 @@ type fetcherConfig struct {
 	} `json:"gateway"`
 	Sources []fetcherSource `json:"sources"`
 	Vault   *fetcherVault   `json:"vault,omitempty"`
+	// HTTPOnly: every source is an HTTP API; the fetcher starts its HTTP
+	// proxy alone, without DuckDB or Arrow Flight.
+	HTTPOnly bool `json:"http_only,omitempty"`
 }
 
 // served are the types a fetcher serves: in SQL, or HTTP APIs through it.
@@ -277,6 +283,11 @@ func (s *Service) Fetcher(ctx context.Context, runID, owner string, names map[st
 	if len(cfg.Sources) == 0 {
 		return nil, nil
 	}
+	cfg.HTTPOnly = cfg.Vault == nil && !slices.ContainsFunc(cfg.Sources, func(src fetcherSource) bool { return src.Type != TypeHTTP })
+	mem, cpus := fs.MemoryBytes, fs.NanoCPUs
+	if cfg.HTTPOnly {
+		mem, cpus = fs.HTTPMemoryBytes, fs.HTTPNanoCPUs
+	}
 	cfg.Token = randomToken()
 	cfg.Gateway.Address = fs.GatewayAddress
 	cfg.Gateway.Token = gateway.Sign(fs.GatewayKey, gateway.Claims{Run: runID, Allow: allow, Exp: expires.Unix()})
@@ -285,8 +296,8 @@ func (s *Service) Fetcher(ctx context.Context, runID, owner string, names map[st
 		return nil, err
 	}
 	return &isolation.Fetcher{Image: fs.Image, Config: b, Token: cfg.Token, Gateway: fs.GatewayContainer, Mounts: mounts, Hosts: hosts,
-		MemoryBytes: fs.MemoryBytes, NanoCPUs: fs.NanoCPUs, VaultLogin: cfg.Vault != nil, ServiceAccount: fs.ServiceAccount,
-		Credentials: perRunValues}, nil
+		MemoryBytes: mem, NanoCPUs: cpus, VaultLogin: cfg.Vault != nil, ServiceAccount: fs.ServiceAccount,
+		Credentials: perRunValues, HTTPOnly: cfg.HTTPOnly}, nil
 }
 
 // targets are the host:port endpoints a source's fetcher connects to,

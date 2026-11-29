@@ -518,6 +518,23 @@ test-connections: dev-data fetcher-image ## Reading external data, end to end: t
 	NBSANDBOX_TEST_CONNECTIONS=1 NBSANDBOX_RUN_TIMEOUT=120s $(GO) test -tags integration -count=1 -timeout 20m -run 'TestConnections' $(TESTFLAGS) ./tests/integration/; \
 		status=$$?; docker rm -fv $(TEST_SOURCES) >/dev/null 2>&1; exit $$status
 
+.PHONY: perf-fetcher-http
+perf-fetcher-http: dev-data fetcher-image runner-image ## A fetcher for HTTP APIs only: its memory and TLS throughput at 0.25, 0.5 and 1 CPU (docs/perf.md; restarts the dev stack)
+	@$(STOP_KIND)
+	-@$(CLUSTER) stop >/dev/null 2>&1
+	@mkdir -p bin/perf-fetcher-http
+	@set -e; for cpus in 0.25 0.5 1; do \
+		f=bin/perf-fetcher-http/settings-$$cpus.yaml; \
+		sed -e "s/^  fetcher_http_cpus: .*/  fetcher_http_cpus: $$cpus/" -e "s/^  fetcher_http_memory: .*/  fetcher_http_memory: 1GiB/" \
+			config/settings.yaml > $$f; \
+		NBSANDBOX_SETTINGS=$(CURDIR)/$$f NBSANDBOX_CONNECTIONS_ENABLED=true NBSANDBOX_CONNECTIONS_ALLOWED=$(TEST_SOURCES_ALLOWED) \
+			NBSANDBOX_RUN_TIMEOUT=300s $(COMPOSE) up -d --build --force-recreate nbsandboxd >/dev/null 2>&1; \
+		echo "== fetcher_http_cpus $$cpus"; \
+		NBSANDBOX_TEST_CONNECTIONS=1 NBSANDBOX_TEST_FETCHER_PERF=1 $(GO) test -tags integration -count=1 -timeout 10m -v \
+			-run '^TestFetcherHTTPOnlyPerf$$' ./tests/integration/ | grep -E 'FETCHER_HTTP_PERF|FAIL|ok' || true; \
+	done; docker rm -fv $(TEST_SOURCES) >/dev/null 2>&1; \
+	NBSANDBOX_CONNECTIONS_ENABLED=true NBSANDBOX_CONNECTIONS_ALLOWED=$(TEST_SOURCES_ALLOWED) $(COMPOSE) up -d --force-recreate nbsandboxd >/dev/null
+
 # The release the upgrade test starts from: the newest one (docs/releasing.md).
 UPGRADE_FROM ?= v0.5.0
 

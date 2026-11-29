@@ -96,9 +96,11 @@ func buildContainerConfig(spec isolation.RunSpec) (*container.Config, *container
 		// fetcher has a token for). Still no way out.
 		host.NetworkMode = container.NetworkMode(NetworkName(spec.RunID))
 		cfg.Env = append(cfg.Env,
-			isolation.FetcherEnv+"=grpc://"+FetcherName(spec.RunID)+":"+strconv.Itoa(isolation.FetcherPort),
 			isolation.FetcherHTTPEnv+"=http://"+FetcherName(spec.RunID)+":"+strconv.Itoa(isolation.FetcherHTTPPort)+"/",
 			isolation.FetcherTokenEnv+"="+spec.Fetcher.Token)
+		if !spec.Fetcher.HTTPOnly { // SQL sources: Arrow Flight too
+			cfg.Env = append(cfg.Env, isolation.FetcherEnv+"=grpc://"+FetcherName(spec.RunID)+":"+strconv.Itoa(isolation.FetcherPort))
+		}
 	}
 	return cfg, host
 }
