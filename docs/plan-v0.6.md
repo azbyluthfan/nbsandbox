@@ -159,6 +159,7 @@ limits:
   - An unknown size is refused (`400`).
 - **Sessions** always use the default size.
 - **Recorded:** the run records its size, shown in its result, its usage and the compute view.
+- **Worker capacity counts runs, not resources:** `runs.concurrency` stays a number of runs, whatever their size. On Docker, a worker must be sized for `runs.concurrency` runs of the largest size (`docs/scaling.md` says so); on Kubernetes, the scheduler places each pod by its size's requests. Capacity by resources comes later.
 
 ## V10. Custom packages on Kubernetes
 
