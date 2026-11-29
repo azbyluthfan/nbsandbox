@@ -52,7 +52,7 @@ const (
 	KindWrapper        = "runner_error"
 	// A credential the run supplied would expire before its time limit
 	// ends: it failed before any notebook code ran.
-	KindCredentialExpired = "credential_expired"
+	KindCredentialExpired = "credential_expired" //nolint:gosec // an error kind, not a credential
 )
 
 // Causes attached to a run's context when nbsandboxd ends it.
