@@ -228,7 +228,7 @@ func run(ctx context.Context, args []string, opt serveOptions) error {
 		IdempotencyWindow: cfg.Runs.IdempotencyWindow, RetentionEvery: cfg.Runs.CleanupEvery,
 		WorkerID: id, NoExecute: !cfg.Executes(), SharedWorkers: cfg.Role != config.RoleAll, Lease: cfg.Runs.Lease,
 		RequireSchemas: cfg.Functions.RequireSchemas,
-		MaxRuns: cfg.Quotas.MaxRuns, MaxCalls: cfg.Quotas.MaxCalls, RunLimits: runLimits(cfg),
+		MaxRuns:        cfg.Quotas.MaxRuns, MaxCalls: cfg.Quotas.MaxCalls, RunLimits: runLimits(cfg),
 	}, runDeps)
 	// Interactive sessions: held by workers whose backend runs them.
 	var sessBackend isolation.SessionBackend

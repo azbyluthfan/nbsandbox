@@ -478,7 +478,7 @@ func TestCreateSpaceWithMembersAndKey(t *testing.T) {
 			t.Errorf("%s: %d, want 400", bad, c)
 		}
 	}
-	_ = json.Unmarshal(e.req("GET", "/v1/spaces", "alice", nil, "").Body.Bytes(), &list)
+	_ = json.Unmarshal(e.req("GET", "/v1/spaces?role=owner", "alice", nil, "").Body.Bytes(), &list) // bob's space grants her read
 	if len(list.Items) != 3 {
 		t.Fatalf("alice has %d spaces after refused creations, want 3", len(list.Items))
 	}

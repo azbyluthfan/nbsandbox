@@ -142,3 +142,54 @@ func TestRoles(t *testing.T) {
 		t.Error("role admin accepted")
 	}
 }
+
+// Creating a space with members and an idempotency key (docs/plan-v0.6.md,
+// V2).
+func TestCreateWith(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t, 1<<20, 10<<20)
+	req := CreateRequest{Name: "for bob", IdempotencyKey: "k",
+		Members: []Grant{{Principal: "bob", Role: RoleWrite}, {Principal: "alice", Role: RoleRead}}}
+	sp, replay, err := e.svc.CreateWith(ctx, "alice", req)
+	if err != nil || replay {
+		t.Fatalf("create: %v %v", replay, err)
+	}
+	ms, err := e.svc.Members(ctx, "bob", sp.ID)
+	if err != nil || len(ms) != 2 || ms[0].Principal != "alice" || !ms[0].Creator || ms[1].Principal != "bob" || ms[1].Role != RoleWrite || ms[1].GrantedBy != "alice" {
+		t.Fatalf("members: %+v %v", ms, err)
+	}
+
+	// The same key: the same space, whatever order the members come in.
+	req.Members = []Grant{{Principal: "alice", Role: RoleRead}, {Principal: "bob", Role: RoleWrite}}
+	again, replay, err := e.svc.CreateWith(ctx, "alice", req)
+	if err != nil || !replay || again.ID != sp.ID || again.Name != "for bob" {
+		t.Fatalf("replay: %+v %v %v", again, replay, err)
+	}
+	req.Members[1].Role = RoleRead
+	if _, _, err := e.svc.CreateWith(ctx, "alice", req); !errors.Is(err, ErrIdempotencyMismatch) {
+		t.Fatalf("another body: %v", err)
+	}
+
+	// Refused before anything is made.
+	long := make([]Grant, MaxCreateMembers+1)
+	for i := range long {
+		long[i] = Grant{Principal: "u" + strings.Repeat("x", i%5) + string(rune('a'+i%26)), Role: RoleRead}
+	}
+	var ie *InvalidError
+	for name, bad := range map[string]CreateRequest{
+		"role":      {Members: []Grant{{Principal: "bob", Role: "admin"}}},
+		"twice":     {Members: []Grant{{Principal: "bob", Role: RoleRead}, {Principal: "bob", Role: RoleWrite}}},
+		"principal": {Members: []Grant{{Principal: "", Role: RoleRead}}},
+		"too many":  {Members: long},
+		"key":       {IdempotencyKey: strings.Repeat("k", 256)},
+		"name":      {Name: strings.Repeat("n", 101)},
+	} {
+		if _, _, err := e.svc.CreateWith(ctx, "alice", bad); !errors.As(err, &ie) {
+			t.Errorf("%s: %v, want invalid", name, err)
+		}
+	}
+	list, _, err := e.svc.List(ctx, "alice", RoleOwner, "", 50)
+	if err != nil || len(list) != 1 {
+		t.Fatalf("alice's spaces after refusals: %d %v", len(list), err)
+	}
+}
