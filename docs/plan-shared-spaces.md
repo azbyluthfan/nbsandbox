@@ -35,7 +35,7 @@ A space grants a role to a **principal**: a caller ID, exactly as nbsandbox reco
 
 - **The creator** (`spaces.owner`) is always an owner, and the space's **account**: its files count toward the creator's quotas. Another owner can't remove the creator's role; the creator can **hand the space over** to another owner, who becomes its account (an administrator can too, for someone who left).
 - **Several owners** are allowed. The last owner can't be removed.
-- **Sessions count toward whoever opens them** (`sessions.per_user`), not the space's account. Runs had no limit per caller when this was built; v0.6 adds one per space creator ([plan-v0.6.md](plan-v0.6.md#v3-a-run-limit-per-space-creator)).
+- **Sessions count toward whoever opens them** (`sessions.per_user`), not the space's account. Runs had no limit per caller when this was built; v0.6 adds limits per space creator and per caller of functions ([plan-v0.6.md](plan-v0.6.md#v3-run-limits)).
 - **No access answers `404`,** as today, so a space's existence isn't revealed; a role too low for the request answers `403`, saying which role it needs.
 - **Scopes still apply:** a token's scopes limit what its caller may do anywhere; a role limits what they may do in a space. Both must allow a request.
 - **Sessions stay private:** listed, opened and attached only by their opener. Owners see that a session is open (who, since when) and can end it, not attach to it or read its cells.

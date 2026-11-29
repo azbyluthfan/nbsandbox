@@ -7,7 +7,7 @@
 v0.6 makes nbsandbox fit a **backend that runs notebooks on its users' behalf**: an application that creates its users' spaces, starts runs with its own identity, and opens interactive sessions for its users with their exchanged tokens, while its own API applies each user's access rights to the data a notebook reads. What v0.5.0 lacks for that:
 
 - **A user's credential for one run.** An `http` connection has one stored secret, sent for every run and session that uses it. An API that must see the user a run acts for can't be reached that way: a user's token lives minutes to an hour, can't be stored, and client credentials name a client, not a user.
-- **A run limit.** Nothing limits runs per caller or per space creator. A retry loop or an agent calling repeatedly fills the queue, and every other run waits behind it. A limit per caller wouldn't help a backend whose runs all have one identity.
+- **Run limits.** Nothing limits runs per caller or per space creator. A retry loop or an agent calling repeatedly fills the queue, and every other run waits behind it. A limit per caller alone wouldn't help a backend whose runs all have one identity.
 - **Scopes that separate sessions from runs.** `nbsandbox.runs` allows both, so a user's token that can open sessions can also start runs, outside the backend's own allowance.
 - **Automation-safe space creation**, **usage for sessions**, **a fetcher sized for HTTP only**, **run sizes** and **packages on Kubernetes**.
 
@@ -35,18 +35,26 @@ v0.6 makes nbsandbox fit a **backend that runs notebooks on its users' behalf**:
   - the creator is an owner whatever the list says;
   - each grant is in the audit log, as a separate grant is.
 
-## V3. A run limit per space creator
+## V3. Run limits
 
-- **What counts:** runs **queued or running** in the spaces a creator owns, whoever started them. That's the space's account (`spaces.owner`), as for file quotas. Function calls are runs in their function's space, so they count too.
+Two limits, so neither a runaway in someone's spaces nor a runaway caller of functions fills the queue (decided 2026-11-29):
+
+| Limit | Counts | Keyed by |
+|---|---|---|
+| `quotas.max_runs` | runs **queued or running** in the spaces a creator owns, whoever started them; function calls not included | the space's creator (`spaces.owner`, its account), as for file quotas |
+| `quotas.max_calls` | function calls **queued or running** that a caller started, across every function | the caller (`runs.owner` of a call) |
+
+- **Why two:** a function call runs in its function's space, so one limit per creator would let callers of a popular function use up its publisher's limit. A call counts toward its caller instead. A run limit per caller alone wouldn't help a backend whose runs all have one identity.
 - **Settings:**
-  - `quotas.max_runs` (`0`: no limit, the default);
-  - an override per owner in `quotas.owners` (`max_runs`).
-- **Over the limit:** refused when submitted, not queued:
+  - both default to `0` (no limit);
+  - overrides per caller ID in `quotas.owners` (`max_runs`, `max_calls`).
+- **Over a limit:** refused when submitted, not queued:
   - status `429`, code `quota_exceeded`;
-  - the message names the limit and how many runs are queued or running;
+  - the message names which limit and how many are queued or running;
   - a `Retry-After` header.
 - **Sessions** stay under `sessions.per_user` alone.
 - **Atomic:** the check and the insert happen in one transaction, so concurrent submissions can't overshoot.
+- **Not in v0.6:** a cap on one function's concurrent calls across all its callers. Many callers at once is load, not a runaway, and their calls queue.
 
 ## V4. A credential per run
 
@@ -178,7 +186,7 @@ The cache's mechanism is designed in this section before V10 starts.
   - the sessions scope;
   - the API role's permission on Secrets;
   - the new settings;
-  - `max_runs` off by default.
+  - `max_runs` and `max_calls` off by default.
 - **Threat model:** rows for per-run credentials (stored until the run ends, never in the run), operators' connections (no secret, pinned URL), and Kubernetes package builds.
 - **Isolation reports:** rows for a per-run credential (it doesn't enter the run, is gone after it ends, and an expired one fails before code runs), an operator's connection, and Kubernetes packages.
 - **The soak** reads through a per-run credential and replaces it on a session.

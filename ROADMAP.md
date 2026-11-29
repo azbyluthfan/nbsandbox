@@ -78,7 +78,7 @@ For a backend that runs notebooks on its users' behalf: it creates its users' sp
 
 - **A user's credential for one run:** an `http` connection can take its credential per run or session (a user's short-lived token), never stored as data, never in the run, gone when the run ends; a run whose credential would expire before its time limit fails before any code runs; an open session's credential can be replaced.
 - **Connections the operator defines:** one definition in settings, URL pinned, no stored secret; spaces opt in by name.
-- **A run limit per space creator:** runs queued or running, refused with `429` over it.
+- **Run limits:** runs queued or running per space creator, and function calls per caller, refused with `429` over them.
 - **A scope for sessions:** `nbsandbox.sessions`, apart from `nbsandbox.runs`.
 - **Creating spaces for automation:** an `Idempotency-Key`, and members granted in the same call.
 - **Usage for sessions:** CPU seconds and peak memory, and a list of ended sessions to collect.
