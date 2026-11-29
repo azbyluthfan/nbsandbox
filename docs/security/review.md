@@ -2,6 +2,26 @@
 
 **2026-11-08, before the first v0.x release.** What was checked, what was found, and what was done about each finding. Repeat it before each release (the commands are at the end). The [threat model](threat-model.md) describes what nbsandbox protects against; this page is the evidence that it was checked.
 
+## The review for v0.6.0 (2026-11-29)
+
+New surfaces: a user's own credential given with each run or session, connections the operator defines, run limits and sizes, session usage, a lighter fetcher, and package builds on Kubernetes.
+
+| Area | Result |
+|---|---|
+| Go | `govulncheck`: none reached by our code (the same one in a required module, not called). No new dependency: `go.mod` is as at 0.5.0 |
+| Python packages | `pip-audit`: none, in the runner's and the fetcher's packages (requirements as at 0.5.0; the fetcher's new `start.py` uses only the standard library) |
+| Container images | Trivy, HIGH and CRITICAL with a fix: nbsandboxd 0, runner 0, builder 0, fetcher 0 (the accepted CVE-2025-47273 still listed in `.trivyignore`). The runner, builder and fetcher each have 53 HIGH without a published fix, in the Debian packages of their shared Python base, as at 0.5.0 |
+| Secrets in the source tree | `gitleaks`: eighteen, the same as at 0.5.0 (the new tests' tokens are made-up `user-…` strings and fixed keys it doesn't flag) |
+| A per-run credential at rest | Sealed with AES-GCM (a random nonce each time) under a key derived from `connections.gateway.key` with HMAC-SHA256 and a fixed label, so it differs from the gateway's signing key; the run's ID and the name are the additional data, so a sealed value opens only for its own run and name (`TestPerRunCredentials`). Deleted when the run or session ends; any left behind (a worker that died) by the regular cleanup (`runs.cleanup_every`). Never returned, logged or audited (the audit row names the connection only) |
+| A per-run credential in use | Opened only into the run's fetcher, apart from its configuration: on Docker in the fetcher's environment, on Kubernetes a key of the fetcher's Secret; never given to the runner (`connections-per_run_in_run`). An expired one fails the run before any code (`credential_expired`) |
+| Replacing a session's credential | Only its opener, with `nbsandbox.sessions`; the worker updates that session's fetcher Secret only if nbsandbox labelled it. The workers' Role gained `update` on Secrets in the runs namespace (they could already create and delete them) |
+| The operator's connections | No secret allowed (nbsandboxd refuses to start with one), so no member reads with the operator's credential or another member's; URL pinned in settings, so an owner can't point members' credentials elsewhere; still checked against `connections.allowed` |
+| The sessions scope | A breaking split: `nbsandbox.runs` no longer opens sessions, so a user's token for sessions can't start runs outside its backend's allowance (the scope matrix covers every route) |
+| Run limits and sizes | Limits counted and the run inserted in one transaction, serialised per key with an advisory lock, so concurrent submissions can't overshoot (`TestRunLimits`). A size other than the default needs its own scope (`TestRunSizes`) |
+| Session usage | Readable by the session's opener and the space's owners only, as its existence is; another member gets `404` |
+| Package builds on Kubernetes | Build Pods have no DNS, no API credentials, a run's hardening and the `restricted` Pod Security Standard; a NetworkPolicy lets them reach only the gateway, whose token allows only the index's hosts. Sets reach run Pods through the worker (pods/exec), never through the Pod's network (`make test-k8s-packages`: the run still has no network) |
+| **Found while building, not shipped:** an init container fetching sets | The plan had each run Pod's init container download its set from the object store; an init container shares its Pod's network, so the notebook would have had it too. Replaced by the worker's copy before anything shipped |
+
 ## The review for v0.5.0 (2026-11-28)
 
 Two new surfaces: HTTP APIs called by notebook code through the run's fetcher, which adds the credential; and shared spaces, where several callers work in one space with roles, each reading data with their own connections.
