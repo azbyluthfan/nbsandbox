@@ -1,6 +1,6 @@
 # Plan: v0.6
 
-**Status (2026-11-29):** planned. Built in V1 to V10, in that order.
+**Status (2026-11-29):** planned. Built in V1 to V10, in that order, in four pull requests merged in turn: V1 to V3, V4 to V7, V8 and V9, V10.
 
 ## Why
 
@@ -129,10 +129,10 @@ connections:
 - **Replacing:** `PUT /v1/spaces/{id}/sessions/{session_id}/credentials/{name}` with `{"value": "…", "expires_at": "…"}`:
   - only by the session's opener (`nbsandbox.sessions`);
   - answers `204` once the new value is stored.
-- **How it reaches the fetcher:** through the run's credential file, with no new network route into the fetcher.
+- **How it reaches the fetcher:** with no new network route into the fetcher.
   - **Kubernetes:** nbsandboxd updates the Secret, and the kubelet updates the mounted file within its sync period (about a minute by default).
-  - **Docker:** nbsandboxd copies the file into the fetcher's container.
-  - The fetcher rereads the file when it changes.
+  - **Docker:** a fetcher's configuration is an environment variable, which can't change in a running container. nbsandboxd replaces the session's fetcher with one carrying the new credential, under the same network alias (decided 2026-11-29). The kernel and its state stay; a request in flight during the swap fails and can be retried. No new Docker permissions.
+  - On Kubernetes, the fetcher rereads the file when it changes.
   - The docs say to replace a credential at least 2 minutes before it expires.
 - **The kernel and its state are kept.** A cell that got a `401` from an expired credential can simply be run again.
 - **Ending:** the session's credentials are deleted when it ends.
@@ -175,10 +175,10 @@ limits:
 What `packages` does on Docker, on Kubernetes: a space's `requirements.txt` is built once into a package set its runs and sessions import, wheels only, from `packages.index_url`, checked against `packages.allowed`.
 
 - **Builds:** a build pod in the runs namespace, with the builder image, the run pods' restrictions, and a NetworkPolicy of its own. Its only egress is the index's hosts, through the egress gateway; for public PyPI that's `pypi.org` and `files.pythonhosted.org`.
-- **Sets reach runs without a copy per run:** a per-node cache of sets, mounted read-only into run and session pods.
+- **Sets reach pods by a copy per pod** (decided 2026-11-29): a set is stored as one compressed archive, named by its key, in the object store. An init container in each run and session pod unpacks it into an `emptyDir`, mounted read-only into the kernel's container at `/opt/nbsandbox/packages`. The init container has the run pod's restrictions and reaches only the object store.
+  - **Why not a per-node cache:** image volumes are on by default only from Kubernetes 1.35 (the supported range starts at 1.34), need containerd 2.1 or later, and a registry nbsandbox pushes to. A `hostPath` cache needs the runs namespace to allow `hostPath`, weakening its Pod Security level.
+  - **Measured:** `docs/perf.md` records the start time a set adds, by its size. Image volumes can replace the copy once 1.35 is the lowest supported version.
 - **Checked:** the isolation report gains the Kubernetes rows the Docker report has for package sets: a build reaches only the index, and a run can't write to its set.
-
-The cache's mechanism is designed in this section before V10 starts.
 
 ## Across V1 to V10
 
