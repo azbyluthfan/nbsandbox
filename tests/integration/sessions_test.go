@@ -381,20 +381,31 @@ func TestSessionUsageEnded(t *testing.T) {
 	upload(t, "alice", sp, "", map[string]string{"u.ipynb": codeNotebook("x = 1")})
 	s := openSession(t, "alice", sp, "u.ipynb", "read-only")
 	k := connectSession(t, "alice", sp, s.ID)
-	k.run("import time\nblob = bytearray(64 << 20)\nt0 = time.time()\nwhile time.time() - t0 < 8: pass")
-	time.Sleep(6 * time.Second) // at least one more sample
+	// 64 MiB written (so every page is really used) and a busy thread for
+	// two minutes: the samples catch them whatever the backend's cadence
+	// (Kubernetes' metrics-server refreshes about every 15 s).
+	k.run("import threading, time\nblob = bytearray(b'x' * (64 << 20))\n" +
+		"def spin():\n    t0 = time.time()\n    while time.time() - t0 < 120: pass\n" +
+		"threading.Thread(target=spin, daemon=True).start()")
 	var u struct {
 		CPUSeconds      float64 `json:"cpu_seconds"`
 		PeakMemoryBytes int64   `json:"peak_memory_bytes"`
 		Samples         []any   `json:"samples"`
 	}
-	if r := call(t, "GET", "/v1/spaces/"+sp+"/sessions/"+s.ID+"/usage", "alice", nil, nil); r.Code != http.StatusOK {
-		t.Fatalf("usage: %d %s", r.Code, r.Body)
-	} else {
-		r.json(t, &u)
-	}
-	if len(u.Samples) < 2 || u.PeakMemoryBytes < 64<<20 || u.CPUSeconds <= 0 {
-		t.Fatalf("usage while open: %d samples, peak %d, cpu %.2f s", len(u.Samples), u.PeakMemoryBytes, u.CPUSeconds)
+	deadline := time.Now().Add(2 * time.Minute)
+	for {
+		if r := call(t, "GET", "/v1/spaces/"+sp+"/sessions/"+s.ID+"/usage", "alice", nil, nil); r.Code != http.StatusOK {
+			t.Fatalf("usage: %d %s", r.Code, r.Body)
+		} else {
+			r.json(t, &u)
+		}
+		if len(u.Samples) >= 2 && u.PeakMemoryBytes >= 64<<20 && u.CPUSeconds > 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("usage while open, after 2 minutes: %d samples, peak %d, cpu %.2f s", len(u.Samples), u.PeakMemoryBytes, u.CPUSeconds)
+		}
+		time.Sleep(5 * time.Second)
 	}
 	if r := call(t, "GET", "/v1/spaces/"+sp+"/sessions/"+s.ID+"/usage", "bob", nil, nil); r.Code != http.StatusNotFound {
 		t.Errorf("bob reading alice's usage: %d", r.Code)
