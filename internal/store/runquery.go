@@ -320,11 +320,19 @@ func (db *DB) submitRun(ctx context.Context, r NewRun, idem *Idempotency, ev *Ev
 	return r.ID, false, seq, tx.Commit()
 }
 
-// DeleteIdempotencyBefore removes expired idempotency keys.
+// DeleteIdempotencyBefore removes expired idempotency keys, of runs and of
+// space creations.
 func (db *DB) DeleteIdempotencyBefore(ctx context.Context, t time.Time) (int64, error) {
 	res, err := db.w.ExecContext(ctx, "DELETE FROM idempotency WHERE created_at < ?", t.UnixMilli())
 	if err != nil {
 		return 0, err
 	}
-	return res.RowsAffected()
+	n, _ := res.RowsAffected()
+	// Keys of space creations (the same window).
+	res, err = db.w.ExecContext(ctx, "DELETE FROM space_idempotency WHERE created_at < ?", t.UnixMilli())
+	if err != nil {
+		return n, err
+	}
+	m, _ := res.RowsAffected()
+	return n + m, nil
 }

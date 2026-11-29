@@ -54,12 +54,17 @@ func page(cursor string, limit int32) (string, int, error) {
 }
 
 func (s *server) CreateSpace(ctx context.Context, req *connect.Request[pb.CreateSpaceRequest]) (*connect.Response[pb.Space], error) {
-	sp, err := s.d.Spaces.Create(ctx, owner(ctx), req.Msg.Name)
+	grants := make([]spaces.Grant, 0, len(req.Msg.Members))
+	for _, m := range req.Msg.Members {
+		grants = append(grants, spaces.Grant{Principal: m.Principal, Role: spaces.Role(m.Role)})
+	}
+	sp, replay, err := s.d.Spaces.CreateWith(ctx, owner(ctx), spaces.CreateRequest{
+		Name: req.Msg.Name, Members: grants, IdempotencyKey: req.Msg.IdempotencyKey})
 	if err != nil {
 		return nil, s.toErr(err)
 	}
 	audit.SetSpace(ctx, sp.ID)
-	audit.SetDetail(ctx, "name "+sp.Name)
+	audit.SetDetail(ctx, api.CreateDetail(sp.Name, grants, replay))
 	return connect.NewResponse(toSpace(sp, true)), nil
 }
 

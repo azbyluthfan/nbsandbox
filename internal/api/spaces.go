@@ -77,6 +77,8 @@ func writeDomainError(w http.ResponseWriter, r *http.Request, err error) {
 		WriteError(w, http.StatusForbidden, CodeForbidden, fe.Error())
 	case errors.Is(err, spaces.ErrActiveRun), errors.Is(err, spaces.ErrExists), errors.Is(err, spaces.ErrNotEmpty):
 		WriteError(w, http.StatusConflict, CodeConflict, err.Error())
+	case errors.Is(err, spaces.ErrIdempotencyMismatch):
+		WriteError(w, http.StatusUnprocessableEntity, CodeUnprocessable, err.Error())
 	case errors.As(err, &ve):
 		status, code := http.StatusPreconditionFailed, CodeVersionMismatch
 		if ve.Required {
@@ -125,21 +127,44 @@ func decodeJSON(r *http.Request, v any, allowEmpty bool) error {
 
 func (a *API) createSpace(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Name string `json:"name"`
+		Name    string         `json:"name"`
+		Members []spaces.Grant `json:"members"`
 	}
 	if err := decodeJSON(r, &body, true); err != nil {
 		writeDomainError(w, r, err)
 		return
 	}
-	sp, err := a.d.Spaces.Create(r.Context(), user(r), body.Name)
+	sp, replay, err := a.d.Spaces.CreateWith(r.Context(), user(r), spaces.CreateRequest{
+		Name: body.Name, Members: body.Members, IdempotencyKey: r.Header.Get("Idempotency-Key")})
 	if err != nil {
 		writeDomainError(w, r, err)
 		return
 	}
 	audit.SetSpace(r.Context(), sp.ID)
-	audit.SetDetail(r.Context(), "name "+sp.Name)
+	audit.SetDetail(r.Context(), CreateDetail(sp.Name, body.Members, replay))
 	w.Header().Set("Location", "/v1/spaces/"+sp.ID)
-	WriteJSON(w, http.StatusCreated, toSpaceJSON(sp, true))
+	code := http.StatusCreated
+	if replay {
+		code = http.StatusOK // the same Idempotency-Key and body: the space it created
+	}
+	WriteJSON(w, code, toSpaceJSON(sp, true))
+}
+
+// CreateDetail is a space creation's audit detail: its name and the roles
+// it granted, so each grant is in the audit log.
+func CreateDetail(name string, members []spaces.Grant, replay bool) string {
+	d := "name " + name
+	if len(members) > 0 {
+		gs := make([]string, 0, len(members))
+		for _, m := range members {
+			gs = append(gs, m.Principal+" "+string(m.Role))
+		}
+		d += "; granted " + strings.Join(gs, ", ")
+	}
+	if replay {
+		d += "; replayed (Idempotency-Key)"
+	}
+	return d
 }
 
 func pageParams(r *http.Request) (string, int, error) {

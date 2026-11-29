@@ -89,6 +89,16 @@ paths:
       security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.spaces.write] }]
       tags: [spaces]
       summary: Create a space
+      description: |
+        The caller creates the space and is its owner (its account). `members`
+        grants roles in the same transaction, so the space never exists
+        without them; an entry for the caller is ignored. With an
+        Idempotency-Key, a retry with the same key and body returns the
+        space the first request created (`200`) instead of making another,
+        for `runs.idempotency_window`; the same key with another body is
+        refused (`422`).
+      parameters:
+        - { name: Idempotency-Key, in: header, required: false, schema: { type: string, maxLength: 255 } }
       requestBody:
         required: false
         content:
@@ -98,8 +108,20 @@ paths:
               additionalProperties: false
               properties:
                 name: { type: string, maxLength: 100 }
+                members:
+                  type: array
+                  maxItems: 100
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [principal, role]
+                    properties:
+                      principal: { type: string, maxLength: 256, description: A caller ID }
+                      role: { type: string, enum: [read, write, owner] }
       responses:
+        "200": { description: "The space this Idempotency-Key created", content: { application/json: { schema: { $ref: "#/components/schemas/Space" } } } }
         "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Space" } } } }
+        "422": { description: "The Idempotency-Key was already used with another request", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "429": { $ref: "#/components/responses/TooManyRequests" }

@@ -96,7 +96,19 @@ message Usage {
   int32 run_count = 4;
 }
 
-message CreateSpaceRequest { string name = 1; }
+message CreateSpaceRequest {
+  string name = 1;
+  // Roles granted in the same transaction: the space never exists without
+  // them. The creator is an owner whatever this says.
+  repeated Grant members = 2;
+  // A retried creation with the same key and request returns the space the
+  // first one made (within runs.idempotency_window).
+  string idempotency_key = 3;
+}
+message Grant {
+  string principal = 1; // a caller ID
+  string role = 2;      // read, write or owner
+}
 message ListSpacesRequest {
   string cursor = 1;
   int32 limit = 2;

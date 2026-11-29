@@ -108,7 +108,7 @@ func run(ctx context.Context, args []string, opt serveOptions) error {
 	}
 	spaceSvc, err := spaces.New(spaces.Config{
 		DataDir: cfg.DataDir, MaxFile: int64(cfg.Uploads.MaxFile), MaxSpace: int64(cfg.Uploads.MaxSpace),
-		MaxSpaces: cfg.Quotas.MaxSpaces, Owners: owners,
+		MaxSpaces: cfg.Quotas.MaxSpaces, Owners: owners, IdempotencyWindow: cfg.Runs.IdempotencyWindow,
 	}, db, blobs, logger)
 	if err != nil {
 		return err
