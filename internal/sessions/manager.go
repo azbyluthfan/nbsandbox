@@ -21,6 +21,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -75,6 +76,9 @@ type DB interface {
 	Notify(ctx context.Context, channel, payload string) error
 	SessionConnections(ctx context.Context, sessionID string) (map[string]string, error)
 	PutCredentials(ctx context.Context, subject string, creds []store.RunCredential, now time.Time) error
+	SessionSamples(ctx context.Context, sessionID string) ([]store.RunSample, error)
+	SessionsUsage(ctx context.Context, ids []string) (map[string]store.SessionUsage, error)
+	EndedSessions(ctx context.Context, spaceID, owner string, afterMS int64, afterID string, limit int) ([]store.Session, error)
 }
 
 // Spaces is the space service the manager uses (*spaces.Service).
@@ -610,4 +614,97 @@ func (m *Manager) pushCredentials(ctx context.Context, id string) error {
 		return err
 	}
 	return u.UpdateFetcherCredentials(ctx, id, creds)
+}
+
+// Usage is a session's resource use (docs/plan-v0.6.md, V8): the sum of
+// its samples, and the samples themselves.
+type Usage struct {
+	Sum     store.SessionUsage
+	Samples []store.RunSample
+}
+
+// viewable returns a session in the space that caller may see the usage
+// of: their own, or anyone's for an owner of the space.
+func (m *Manager) viewable(ctx context.Context, caller, spaceID, id string) (store.Session, error) {
+	s, err := m.d.DB.GetSession(ctx, id)
+	if err != nil {
+		return store.Session{}, err
+	}
+	if s.SpaceID != spaceID {
+		return store.Session{}, store.ErrNotFound
+	}
+	if s.Owner == caller {
+		return s, nil
+	}
+	sp, err := m.d.Spaces.Get(ctx, caller, spaceID)
+	if err != nil || sp.Role != spaces.RoleOwner {
+		return store.Session{}, store.ErrNotFound
+	}
+	return s, nil
+}
+
+// Usage returns a session's usage: its opener's, or any for an owner.
+func (m *Manager) Usage(ctx context.Context, caller, spaceID, id string) (store.Session, Usage, error) {
+	s, err := m.viewable(ctx, caller, spaceID, id)
+	if err != nil {
+		return store.Session{}, Usage{}, err
+	}
+	samples, err := m.d.DB.SessionSamples(ctx, s.ID)
+	if err != nil {
+		return store.Session{}, Usage{}, err
+	}
+	sum, err := m.d.DB.SessionsUsage(ctx, []string{s.ID})
+	if err != nil {
+		return store.Session{}, Usage{}, err
+	}
+	return s, Usage{Sum: sum[s.ID], Samples: samples}, nil
+}
+
+// MaxEndedPage is the most ended sessions one Ended call returns.
+const MaxEndedPage = 100
+
+// Ended lists the space's ended sessions with their usage, in the order
+// they ended, after cursor ("": from the first): the caller's own, or
+// everyone's for an owner of the space. A backend collects each session
+// once, passing the next cursor; ended sessions are kept for
+// sessions.retention.
+func (m *Manager) Ended(ctx context.Context, caller, spaceID, cursor string, limit int) ([]store.Session, map[string]store.SessionUsage, string, error) {
+	sp, err := m.d.Spaces.Get(ctx, caller, spaceID)
+	if err != nil {
+		return nil, nil, "", err
+	}
+	owner := caller
+	if sp.Role == spaces.RoleOwner {
+		owner = ""
+	}
+	var afterMS int64
+	var afterID string
+	if cursor != "" {
+		ms, id, ok := strings.Cut(cursor, "_")
+		n, err := strconv.ParseInt(ms, 10, 64)
+		if !ok || err != nil || !spaces.ValidID(id) {
+			return nil, nil, "", &InvalidError{Msg: "ended_after: not a cursor this API gave (next_cursor)"}
+		}
+		afterMS, afterID = n, id
+	}
+	if limit <= 0 || limit > MaxEndedPage {
+		limit = MaxEndedPage
+	}
+	list, err := m.d.DB.EndedSessions(ctx, spaceID, owner, afterMS, afterID, limit)
+	if err != nil {
+		return nil, nil, "", err
+	}
+	ids := make([]string, len(list))
+	for i, s := range list {
+		ids[i] = s.ID
+	}
+	usage, err := m.d.DB.SessionsUsage(ctx, ids)
+	if err != nil {
+		return nil, nil, "", err
+	}
+	next := cursor
+	if n := len(list); n > 0 {
+		next = strconv.FormatInt(list[n-1].EndedAt.UnixMilli(), 10) + "_" + list[n-1].ID
+	}
+	return list, usage, next, nil
 }

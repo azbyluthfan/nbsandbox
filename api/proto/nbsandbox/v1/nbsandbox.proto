@@ -856,6 +856,8 @@ service SessionService {
   rpc OpenSession(OpenSessionRequest) returns (Session);
   rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse);
   rpc GetSession(GetSessionRequest) returns (Session);
+  // A session's samples and their sum (its opener, or an owner of the space).
+  rpc GetSessionUsage(GetSessionRequest) returns (SessionUsage);
   // Ends it: its kernel stops; a read-write session's file changes are
   // written back first.
   rpc EndSession(GetSessionRequest) returns (Session);
@@ -886,6 +888,17 @@ message Session {
   string owner = 10;  // administrators only
   string worker = 11; // administrators only
   string environment = 12; // the space environment it reads its names in
+  SessionUsageSummary usage = 13; // an ended session's, in ListSessions with status ended
+}
+message SessionUsageSummary {
+  double cpu_seconds = 1;
+  int64 peak_memory_bytes = 2;
+  int32 samples = 3;
+}
+message SessionUsage {
+  double cpu_seconds = 1;
+  int64 peak_memory_bytes = 2;
+  repeated RunUsageSample samples = 3;
 }
 
 message OpenSessionRequest {
@@ -904,9 +917,13 @@ message ReplaceSessionCredentialRequest {
 }
 message ListSessionsRequest {
   string space_id = 1;
+  string status = 2;      // open (the default) or ended
+  string ended_after = 3; // status ended: the previous page's next_cursor
+  int32 limit = 4;        // status ended: at most this many (100)
 }
 message ListSessionsResponse {
   repeated Session items = 1;
+  string next_cursor = 2; // status ended: where the next call starts
 }
 message GetSessionRequest {
   string space_id = 1;

@@ -30,6 +30,7 @@ type Totals struct {
 // SampleStore keeps run samples (the database).
 type SampleStore interface {
 	AddRunSample(ctx context.Context, runID string, s store.RunSample) error
+	AddSessionSample(ctx context.Context, sessionID string, s store.RunSample) error
 }
 
 // Sampler reads the usage of the runs and sessions this worker holds, stores
@@ -122,35 +123,40 @@ func (s *Sampler) Sample(ctx context.Context) {
 		}
 		return u, p, cpus, true
 	}
-	for _, id := range s.Runs() {
-		u, p, cpus, ok := read("run/"+id, func() (isolation.Usage, error) { return s.Reader.RunUsage(ctx, id) })
-		if !ok {
-			continue
-		}
+	// Each run's and session's samples are stored: every round for its
+	// first hour (Thin), then once a minute.
+	keep := func(key, id string, u isolation.Usage, p reading, cpus float64, add func(context.Context, string, store.RunSample) error) {
 		first := p.first
 		if first.IsZero() {
 			first = now
 		}
 		if now.Sub(first) > s.Thin && now.Sub(p.written) < time.Minute {
-			continue // an old run: once a minute is enough
+			return // an old one: once a minute is enough
 		}
 		smp := store.RunSample{At: now, MemoryBytes: u.MemoryBytes, CPUMillicores: int(cpus * 1000)}
 		if u.WrittenBytes >= 0 {
 			w := u.WrittenBytes
 			smp.WrittenBytes = &w
 		}
-		if err := s.Store.AddRunSample(ctx, id, smp); err != nil {
-			s.Log.Debug("store a run sample", "run_id", id, "error", err)
-			continue
+		if err := add(ctx, id, smp); err != nil {
+			s.Log.Debug("store a sample", "id", id, "error", err)
+			return
 		}
 		s.mu.Lock()
-		r := s.prev["run/"+id]
+		r := s.prev[key]
 		r.first, r.written = first, now
-		s.prev["run/"+id] = r
+		s.prev[key] = r
 		s.mu.Unlock()
 	}
+	for _, id := range s.Runs() {
+		if u, p, cpus, ok := read("run/"+id, func() (isolation.Usage, error) { return s.Reader.RunUsage(ctx, id) }); ok {
+			keep("run/"+id, id, u, p, cpus, s.Store.AddRunSample)
+		}
+	}
 	for _, id := range s.Sessions() {
-		read("session/"+id, func() (isolation.Usage, error) { return s.Reader.SessionUsage(ctx, id) })
+		if u, p, cpus, ok := read("session/"+id, func() (isolation.Usage, error) { return s.Reader.SessionUsage(ctx, id) }); ok {
+			keep("session/"+id, id, u, p, cpus, s.Store.AddSessionSample)
+		}
 	}
 	if writesKnown {
 		tot.WriteBytesPerSecond = &writes

@@ -86,6 +86,7 @@ const (
 	OpOpenSession              Op = "OpenSession"
 	OpListSessions             Op = "ListSessions"
 	OpGetSession               Op = "GetSession"
+	OpGetSessionUsage          Op = "GetSessionUsage"
 	OpEndSession               Op = "EndSession"
 	OpInterruptSession         Op = "InterruptSession"
 	OpRestartSession           Op = "RestartSession"
@@ -181,6 +182,7 @@ var opScopes = map[Op]string{
 	OpOpenSession:              ScopeSessions,
 	OpListSessions:             ScopeRead,
 	OpGetSession:               ScopeRead,
+	OpGetSessionUsage:          ScopeRead,
 	OpEndSession:               ScopeSessions,
 	OpInterruptSession:         ScopeSessions,
 	OpRestartSession:           ScopeSessions,

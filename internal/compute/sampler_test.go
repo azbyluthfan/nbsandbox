@@ -37,6 +37,11 @@ func (f fakeSamples) AddRunSample(_ context.Context, id string, s store.RunSampl
 	return nil
 }
 
+func (f fakeSamples) AddSessionSample(_ context.Context, id string, s store.RunSample) error {
+	f["session:"+id] = append(f["session:"+id], s)
+	return nil
+}
+
 func TestSampler(t *testing.T) {
 	now := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
 	r := &fakeReader{runs: map[string]isolation.Usage{"r1": {MemoryBytes: 100, CPUNanos: 0, WrittenBytes: 0}},
@@ -58,6 +63,9 @@ func TestSampler(t *testing.T) {
 	s.Sample(ctx)
 	if n := got["r1"]; len(n) != 1 || n[0].MemoryBytes != 300 || n[0].CPUMillicores != 500 || n[0].WrittenBytes == nil || *n[0].WrittenBytes != 10<<20 {
 		t.Fatalf("second round: %+v", got["r1"])
+	}
+	if n := got["session:x1"]; len(n) != 1 || n[0].MemoryBytes != 60 || n[0].WrittenBytes != nil {
+		t.Fatalf("the session's sample: %+v", n)
 	}
 	if tot := s.Totals(); tot.MemoryBytes != 360 || tot.CPUs != 0.5 || tot.WriteBytesPerSecond != nil || !tot.SampledAt.Equal(now) {
 		t.Fatalf("totals %+v (the session's writes are unknown, so the sum is)", tot)
