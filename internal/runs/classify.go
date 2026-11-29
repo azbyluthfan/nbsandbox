@@ -167,7 +167,8 @@ func Classify(ev Evidence) Outcome {
 		}
 		if errors.Is(ev.BackendErr, ErrCredentialExpired) {
 			return Outcome{Status: StatusFailed, ErrorKind: KindCredentialExpired, Fault: FaultCaller,
-				Message: strings.TrimPrefix(ev.BackendErr.Error(), isolation.ErrStart.Error()+": ") + "; no notebook code ran: start a new run with a fresh credential"}
+				Message: strings.TrimPrefix(strings.TrimPrefix(ev.BackendErr.Error(), isolation.ErrStart.Error()+": "), ErrCredentialExpired.Error()+": ") +
+					"; no notebook code ran: start a new run with a fresh credential"}
 		}
 		kind := KindWrapper
 		if errors.Is(ev.BackendErr, isolation.ErrStart) {

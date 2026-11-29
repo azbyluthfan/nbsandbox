@@ -48,7 +48,12 @@ func (m *Manager) sealCredentials(ctx context.Context, runID, owner string, name
 		}
 		return nil, nil
 	}
-	return m.d.Data.SealCredentials(ctx, runID, owner, names, given, m.d.Now())
+	creds, err := m.d.Data.SealCredentials(ctx, runID, owner, names, given, m.d.Now())
+	var ie *connections.InvalidError
+	if errors.As(err, &ie) {
+		return nil, &spaces.InvalidError{Msg: ie.Msg} // a bad request, as the run's other checks answer
+	}
+	return creds, err
 }
 
 // resolveData settles a new run's environment and names. A function's run
