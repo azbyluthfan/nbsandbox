@@ -16,6 +16,7 @@ v0.6 makes nbsandbox fit a **backend that runs notebooks on its users' behalf**:
 - **`nbsandbox.sessions`**: open, use (cells, interrupt, restart, sync, the channel), end, and replace the credentials of interactive sessions.
 - **`nbsandbox.runs`**: start, cancel and delete runs only.
 - Reading runs and sessions stays under `nbsandbox.read`. Basic-auth users hold every scope except `nbsandbox.admin`, as today.
+- **A breaking change, with no compatibility setting** (decided 2026-11-29): from 0.6, `nbsandbox.runs` no longer allows sessions, and a token that opens sessions needs `nbsandbox.sessions`. nbsandbox has no users yet, so keeping both for a release isn't worth a setting. The CHANGELOG's "Upgrading from 0.5.0" says so first, with the identity provider change it needs.
 - **Where it shows:**
   - every session endpoint's scope in `api/openapi.yaml`;
   - gRPC's `SessionService`;
