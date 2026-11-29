@@ -137,6 +137,9 @@ type fetcherSource struct {
 	SecretFile string `json:"secret_file,omitempty"`
 	// SecretVault: the fetcher reads it from Vault itself.
 	SecretVault *vaultSecret `json:"secret_vault,omitempty"`
+	// Credential: the source's credential is the run's own, this name's
+	// in the fetcher's credentials (isolation.Fetcher.Credentials).
+	Credential string `json:"credential,omitempty"`
 	// Listen: the loopback address of the source's forwarder, which its host
 	// name resolves to in the fetcher (MySQL with tls verify: its client
 	// checks the name it connected to, and skips the check for 127.0.0.1).
@@ -181,7 +184,7 @@ func (s *Service) Fetcher(ctx context.Context, runID, owner string, names map[st
 	var allow []string
 	var mounts []isolation.SecretMount
 	hosts := map[string]string{}
-	var creds map[string]string // per-run credentials, opened when first needed
+	var creds, perRunValues map[string]string // per-run credentials, opened when first needed; those of this fetcher
 	keys := make([]string, 0, len(names))
 	for n := range names {
 		keys = append(keys, n)
@@ -219,7 +222,11 @@ func (s *Service) Fetcher(ctx context.Context, runID, owner string, names map[st
 			if !ok {
 				return nil, fmt.Errorf("%w: %q takes a credential per run, and none was supplied", ErrUnavailable, name)
 			}
-			src.Secret = v
+			if perRunValues == nil {
+				perRunValues = map[string]string{}
+			}
+			perRunValues[name] = v // given apart from the configuration: replaceable in an open session
+			src.Credential = name
 		}
 		if c.SecretMode != store.SecretNone {
 			if c.SecretProvider != s.d.Secrets.Name() {
@@ -278,7 +285,8 @@ func (s *Service) Fetcher(ctx context.Context, runID, owner string, names map[st
 		return nil, err
 	}
 	return &isolation.Fetcher{Image: fs.Image, Config: b, Token: cfg.Token, Gateway: fs.GatewayContainer, Mounts: mounts, Hosts: hosts,
-		MemoryBytes: fs.MemoryBytes, NanoCPUs: fs.NanoCPUs, VaultLogin: cfg.Vault != nil, ServiceAccount: fs.ServiceAccount}, nil
+		MemoryBytes: fs.MemoryBytes, NanoCPUs: fs.NanoCPUs, VaultLogin: cfg.Vault != nil, ServiceAccount: fs.ServiceAccount,
+		Credentials: perRunValues}, nil
 }
 
 // targets are the host:port endpoints a source's fetcher connects to,
@@ -373,4 +381,10 @@ func (s *Service) connectionFor(ctx context.Context, owner, name, id string) (st
 		return store.Connection{}, fmt.Errorf("%w: %q's connection no longer exists", ErrUnavailable, name)
 	}
 	return c, nil
+}
+
+// Credentials are subject's (a session's) per-run credentials, opened, for
+// replacing them in its fetcher.
+func (s *Service) Credentials(ctx context.Context, subject string) (map[string]string, error) {
+	return s.openCredentials(ctx, subject)
 }

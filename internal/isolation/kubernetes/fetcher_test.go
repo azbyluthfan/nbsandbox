@@ -293,3 +293,51 @@ func TestPodUsage(t *testing.T) {
 		t.Fatalf("%+v %v", u, err)
 	}
 }
+
+// A fetcher's per-run credentials (docs/plan-v0.6.md, V6): in its Secret,
+// mounted as a directory the kubelet keeps up to date, and replaced in
+// place for an open session.
+func TestFetcherCredentials(t *testing.T) {
+	ctx := context.Background()
+	cfg := Config{Namespace: "runs", WorkerID: "w1"}
+	spec := fetcherSpec()
+	spec.Fetcher.Credentials = map[string]string{"people": "user-ann"}
+	sec := buildFetcherConfigSecret(cfg, spec, runFetcher)
+	if string(sec.Data[fetcherCredentialsKey]) != `{"people":"user-ann"}` || strings.Contains(string(sec.Data["config.json"]), "user-ann") {
+		t.Fatalf("secret data: %q", sec.Data)
+	}
+	p := buildFetcherPod(cfg, spec, runFetcher, "10.96.0.9:3128")
+	c := p.Spec.Containers[0]
+	var mounted bool
+	for _, m := range c.VolumeMounts {
+		if m.Name == "credentials" {
+			mounted = m.SubPath == "" && m.MountPath+"/"+fetcherCredentialsKey == fetcherCredentialsPath
+		}
+	}
+	var env string
+	for _, e := range c.Env {
+		if e.Name == "NBSANDBOX_FETCHER_CREDENTIALS" {
+			env = e.Value
+		}
+	}
+	if !mounted || env != fetcherCredentialsPath {
+		t.Fatalf("mounted %v (a directory, not a subPath), env %q", mounted, env)
+	}
+
+	client := fake.NewClientset(sec)
+	b := NewBackend(cfg, client, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err := b.UpdateFetcherCredentials(ctx, spec.RunID, map[string]string{"people": "user-ann-2"}); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := client.CoreV1().Secrets("runs").Get(ctx, FetcherName(spec.RunID), metav1.GetOptions{})
+	if string(got.Data[fetcherCredentialsKey]) != `{"people":"user-ann-2"}` || string(got.Data["config.json"]) != string(spec.Fetcher.Config) {
+		t.Fatalf("after replacing: %q", got.Data)
+	}
+	// Only nbsandbox's own Secret.
+	other := sec.DeepCopy()
+	other.Name, other.Labels = FetcherName("other"), nil
+	_, _ = client.CoreV1().Secrets("runs").Create(ctx, other, metav1.CreateOptions{})
+	if err := b.UpdateFetcherCredentials(ctx, "other", map[string]string{}); err == nil {
+		t.Fatal("updated a Secret that isn't nbsandbox's")
+	}
+}

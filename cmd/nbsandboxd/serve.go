@@ -243,6 +243,7 @@ func run(ctx context.Context, args []string, opt serveOptions) error {
 		Idle: cfg.Sessions.Idle, Max: cfg.Sessions.Max, WriteBack: cfg.Sessions.WriteBack, Retention: cfg.Sessions.Retention,
 		PerUser: cfg.Sessions.PerUser, PerWorker: cfg.Sessions.PerWorker, MaxMessage: int64(cfg.Sessions.MaxMessage),
 		WorkerID: id, NoExecute: !cfg.Executes(), Shared: cfg.Role != config.RoleAll,
+		CredentialsReplaceable: cfg.Backend == "kubernetes",
 	}, sessions.Deps{
 		DB: db, Spaces: spaceSvc, Backend: sessBackend, Log: logger, Data: sessionData(conns),
 		Packages: sessionPackages(pkgs, spaceSvc, runDeps.ImageID),

@@ -1434,6 +1434,7 @@ paths:
                 notebook: { type: string, description: A .ipynb file in the space }
                 mode: { type: string, enum: [read-write, read-only], default: read-write }
                 environment: { type: string, description: "The space environment its connections' names are read in (default: the space's default). An open session keeps the one it was opened in." }
+                connection_credentials: { $ref: "#/components/schemas/ConnectionCredentials" }
       responses:
         "200": { description: The notebook's open session, content: { application/json: { schema: { $ref: "#/components/schemas/Session" } } } }
         "201": { description: Started, content: { application/json: { schema: { $ref: "#/components/schemas/Session" } } } }
@@ -1483,6 +1484,41 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /v1/spaces/{id}/sessions/{session_id}/credentials/{name}:
+    parameters:
+      - $ref: "#/components/parameters/SpaceID"
+      - $ref: "#/components/parameters/SessionID"
+      - { name: name, in: path, required: true, schema: { type: string } }
+    put:
+      security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.sessions] }]
+      tags: [sessions]
+      summary: Replace a session's credential
+      description: |
+        Replaces the open session's own credential for one of its names whose
+        connection takes one per run (its opener only): its fetcher uses the
+        new one within about a minute, and the kernel keeps its state. Replace
+        it at least 2 minutes before the old one expires. Kubernetes only: on
+        Docker a session keeps the credentials it was opened with (409).
+        Never returned or logged.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [value]
+              properties:
+                value: { type: string, maxLength: 65536 }
+                expires_at: { type: string, format: date-time }
+      responses:
+        "204": { description: Stored, and given to the session's fetcher }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: "The session has ended, or the backend can't replace credentials (Docker)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { $ref: "#/components/responses/SessionsUnavailable" }
   /v1/spaces/{id}/sessions/{session_id}/interrupt:
     parameters:
       - $ref: "#/components/parameters/SpaceID"

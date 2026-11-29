@@ -130,6 +130,8 @@ func (m *Manager) internalAction(w http.ResponseWriter, r *http.Request) {
 		var conflicts []store.Conflict
 		conflicts, err = l.sync(r.Context())
 		out = conflicts
+	case "credentials":
+		err = m.pushCredentials(r.Context(), l.s.ID)
 	case "end":
 		// Answered once the changes are written back and the record ended.
 		l.end(r.Context(), r.URL.Query().Get("reason"), r.URL.Query().Get("by"))

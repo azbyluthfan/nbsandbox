@@ -83,14 +83,15 @@ const (
 	OpAdminListAudit   Op = "AdminListAudit"
 
 	// Interactive sessions: a notebook's live kernel.
-	OpOpenSession      Op = "OpenSession"
-	OpListSessions     Op = "ListSessions"
-	OpGetSession       Op = "GetSession"
-	OpEndSession       Op = "EndSession"
-	OpInterruptSession Op = "InterruptSession"
-	OpRestartSession   Op = "RestartSession"
-	OpSyncSession      Op = "SyncSession"
-	OpSessionChannel   Op = "SessionChannel"
+	OpOpenSession              Op = "OpenSession"
+	OpListSessions             Op = "ListSessions"
+	OpGetSession               Op = "GetSession"
+	OpEndSession               Op = "EndSession"
+	OpInterruptSession         Op = "InterruptSession"
+	OpRestartSession           Op = "RestartSession"
+	OpSyncSession              Op = "SyncSession"
+	OpSessionChannel           Op = "SessionChannel"
+	OpReplaceSessionCredential Op = "ReplaceSessionCredential"
 
 	OpAdminListSessions Op = "AdminListSessions"
 	OpAdminEndSession   Op = "AdminEndSession"
@@ -177,14 +178,15 @@ var opScopes = map[Op]string{
 
 	// Sessions have their own scope (v0.6): a token that opens sessions
 	// needn't be able to start runs, nor the other way round.
-	OpOpenSession:      ScopeSessions,
-	OpListSessions:     ScopeRead,
-	OpGetSession:       ScopeRead,
-	OpEndSession:       ScopeSessions,
-	OpInterruptSession: ScopeSessions,
-	OpRestartSession:   ScopeSessions,
-	OpSyncSession:      ScopeSessions,
-	OpSessionChannel:   ScopeSessions,
+	OpOpenSession:              ScopeSessions,
+	OpListSessions:             ScopeRead,
+	OpGetSession:               ScopeRead,
+	OpEndSession:               ScopeSessions,
+	OpInterruptSession:         ScopeSessions,
+	OpRestartSession:           ScopeSessions,
+	OpSyncSession:              ScopeSessions,
+	OpSessionChannel:           ScopeSessions,
+	OpReplaceSessionCredential: ScopeSessions,
 
 	OpAdminListSessions: ScopeAdmin,
 	OpAdminEndSession:   ScopeAdmin,

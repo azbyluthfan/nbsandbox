@@ -174,6 +174,13 @@ class HTTPAPITest(unittest.TestCase):
                                            "token_url": "http://idp.test/oauth/token", "scope": "read"}, "cs", gw, GW_TOKEN),
             "blocked": httpapi.API("blocked", {"url": "http://refused.invalid/"}, "x", gw, GW_TOKEN),
         }
+        # A per-run credential, from a file rereadable while the run is on.
+        cls.creds_file = "/tmp/fetcher-credentials.json"
+        with open(cls.creds_file, "w") as f:
+            json.dump({"people": "user-ann"}, f)
+        cls.creds = httpapi.Credentials("", cls.creds_file)
+        apis["people"] = httpapi.API("people", {"url": "http://api.test/v2/", "credential": "per_run"}, "", gw, GW_TOKEN,
+                                     credential=lambda: cls.creds.get("people"))
         cls.srv = httpapi.Server("127.0.0.1:0", RUN_TOKEN, apis)
         threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
         cls.port = cls.srv.server_address[1]
@@ -210,6 +217,23 @@ class HTTPAPITest(unittest.TestCase):
         self.assertEqual(json.loads(data)["key"], "k3y")
         r, data = self.call("GET", "/events/x", headers={"Authorization": "Bearer " + RUN_TOKEN}, token=False)
         self.assertEqual(json.loads(data)["auth"], "Bearer s3cret")
+
+    def test_a_per_run_credential_is_replaced_while_serving(self):
+        _, data = self.call("GET", "/people/x")
+        self.assertEqual(json.loads(data)["auth"], "Bearer user-ann")
+        with open(self.creds_file + ".new", "w") as f:
+            json.dump({"people": "user-ann-2"}, f)
+        os.replace(self.creds_file + ".new", self.creds_file)  # as the kubelet swaps a Secret's files
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            _, data = self.call("GET", "/people/x")
+            if json.loads(data)["auth"] == "Bearer user-ann-2":
+                break
+            time.sleep(0.2)
+        self.assertEqual(json.loads(data)["auth"], "Bearer user-ann-2")
+        # From the environment (Docker): read once, as given.
+        self.assertEqual(httpapi.Credentials('{"people": "user-cy"}').get("people"), "user-cy")
+        self.assertEqual(httpapi.Credentials("").get("people"), "")
 
     def test_basic_and_none(self):
         _, data = self.call("GET", "/basic/x")

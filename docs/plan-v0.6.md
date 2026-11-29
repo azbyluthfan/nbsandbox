@@ -130,10 +130,8 @@ connections:
 - **Replacing:** `PUT /v1/spaces/{id}/sessions/{session_id}/credentials/{name}` with `{"value": "…", "expires_at": "…"}`:
   - only by the session's opener (`nbsandbox.sessions`);
   - answers `204` once the new value is stored.
-- **How it reaches the fetcher:** with no new network route into the fetcher.
-  - **Kubernetes:** nbsandboxd updates the Secret, and the kubelet updates the mounted file within its sync period (about a minute by default).
-  - **Docker:** a fetcher's configuration is an environment variable, which can't change in a running container. nbsandboxd replaces the session's fetcher with one carrying the new credential, under the same network alias (decided 2026-11-29). The kernel and its state stay; a request in flight during the swap fails and can be retried. No new Docker permissions.
-  - On Kubernetes, the fetcher rereads the file when it changes.
+- **Kubernetes only** (decided 2026-11-29). A fetcher's per-run credentials are kept apart from its configuration: on Kubernetes a key of the fetcher's Secret, mounted as a directory (not a subPath), so nbsandboxd updates the Secret and the kubelet updates the file within its sync period (about a minute); the fetcher rereads it when it changes. No new network route into the fetcher.
+  - **Docker can't:** the kernel reaches its fetcher by a fixed address in its hosts file (no DNS, on purpose), so the fetcher can't be recreated under it, and its credentials are in its environment. Replacing answers `409`; a Docker session keeps the credentials it was opened with, so open a new session with fresh ones.
   - The docs say to replace a credential at least 2 minutes before it expires.
 - **The kernel and its state are kept.** A cell that got a `401` from an expired credential can simply be run again.
 - **Ending:** the session's credentials are deleted when it ends.

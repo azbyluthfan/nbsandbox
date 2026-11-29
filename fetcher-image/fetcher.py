@@ -337,6 +337,10 @@ def connect(cfg):
     allowed = []
     served = []
     apis = {}
+    # The run's own credentials (credential per_run): in the environment
+    # (Docker; dropped once read) or a file the fetcher rereads (Kubernetes).
+    credentials = httpapi.Credentials(os.environ.pop("NBSANDBOX_FETCHER_CREDENTIALS_JSON", ""),
+                                      os.environ.get("NBSANDBOX_FETCHER_CREDENTIALS", ""))
     loaded = set()
     s3_cas = []
     # Secrets in Vault: read now, all at once, and the token revoked.
@@ -436,7 +440,10 @@ def connect(cfg):
         elif typ == "http":
             # Called by the notebook's own code, through httpapi: not in SQL.
             ca = _ca_file(f"{sec}.pem", open(SYSTEM_CAS).read(), s["ca"]) if s.get("ca") else None
-            apis[name] = httpapi.API(name, s, secret, gw["address"], gw["token"], ca)
+            own = None
+            if src.get("credential"):  # the run's own (credential per_run), replaceable in a session
+                own = lambda n=src["credential"]: credentials.get(n)
+            apis[name] = httpapi.API(name, s, secret, gw["address"], gw["token"], ca, credential=own)
         else:
             continue  # not read yet (Azure Blob)
         served.append({"name": name, "type": typ})

@@ -214,6 +214,9 @@ const (
 	// SessionServiceInterruptSessionProcedure is the fully-qualified name of the SessionService's
 	// InterruptSession RPC.
 	SessionServiceInterruptSessionProcedure = "/nbsandbox.v1.SessionService/InterruptSession"
+	// SessionServiceReplaceSessionCredentialProcedure is the fully-qualified name of the
+	// SessionService's ReplaceSessionCredential RPC.
+	SessionServiceReplaceSessionCredentialProcedure = "/nbsandbox.v1.SessionService/ReplaceSessionCredential"
 	// SessionServiceRestartSessionProcedure is the fully-qualified name of the SessionService's
 	// RestartSession RPC.
 	SessionServiceRestartSessionProcedure = "/nbsandbox.v1.SessionService/RestartSession"
@@ -1965,6 +1968,9 @@ type SessionServiceClient interface {
 	// written back first.
 	EndSession(context.Context, *connect.Request[v1.GetSessionRequest]) (*connect.Response[v1.Session], error)
 	InterruptSession(context.Context, *connect.Request[v1.GetSessionRequest]) (*connect.Response[v1.SessionActionResponse], error)
+	// Replaces the session's own credential for one of its per-run names
+	// while it is open (Kubernetes; its fetcher uses it within about a minute).
+	ReplaceSessionCredential(context.Context, *connect.Request[v1.ReplaceSessionCredentialRequest]) (*connect.Response[v1.SessionActionResponse], error)
 	// A new kernel: the session's variables are gone.
 	RestartSession(context.Context, *connect.Request[v1.GetSessionRequest]) (*connect.Response[v1.SessionActionResponse], error)
 	// Writes a read-write session's file changes to the space now.
@@ -2016,6 +2022,12 @@ func NewSessionServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(sessionServiceMethods.ByName("InterruptSession")),
 			connect.WithClientOptions(opts...),
 		),
+		replaceSessionCredential: connect.NewClient[v1.ReplaceSessionCredentialRequest, v1.SessionActionResponse](
+			httpClient,
+			baseURL+SessionServiceReplaceSessionCredentialProcedure,
+			connect.WithSchema(sessionServiceMethods.ByName("ReplaceSessionCredential")),
+			connect.WithClientOptions(opts...),
+		),
 		restartSession: connect.NewClient[v1.GetSessionRequest, v1.SessionActionResponse](
 			httpClient,
 			baseURL+SessionServiceRestartSessionProcedure,
@@ -2039,14 +2051,15 @@ func NewSessionServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 
 // sessionServiceClient implements SessionServiceClient.
 type sessionServiceClient struct {
-	openSession      *connect.Client[v1.OpenSessionRequest, v1.Session]
-	listSessions     *connect.Client[v1.ListSessionsRequest, v1.ListSessionsResponse]
-	getSession       *connect.Client[v1.GetSessionRequest, v1.Session]
-	endSession       *connect.Client[v1.GetSessionRequest, v1.Session]
-	interruptSession *connect.Client[v1.GetSessionRequest, v1.SessionActionResponse]
-	restartSession   *connect.Client[v1.GetSessionRequest, v1.SessionActionResponse]
-	syncSession      *connect.Client[v1.GetSessionRequest, v1.SyncSessionResponse]
-	sessionChannel   *connect.Client[v1.SessionChannelRequest, v1.SessionMessage]
+	openSession              *connect.Client[v1.OpenSessionRequest, v1.Session]
+	listSessions             *connect.Client[v1.ListSessionsRequest, v1.ListSessionsResponse]
+	getSession               *connect.Client[v1.GetSessionRequest, v1.Session]
+	endSession               *connect.Client[v1.GetSessionRequest, v1.Session]
+	interruptSession         *connect.Client[v1.GetSessionRequest, v1.SessionActionResponse]
+	replaceSessionCredential *connect.Client[v1.ReplaceSessionCredentialRequest, v1.SessionActionResponse]
+	restartSession           *connect.Client[v1.GetSessionRequest, v1.SessionActionResponse]
+	syncSession              *connect.Client[v1.GetSessionRequest, v1.SyncSessionResponse]
+	sessionChannel           *connect.Client[v1.SessionChannelRequest, v1.SessionMessage]
 }
 
 // OpenSession calls nbsandbox.v1.SessionService.OpenSession.
@@ -2074,6 +2087,11 @@ func (c *sessionServiceClient) InterruptSession(ctx context.Context, req *connec
 	return c.interruptSession.CallUnary(ctx, req)
 }
 
+// ReplaceSessionCredential calls nbsandbox.v1.SessionService.ReplaceSessionCredential.
+func (c *sessionServiceClient) ReplaceSessionCredential(ctx context.Context, req *connect.Request[v1.ReplaceSessionCredentialRequest]) (*connect.Response[v1.SessionActionResponse], error) {
+	return c.replaceSessionCredential.CallUnary(ctx, req)
+}
+
 // RestartSession calls nbsandbox.v1.SessionService.RestartSession.
 func (c *sessionServiceClient) RestartSession(ctx context.Context, req *connect.Request[v1.GetSessionRequest]) (*connect.Response[v1.SessionActionResponse], error) {
 	return c.restartSession.CallUnary(ctx, req)
@@ -2099,6 +2117,9 @@ type SessionServiceHandler interface {
 	// written back first.
 	EndSession(context.Context, *connect.Request[v1.GetSessionRequest]) (*connect.Response[v1.Session], error)
 	InterruptSession(context.Context, *connect.Request[v1.GetSessionRequest]) (*connect.Response[v1.SessionActionResponse], error)
+	// Replaces the session's own credential for one of its per-run names
+	// while it is open (Kubernetes; its fetcher uses it within about a minute).
+	ReplaceSessionCredential(context.Context, *connect.Request[v1.ReplaceSessionCredentialRequest]) (*connect.Response[v1.SessionActionResponse], error)
 	// A new kernel: the session's variables are gone.
 	RestartSession(context.Context, *connect.Request[v1.GetSessionRequest]) (*connect.Response[v1.SessionActionResponse], error)
 	// Writes a read-write session's file changes to the space now.
@@ -2146,6 +2167,12 @@ func NewSessionServiceHandler(svc SessionServiceHandler, opts ...connect.Handler
 		connect.WithSchema(sessionServiceMethods.ByName("InterruptSession")),
 		connect.WithHandlerOptions(opts...),
 	)
+	sessionServiceReplaceSessionCredentialHandler := connect.NewUnaryHandler(
+		SessionServiceReplaceSessionCredentialProcedure,
+		svc.ReplaceSessionCredential,
+		connect.WithSchema(sessionServiceMethods.ByName("ReplaceSessionCredential")),
+		connect.WithHandlerOptions(opts...),
+	)
 	sessionServiceRestartSessionHandler := connect.NewUnaryHandler(
 		SessionServiceRestartSessionProcedure,
 		svc.RestartSession,
@@ -2176,6 +2203,8 @@ func NewSessionServiceHandler(svc SessionServiceHandler, opts ...connect.Handler
 			sessionServiceEndSessionHandler.ServeHTTP(w, r)
 		case SessionServiceInterruptSessionProcedure:
 			sessionServiceInterruptSessionHandler.ServeHTTP(w, r)
+		case SessionServiceReplaceSessionCredentialProcedure:
+			sessionServiceReplaceSessionCredentialHandler.ServeHTTP(w, r)
 		case SessionServiceRestartSessionProcedure:
 			sessionServiceRestartSessionHandler.ServeHTTP(w, r)
 		case SessionServiceSyncSessionProcedure:
@@ -2209,6 +2238,10 @@ func (UnimplementedSessionServiceHandler) EndSession(context.Context, *connect.R
 
 func (UnimplementedSessionServiceHandler) InterruptSession(context.Context, *connect.Request[v1.GetSessionRequest]) (*connect.Response[v1.SessionActionResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nbsandbox.v1.SessionService.InterruptSession is not implemented"))
+}
+
+func (UnimplementedSessionServiceHandler) ReplaceSessionCredential(context.Context, *connect.Request[v1.ReplaceSessionCredentialRequest]) (*connect.Response[v1.SessionActionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nbsandbox.v1.SessionService.ReplaceSessionCredential is not implemented"))
 }
 
 func (UnimplementedSessionServiceHandler) RestartSession(context.Context, *connect.Request[v1.GetSessionRequest]) (*connect.Response[v1.SessionActionResponse], error) {

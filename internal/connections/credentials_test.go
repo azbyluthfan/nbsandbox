@@ -77,10 +77,15 @@ func TestPerRunCredentials(t *testing.T) {
 	if err := json.Unmarshal(f.Config, &cfg); err != nil {
 		t.Fatal(err)
 	}
+	// The run's own credential comes apart from the configuration, so a
+	// session's can be replaced; the stored one is in it, as before.
 	for _, src := range cfg.Sources {
-		if want := map[string]string{"events": "user-token", "crm": "pa55"}[src.Name]; src.Secret != want {
+		if want := map[string]string{"events": "", "crm": "pa55"}[src.Name]; src.Secret != want {
 			t.Errorf("%s's secret: %q, want %q", src.Name, src.Secret, want)
 		}
+	}
+	if f.Credentials["events"] != "user-token" || strings.Contains(string(f.Config), "user-token") {
+		t.Fatalf("the run's own credential: %v (in the configuration: %v)", f.Credentials, strings.Contains(string(f.Config), "user-token"))
 	}
 	// Sealed for run1: another run can't use the same row.
 	if err := db.PutCredentials(ctx, "run2", sealed, now); err != nil {

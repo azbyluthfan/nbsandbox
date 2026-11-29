@@ -860,6 +860,9 @@ service SessionService {
   // written back first.
   rpc EndSession(GetSessionRequest) returns (Session);
   rpc InterruptSession(GetSessionRequest) returns (SessionActionResponse);
+  // Replaces the session's own credential for one of its per-run names
+  // while it is open (Kubernetes; its fetcher uses it within about a minute).
+  rpc ReplaceSessionCredential(ReplaceSessionCredentialRequest) returns (SessionActionResponse);
   // A new kernel: the session's variables are gone.
   rpc RestartSession(GetSessionRequest) returns (SessionActionResponse);
   // Writes a read-write session's file changes to the space now.
@@ -890,6 +893,14 @@ message OpenSessionRequest {
   string notebook = 2;
   string mode = 3; // read-write (default) or read-only
   string environment = 4; // the space environment to read names in ("": the default)
+  // Credentials for names whose connection takes one per run, by name.
+  map<string, ConnectionCredential> connection_credentials = 5;
+}
+message ReplaceSessionCredentialRequest {
+  string space_id = 1;
+  string session_id = 2;
+  string name = 3; // one of the session's names whose connection takes a credential per run
+  ConnectionCredential credential = 4;
 }
 message ListSessionsRequest {
   string space_id = 1;

@@ -40,7 +40,7 @@ func (s *server) sessionErr(err error) error {
 		return connect.NewError(connect.CodeInvalidArgument, err)
 	case errors.Is(err, sessions.ErrDisabled):
 		return connect.NewError(connect.CodeNotFound, err)
-	case errors.Is(err, sessions.ErrLimit), errors.Is(err, sessions.ErrEnded):
+	case errors.Is(err, sessions.ErrLimit), errors.Is(err, sessions.ErrEnded), errors.Is(err, sessions.ErrCredentialsFixed):
 		return connect.NewError(connect.CodeFailedPrecondition, err)
 	case errors.Is(err, sessions.ErrDraining), errors.Is(err, sessions.ErrUnavailable), errors.Is(err, sessions.ErrNotHere):
 		return connect.NewError(connect.CodeUnavailable, err)
@@ -66,7 +66,8 @@ func (s *server) OpenSession(ctx context.Context, req *connect.Request[pb.OpenSe
 	if err := s.sessionIDs(req.Msg.SpaceId, ""); err != nil {
 		return nil, err
 	}
-	sess, _, err := s.d.Sessions.Open(ctx, owner(ctx), req.Msg.SpaceId, req.Msg.Notebook, req.Msg.Mode, req.Msg.Environment)
+	sess, _, err := s.d.Sessions.OpenWith(ctx, owner(ctx), req.Msg.SpaceId, sessions.OpenRequest{Notebook: req.Msg.Notebook,
+		Mode: req.Msg.Mode, Environment: req.Msg.Environment, Credentials: credentials(req.Msg.ConnectionCredentials)})
 	if err != nil {
 		return nil, s.sessionErr(err)
 	}
@@ -131,6 +132,23 @@ func (s *server) sessionAction(ctx context.Context, msg *pb.GetSessionRequest,
 		return nil, err
 	}
 	if err := do(ctx, owner(ctx), msg.SpaceId, msg.SessionId); err != nil {
+		return nil, s.sessionErr(err)
+	}
+	return connect.NewResponse(&pb.SessionActionResponse{Ok: true}), nil
+}
+
+// ReplaceSessionCredential implements SessionService.
+func (s *server) ReplaceSessionCredential(ctx context.Context, req *connect.Request[pb.ReplaceSessionCredentialRequest]) (*connect.Response[pb.SessionActionResponse], error) {
+	m := req.Msg
+	if err := s.sessionIDs(m.SpaceId, m.SessionId); err != nil {
+		return nil, err
+	}
+	if m.Credential == nil {
+		return nil, invalid("credential is required")
+	}
+	audit.SetDetail(ctx, "credential "+m.Name)
+	c := credentials(map[string]*pb.ConnectionCredential{m.Name: m.Credential})[m.Name]
+	if err := s.d.Sessions.ReplaceCredential(ctx, owner(ctx), m.SpaceId, m.SessionId, m.Name, c); err != nil {
 		return nil, s.sessionErr(err)
 	}
 	return connect.NewResponse(&pb.SessionActionResponse{Ok: true}), nil

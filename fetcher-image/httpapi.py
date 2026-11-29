@@ -14,6 +14,7 @@ import base64
 import hmac
 import http.client
 import json
+import os
 import socket
 import ssl
 import sys
@@ -98,10 +99,49 @@ class _TunnelConnection(http.client.HTTPConnection):
         self.sock = sock
 
 
+class Credentials:
+    """A run's or session's own credentials for its per-run connections, by
+    name: from the environment (Docker, read once) or a file (a mounted
+    Secret on Kubernetes), reread when the file changes, so a session's
+    credential can be replaced while it is open."""
+
+    def __init__(self, raw="", path=""):
+        self.path = path
+        self.values = json.loads(raw) if raw else {}
+        self.mtime = None
+        self.checked = 0.0
+        self.lock = threading.Lock()
+        if path:
+            self._reload()
+
+    def _reload(self):
+        try:
+            st = os.stat(self.path)  # follows the kubelet's symlinks
+        except OSError:
+            return
+        if st.st_mtime_ns == self.mtime:
+            return
+        with open(self.path) as f:
+            self.values = json.load(f)
+        self.mtime = st.st_mtime_ns
+
+    def get(self, name):
+        if self.path:
+            with self.lock:
+                now = time.monotonic()
+                if now - self.checked >= 1:  # at most once a second
+                    self.checked = now
+                    try:
+                        self._reload()
+                    except (OSError, ValueError) as e:
+                        print(f"fetcher: reread credentials: {e}", file=sys.stderr)
+        return self.values.get(name, "")
+
+
 class API:
     """One HTTP connection of the run: where it points and its credential."""
 
-    def __init__(self, name, settings, secret, gateway, gateway_token, ca_file=None):
+    def __init__(self, name, settings, secret, gateway, gateway_token, ca_file=None, credential=None):
         self.name = name
         u = urllib.parse.urlsplit(settings["url"])
         self.scheme = u.scheme
@@ -115,7 +155,10 @@ class API:
         prefix = settings.get("auth_prefix")
         self.auth_prefix = "Bearer " if prefix is None else prefix
         self.user = settings.get("user", "")
-        self.secret = secret
+        self._secret = secret
+        # The run's own credential (credential per_run): looked up on each
+        # request, so a replacement takes effect without a restart.
+        self._credential = credential
         self.gateway, self.gateway_token = gateway, gateway_token
         self.tls = None
         if self.scheme == "https":
@@ -132,6 +175,12 @@ class API:
         if scheme != "https":
             return None
         return self.tls or ssl.create_default_context(cafile=SYSTEM_CAS)
+
+    @property
+    def secret(self):
+        if self._credential is not None:
+            return self._credential()
+        return self._secret
 
     def credential(self, refresh=False):
         """The header to set: (name, value), or None."""

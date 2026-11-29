@@ -128,6 +128,7 @@ func (a *API) routes() []Route {
 		{Method: "GET", Pattern: "/v1/spaces/{id}/sessions", Handler: a.listSessions, Auth: true, Op: auth.OpListSessions, SpaceScoped: true},
 		{Method: "GET", Pattern: "/v1/spaces/{id}/sessions/{session_id}", Handler: a.getSession, Auth: true, Op: auth.OpGetSession, SpaceScoped: true, SessionScoped: true},
 		{Method: "DELETE", Pattern: "/v1/spaces/{id}/sessions/{session_id}", Handler: a.endSession, Auth: true, Op: auth.OpEndSession, SpaceScoped: true, SessionScoped: true},
+		{Method: "PUT", Pattern: "/v1/spaces/{id}/sessions/{session_id}/credentials/{name}", Handler: a.replaceSessionCredential, Auth: true, Op: auth.OpReplaceSessionCredential, SpaceScoped: true, SessionScoped: true},
 		{Method: "POST", Pattern: "/v1/spaces/{id}/sessions/{session_id}/interrupt", Handler: a.interruptSession, Auth: true, Op: auth.OpInterruptSession, SpaceScoped: true, SessionScoped: true},
 		{Method: "POST", Pattern: "/v1/spaces/{id}/sessions/{session_id}/restart", Handler: a.restartSession, Auth: true, Op: auth.OpRestartSession, SpaceScoped: true, SessionScoped: true},
 		{Method: "POST", Pattern: "/v1/spaces/{id}/sessions/{session_id}/sync", Handler: a.syncSession, Auth: true, Op: auth.OpSyncSession, SpaceScoped: true, SessionScoped: true},

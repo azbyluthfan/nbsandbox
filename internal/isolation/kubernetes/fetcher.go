@@ -6,6 +6,7 @@ package kubernetes
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -78,8 +79,45 @@ func buildFetcherConfigSecret(cfg Config, spec isolation.RunSpec, kind fetcherKi
 		ObjectMeta: metav1.ObjectMeta{Name: FetcherName(spec.RunID), Namespace: cfg.Namespace,
 			Labels: map[string]string{kind.label: spec.RunID, LabelSpace: spec.SpaceID, LabelManaged: "nbsandbox"}},
 		Type: corev1.SecretTypeOpaque,
-		Data: map[string][]byte{"config.json": spec.Fetcher.Config},
+		Data: fetcherSecretData(spec.Fetcher),
 	}
+}
+
+// fetcherCredentialsKey is the key of the fetcher Secret's per-run
+// credentials, mounted as a directory (not a subPath), so the kubelet
+// updates the file when the Secret changes and the fetcher rereads it.
+const (
+	fetcherCredentialsKey  = "credentials.json"
+	fetcherCredentialsPath = "/etc/nbsandbox-fetcher/credentials/" + fetcherCredentialsKey
+)
+
+func fetcherSecretData(f *isolation.Fetcher) map[string][]byte {
+	creds := f.Credentials
+	if creds == nil {
+		creds = map[string]string{}
+	}
+	b, _ := json.Marshal(creds)
+	return map[string][]byte{"config.json": f.Config, fetcherCredentialsKey: b}
+}
+
+// UpdateFetcherCredentials implements isolation.FetcherCredentialsUpdater:
+// it replaces the credentials in the fetcher's Secret.
+func (b *Backend) UpdateFetcherCredentials(ctx context.Context, id string, creds map[string]string) error {
+	secrets := b.client.CoreV1().Secrets(b.cfg.Namespace)
+	cur, err := secrets.Get(ctx, FetcherName(id), metav1.GetOptions{})
+	if err != nil {
+		return fmt.Errorf("the fetcher's Secret: %w", err)
+	}
+	if cur.Labels[LabelManaged] != "nbsandbox" {
+		return fmt.Errorf("secret %s isn't nbsandbox's", cur.Name)
+	}
+	b2, _ := json.Marshal(creds)
+	if cur.Data == nil {
+		cur.Data = map[string][]byte{}
+	}
+	cur.Data[fetcherCredentialsKey] = b2
+	_, err = secrets.Update(ctx, cur, metav1.UpdateOptions{})
+	return err
 }
 
 // buildFetcherPolicies are a run's own network rules, on top of the
@@ -134,8 +172,11 @@ func buildFetcherPod(cfg Config, spec isolation.RunSpec, kind fetcherKind, gatew
 		{Name: "tmp", VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{
 			Medium: corev1.StorageMediumMemory, SizeLimit: resource.NewQuantity(spec.Limits.TmpfsBytes, resource.BinarySI)}}},
 	}
+	volumes = append(volumes, corev1.Volume{Name: "credentials", VolumeSource: corev1.VolumeSource{Secret: &corev1.SecretVolumeSource{
+		SecretName: FetcherName(spec.RunID), DefaultMode: &mode, Items: []corev1.KeyToPath{{Key: fetcherCredentialsKey, Path: fetcherCredentialsKey}}}}})
 	mounts := []corev1.VolumeMount{
 		{Name: "config", MountPath: "/etc/nbsandbox-fetcher/config.json", SubPath: "config.json", ReadOnly: true},
+		{Name: "credentials", MountPath: "/etc/nbsandbox-fetcher/credentials", ReadOnly: true},
 		{Name: "tmp", MountPath: "/tmp"},
 	}
 	if len(spec.Fetcher.Mounts) > 0 {
@@ -189,6 +230,7 @@ func buildFetcherPod(cfg Config, spec isolation.RunSpec, kind fetcherKind, gatew
 					{Name: "HOME", Value: "/tmp"},
 					{Name: "PYTHONUNBUFFERED", Value: "1"},
 					{Name: "NBSANDBOX_FETCHER_CONFIG", Value: fetcherConfigPath},
+					{Name: "NBSANDBOX_FETCHER_CREDENTIALS", Value: fetcherCredentialsPath},
 					{Name: "NBSANDBOX_FETCHER_LISTEN", Value: "grpc://0.0.0.0:" + strconv.Itoa(isolation.FetcherPort)},
 					{Name: "NBSANDBOX_FETCHER_HTTP_LISTEN", Value: "0.0.0.0:" + strconv.Itoa(isolation.FetcherHTTPPort)},
 					{Name: "NBSANDBOX_FETCHER_GATEWAY", Value: gateway},
