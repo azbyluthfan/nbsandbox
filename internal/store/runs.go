@@ -55,6 +55,8 @@ type NewRun struct {
 	// Limit, if set, refuses the run when Key already has Limit.Max runs
 	// queued or running (quotas.max_runs, quotas.max_calls).
 	Limit *RunLimit
+	// Credentials supplied for per-run connections, stored with the run.
+	Credentials []RunCredential
 }
 
 // RunLimit is a limit on runs queued or running: of the spaces Key created

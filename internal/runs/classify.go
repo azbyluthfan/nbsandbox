@@ -50,6 +50,9 @@ const (
 	KindStart          = "start_failed"
 	KindNoStatus       = "no_status"
 	KindWrapper        = "runner_error"
+	// A credential the run supplied would expire before its time limit
+	// ends: it failed before any notebook code ran.
+	KindCredentialExpired = "credential_expired"
 )
 
 // Causes attached to a run's context when nbsandboxd ends it.
@@ -161,6 +164,10 @@ func Classify(ev Evidence) Outcome {
 		if errors.Is(ev.BackendErr, isolation.ErrDockerLost) {
 			return Outcome{Status: StatusInterrupted, ErrorKind: KindDockerLost, Fault: FaultPlatform,
 				Message: "Docker became unavailable during the run; the notebook was not at fault"}
+		}
+		if errors.Is(ev.BackendErr, ErrCredentialExpired) {
+			return Outcome{Status: StatusFailed, ErrorKind: KindCredentialExpired, Fault: FaultCaller,
+				Message: strings.TrimPrefix(ev.BackendErr.Error(), isolation.ErrStart.Error()+": ") + "; no notebook code ran: start a new run with a fresh credential"}
 		}
 		kind := KindWrapper
 		if errors.Is(ev.BackendErr, isolation.ErrStart) {

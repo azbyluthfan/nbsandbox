@@ -409,6 +409,17 @@ message InvokeFunctionRequest {
   string idempotency_key = 5;
   int32 wait_seconds = 6; // 0..60
   string environment = 7; // the space environment the function's names are read in ("": the default)
+  // Credentials for names whose connection takes one per run, by name: never
+  // stored as data, returned or logged.
+  map<string, ConnectionCredential> connection_credentials = 8;
+}
+
+// A credential a run, session or call supplies for a per-run connection.
+message ConnectionCredential {
+  string value = 1;
+  // When it expires (optional): a run whose credential expires before its
+  // time limit ends fails before any notebook code runs (credential_expired).
+  google.protobuf.Timestamp expires_at = 2;
 }
 
 // ---------------------------------------------------------------- runs
@@ -692,6 +703,8 @@ message CreateRunRequest {
   bool read_only_space = 4;
   string idempotency_key = 5;
   string environment = 6; // the space environment to read names in ("": the default)
+  // Credentials for names whose connection takes one per run, by name.
+  map<string, ConnectionCredential> connection_credentials = 7;
 }
 message ListRunsRequest {
   string space_id = 1;

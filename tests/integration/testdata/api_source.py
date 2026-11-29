@@ -47,6 +47,9 @@ class API(BaseHTTPRequestHandler):
             return a.removeprefix("Bearer ") in issued
         if p.startswith("/open-api/"):
             return a == ""
+        if p.startswith("/user-api/"):
+            # A user's own token, supplied per run: any "user-..." one.
+            return a.startswith("Bearer user-")
         if p.startswith("/keycloak-api/"):
             # A token Keycloak issued to reader-app (client credentials). The
             # signature isn't checked here: what's tested is that the fetcher
@@ -74,6 +77,8 @@ class API(BaseHTTPRequestHandler):
             return self.send(200, {"admin": True})
         if not self.authorized():
             return self.send(401, {"error": "unauthorized", "path": self.path})
+        if self.path.startswith("/user-api/whoami"):
+            return self.send(200, {"user": self.headers.get("Authorization", "").removeprefix("Bearer ")})
         if self.path.endswith("/events"):
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")

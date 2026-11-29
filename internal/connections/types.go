@@ -32,6 +32,12 @@ const (
 	HTTPAuthNone   = "none"   // no credential
 )
 
+// An HTTP connection's credential: stored with it, or given per run.
+const (
+	CredentialStored = "stored"  // the connection's secret, for every run (the default)
+	CredentialPerRun = "per_run" // each run, session or call supplies its own (docs/plan-v0.6.md, V4)
+)
+
 // A database connection's tls: how the fetcher talks to it.
 const (
 	TLSOff     = "off"     // never encrypt
@@ -79,8 +85,9 @@ var types = map[string]typeSpec{
 		"auth":        {kind: "string", def: HTTPAuthHeader},
 		"auth_header": {kind: "string", def: "Authorization"},
 		"auth_prefix": {kind: "string", def: "Bearer "},
-		"user":        {kind: "string"}, // basic
-		"token_url":   {kind: "string"}, // oauth2
+		"credential":  {kind: "string", def: CredentialStored}, // stored, or per_run (auth header only)
+		"user":        {kind: "string"},                        // basic
+		"token_url":   {kind: "string"},                        // oauth2
 		"client_id":   {kind: "string"},
 		"scope":       {kind: "string"},
 		"audience":    {kind: "string"},
@@ -246,6 +253,15 @@ func endpoint(typ string, s map[string]any) (host string, err error) {
 		if err := checkHTTPAuth(s); err != nil {
 			return "", err
 		}
+		switch c := str(s, "credential"); c {
+		case CredentialStored:
+		case CredentialPerRun:
+			if str(s, "auth") != HTTPAuthHeader {
+				return "", invalid("credential per_run is for auth header: each run sends its own token in auth_header")
+			}
+		default:
+			return "", invalid("credential must be stored or per_run, got %q", c)
+		}
 		return hostOnly(u.Hostname())
 	}
 	return "", invalid("unknown type %q", typ)
@@ -375,6 +391,9 @@ func secretRule(typ string, s map[string]any) (needed, forbidden bool, is string
 	if typ != TypeHTTP {
 		return spec.secretNeeded, false, spec.secretIs
 	}
+	if str(s, "credential") == CredentialPerRun {
+		return false, true, "" // each run supplies its own
+	}
 	switch str(s, "auth") {
 	case HTTPAuthNone:
 		return false, true, ""
@@ -384,4 +403,9 @@ func secretRule(typ string, s map[string]any) (needed, forbidden bool, is string
 		return true, false, "the client secret"
 	}
 	return false, false, spec.secretIs // header: optional, as before auth existed (no secret, no header)
+}
+
+// PerRun says whether a connection's settings take a credential per run.
+func PerRun(typ string, s map[string]any) bool {
+	return typ == TypeHTTP && str(s, "credential") == CredentialPerRun
 }

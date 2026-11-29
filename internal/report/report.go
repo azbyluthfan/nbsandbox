@@ -84,6 +84,7 @@ var Sections = []Section{
 		"connections-tls_my_name", "connections-tls_my_otherca", "connections-tls_lake_noca",
 		"connections-http_credentials", "connections-http_direct", "connections-http_no_token", "connections-http_outside_path",
 		"connections-http_unbound", "connections-http_tls_system", "connections-http_tls_other",
+		"connections-per_run_missing", "connections-per_run_in_run", "connections-per_run_expiring",
 		"connections-shared_unbound", "connections-shared_others_connection",
 		"connections-fetcher_dies", "connections-session_fetcher_dies", "connections-source_restarts", "connections-gateway_restarts",
 		"connections-nbsandboxd_restarts_session", "connections-run_interrupted", "connections-kubernetes_reference"}},

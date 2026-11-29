@@ -83,15 +83,16 @@ POST /v1/spaces/{id}/runs
 - **Never stored as data, returned, or logged:**
   - the run's record says only which names had a credential supplied;
   - the audit log records the names, never the values;
-  - idempotency compares a hash of the body, never the value.
 
 ### Until the run ends
 
-The credential is kept only until its run ends.
+The credential is kept only until its run ends (decided 2026-11-29):
 
-- **Kubernetes:** a Secret for that run, created when the run is submitted, mounted into its fetcher only (as `items`, so a replacement reaches the file), deleted when the run ends. A cleanup sweep removes any left behind. This means the API role can create and delete Secrets in the runs namespace (Helm's Role, `docs/kubernetes.md`).
-- **Docker:** encrypted in nbsandbox's database (`run_credentials`) with `connections.secrets.master_key`, which per-run connections then require. It is deleted when the run ends, and by the same sweep.
-- The fetcher reads the credential from its file, never from its configuration, so the value never enters the run.
+- **Encrypted in nbsandbox's database** (`run_credentials`), with AES-GCM under a key derived from `connections.gateway.key`, which every API and worker process already has. No new key to manage, no new permissions, and the same on both backends.
+- **When the run starts,** its worker decrypts it into the fetcher's configuration: on Kubernetes the fetcher's configuration Secret, deleted with the run; on Docker the fetcher container's environment.
+- **Deleted when the run ends,** and by the cleanup sweep for any left behind.
+- The fetcher reads the credential from its configuration, so the value never enters the run.
+- **Idempotency leaves it out:** an `Idempotency-Key` compares the notebook, parameters and environment, not the credentials. A retry with a refreshed token returns the original run, which keeps the credential it was submitted with.
 
 ### Expiry
 

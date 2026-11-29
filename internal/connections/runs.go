@@ -169,6 +169,7 @@ func (s *Service) Fetcher(ctx context.Context, runID, owner string, names map[st
 	var allow []string
 	var mounts []isolation.SecretMount
 	hosts := map[string]string{}
+	var creds map[string]string // per-run credentials, opened when first needed
 	keys := make([]string, 0, len(names))
 	for n := range names {
 		keys = append(keys, n)
@@ -196,6 +197,18 @@ func (s *Service) Fetcher(ctx context.Context, runID, owner string, names map[st
 			}
 		}
 		src := fetcherSource{Name: name, Type: c.Type, Settings: settings}
+		if PerRun(c.Type, settings) {
+			if creds == nil {
+				if creds, err = s.openCredentials(ctx, runID); err != nil {
+					return nil, err
+				}
+			}
+			v, ok := creds[name]
+			if !ok {
+				return nil, fmt.Errorf("%w: %q takes a credential per run, and none was supplied", ErrUnavailable, name)
+			}
+			src.Secret = v
+		}
 		if c.SecretMode != store.SecretNone {
 			if c.SecretProvider != s.d.Secrets.Name() {
 				return nil, fmt.Errorf("%w: %q's credentials are kept by the %s provider, which this nbsandbox no longer uses",

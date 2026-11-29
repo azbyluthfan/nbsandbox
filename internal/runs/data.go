@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/azbyluthfan/nbsandbox/internal/connections"
 	"github.com/azbyluthfan/nbsandbox/internal/isolation"
 	"github.com/azbyluthfan/nbsandbox/internal/spaces"
 	"github.com/azbyluthfan/nbsandbox/internal/store"
@@ -29,6 +30,25 @@ type DataAccess interface {
 	Declared(ctx context.Context, spaceID string) (map[string]string, error)
 	Types(ctx context.Context, owner string, names map[string]string) (map[string]string, error)
 	Fetcher(ctx context.Context, runID, owner string, names map[string]string, expires time.Time) (*isolation.Fetcher, error)
+	// SealCredentials checks the credentials a run supplies for its names
+	// (docs/plan-v0.6.md, V4) and seals them for the run.
+	SealCredentials(ctx context.Context, subject, owner string, names map[string]string,
+		given map[string]connections.Credential, now time.Time) ([]store.RunCredential, error)
+}
+
+// ErrCredentialExpired: a run's credential would expire before its time
+// limit ends, so it fails before any notebook code runs.
+var ErrCredentialExpired = errors.New("credential_expired")
+
+// sealCredentials checks and seals a new run's credentials.
+func (m *Manager) sealCredentials(ctx context.Context, runID, owner string, names map[string]string, given map[string]connections.Credential) ([]store.RunCredential, error) {
+	if m.d.Data == nil || len(names) == 0 {
+		if len(given) > 0 {
+			return nil, &spaces.InvalidError{Msg: "connection_credentials: this run reads no connections"}
+		}
+		return nil, nil
+	}
+	return m.d.Data.SealCredentials(ctx, runID, owner, names, given, m.d.Now())
 }
 
 // resolveData settles a new run's environment and names. A function's run
@@ -124,7 +144,27 @@ func (e *executor) fetcherFor(ctx context.Context, r store.Run) (*isolation.Fetc
 	if err != nil || len(names) == 0 {
 		return nil, err
 	}
+	creds, err := e.d.DB.Credentials(ctx, r.ID)
+	if err != nil {
+		return nil, err
+	}
+	ends := e.d.Now().Add(e.cfg.Timeout)
+	for _, n := range sortedKeys(creds) {
+		if c := creds[n]; !c.ExpiresAt.IsZero() && c.ExpiresAt.Before(ends) {
+			return nil, fmt.Errorf("%w: %q's credential expires at %s, before the run's time limit would end (%s)", ErrCredentialExpired,
+				n, c.ExpiresAt.UTC().Format(time.RFC3339), ends.UTC().Format(time.RFC3339))
+		}
+	}
 	// The gateway token outlives the run's timeout a little: the run is
 	// stopped by then whatever happens.
 	return e.d.Data.Fetcher(ctx, r.ID, r.Owner, names, e.d.Now().Add(e.cfg.Timeout+5*time.Minute))
+}
+
+func sortedKeys[V any](m map[string]V) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
 }

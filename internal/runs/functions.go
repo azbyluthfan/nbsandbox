@@ -9,6 +9,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/azbyluthfan/nbsandbox/internal/connections"
 	"github.com/azbyluthfan/nbsandbox/internal/contract"
 	"github.com/azbyluthfan/nbsandbox/internal/spaces"
 	"github.com/azbyluthfan/nbsandbox/internal/store"
@@ -186,6 +187,8 @@ type InvokeRequest struct {
 	// Environment is the space environment the function's names are read
 	// in ("": the space's default).
 	Environment string
+	// Credentials for names whose connection takes one per run.
+	Credentials map[string]connections.Credential
 }
 
 // Invoke runs a published version: an ordinary run, with the version's
@@ -225,7 +228,8 @@ func (m *Manager) Invoke(ctx context.Context, owner, spaceID, name string, req I
 	if err := json.Unmarshal([]byte(connectionsJSON(fv.Connections)), &conns); err != nil {
 		return View{}, false, err
 	}
-	return m.submit(ctx, owner, spaceID, SubmitRequest{Notebook: fv.Notebook, IdempotencyKey: req.IdempotencyKey, Environment: req.Environment},
+	return m.submit(ctx, owner, spaceID, SubmitRequest{Notebook: fv.Notebook, IdempotencyKey: req.IdempotencyKey, Environment: req.Environment,
+		Credentials: req.Credentials},
 		submission{notebook: nb, params: params, outputSchema: c, function: name, version: fv.Version, packageLock: fv.PackageLock,
 			connections: conns})
 }

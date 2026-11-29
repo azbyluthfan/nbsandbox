@@ -10,6 +10,7 @@ import (
 	"strconv"
 
 	"github.com/azbyluthfan/nbsandbox/internal/audit"
+	"github.com/azbyluthfan/nbsandbox/internal/connections"
 	"github.com/azbyluthfan/nbsandbox/internal/contract"
 	"github.com/azbyluthfan/nbsandbox/internal/runs"
 	"github.com/azbyluthfan/nbsandbox/internal/spaces"
@@ -119,8 +120,9 @@ func (a *API) invokeFunction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Parameters  json.RawMessage `json:"parameters"`
-		Environment string          `json:"environment"`
+		Parameters            json.RawMessage                   `json:"parameters"`
+		Environment           string                            `json:"environment"`
+		ConnectionCredentials map[string]connections.Credential `json:"connection_credentials"`
 	}
 	if err := decodeJSON(r, &body, true); err != nil {
 		writeRunError(w, r, err)
@@ -130,6 +132,7 @@ func (a *API) invokeFunction(w http.ResponseWriter, r *http.Request) {
 	ctx := context.WithoutCancel(r.Context())
 	v, replay, err := a.d.Runs.Invoke(ctx, user(r), r.PathValue("id"), r.PathValue("name"), runs.InvokeRequest{
 		Version: ver, Parameters: body.Parameters, IdempotencyKey: r.Header.Get("Idempotency-Key"), Environment: body.Environment,
+		Credentials: body.ConnectionCredentials,
 	})
 	if err != nil {
 		writeRunError(w, r, err)

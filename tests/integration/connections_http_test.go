@@ -8,6 +8,7 @@ package integration
 import (
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"os"
 	"strings"
 	"sync"
@@ -257,4 +258,73 @@ nbsandbox.output(out)`)})
 	if s, _ := out["wrong"].(string); !strings.Contains(s, "401") {
 		t.Errorf("a wrong client secret: %v, want the token URL's 401", out["wrong"])
 	}
+}
+
+// A credential per run (docs/plan-v0.6.md, V4): the connection keeps none;
+// each run sends its own user's token, which never enters the run; a run
+// whose token would expire before its time limit fails before code runs.
+func TestConnectionsHTTPPerRun(t *testing.T) {
+	needConnections(t)
+	apiSource(t)
+	conn := connection(t, "user-api", "http", map[string]any{"url": apiURL("user-api/"), "credential": "per_run"}, "")
+	sp := space(t, "alice")
+	upload(t, "alice", sp, "", map[string]string{"who.ipynb": codeNotebook(`import nbsandbox, os, json
+out = {"user": nbsandbox.http("people").get("whoami").json()["user"]}
+out["seen"] = "resu-nna"[::-1] in json.dumps(dict(os.environ))
+nbsandbox.output(out)`)})
+	bind(t, sp, "dev", map[string]map[string]string{"dev": {"people": conn}})
+	submit := func(creds map[string]any) response {
+		t.Helper()
+		body := map[string]any{"notebook": "who.ipynb"}
+		if creds != nil {
+			body["connection_credentials"] = creds
+		}
+		return jsonCall(t, "POST", "/v1/spaces/"+sp+"/runs", "alice", body, nil)
+	}
+
+	// Without the user's token: refused when submitted.
+	if r := submit(nil); r.Code != http.StatusBadRequest || !strings.Contains(string(r.Body), "people") {
+		t.Fatalf("without a credential: %d %s", r.Code, r.Body)
+	}
+	expectRefused(t, "connections-per_run_missing", "a run of a per-run connection without its user's credential",
+		"refused when submitted (400)", true)
+
+	// Each run with its own user's token.
+	for _, user := range []string{"user-ann", "user-bob"} {
+		r := submit(map[string]any{"people": map[string]any{"value": user, "expires_at": time.Now().Add(2 * time.Hour).Format(time.RFC3339)}})
+		if r.Code != http.StatusCreated {
+			t.Fatalf("submit: %d %s", r.Code, r.Body)
+		}
+		var run Run
+		r.json(t, &run)
+		res := runResult(t, "alice", sp, run.ID)
+		var out map[string]any
+		if err := json.Unmarshal(res.Output, &out); err != nil || res.Status != "succeeded" {
+			t.Fatalf("run: %+v %v", res, err)
+		}
+		if out["user"] != user {
+			t.Errorf("the API saw %v, want %s", out["user"], user)
+		}
+		if user == "user-ann" {
+			expectRefused(t, "connections-per_run_in_run", "a notebook looks for its run's per-run credential in its environment",
+				fmt.Sprintf("found: %v", out["seen"]), out["seen"] == false)
+		}
+		log := string(call(t, "GET", "/v1/spaces/"+sp+"/runs/"+run.ID+"/log", "alice", nil, nil).Body)
+		if strings.Contains(log, user) {
+			t.Error("the run's log holds its credential")
+		}
+	}
+
+	// Expiring before the time limit ends: failed before any code ran.
+	r := submit(map[string]any{"people": map[string]any{"value": "user-cy", "expires_at": time.Now().Add(20 * time.Second).Format(time.RFC3339)}})
+	if r.Code != http.StatusCreated {
+		t.Fatalf("submit: %d %s", r.Code, r.Body)
+	}
+	var run Run
+	r.json(t, &run)
+	waitRun(t, "alice", sp, run.ID, 2*time.Minute)
+	got := getRun(t, "alice", sp, run.ID)
+	expectRefused(t, "connections-per_run_expiring", "a run whose credential expires before its time limit ends",
+		fmt.Sprintf("%s (%s): %s", got.Status, got.ErrorKind, got.Message), got.Status == "failed" && got.ErrorKind == "credential_expired")
+	assertNoReadLeftovers(t)
 }

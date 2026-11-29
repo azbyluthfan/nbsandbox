@@ -74,8 +74,8 @@ func TestOpenMigratesAndIsIdempotent(t *testing.T) {
 			t.Fatalf("open #%d: %v", i+1, err)
 		}
 		v, err := db.SchemaVersion(ctx)
-		if err != nil || v != 22 {
-			t.Fatalf("schema version = %d, %v; want 22", v, err)
+		if err != nil || v != 23 {
+			t.Fatalf("schema version = %d, %v; want 23", v, err)
 		}
 		if err := db.Ping(ctx); err != nil {
 			t.Fatal(err)

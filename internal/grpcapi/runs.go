@@ -18,6 +18,7 @@ import (
 	"github.com/azbyluthfan/nbsandbox/internal/audit"
 	"github.com/azbyluthfan/nbsandbox/internal/completions"
 	"github.com/azbyluthfan/nbsandbox/internal/compute"
+	"github.com/azbyluthfan/nbsandbox/internal/connections"
 	"github.com/azbyluthfan/nbsandbox/internal/isolation"
 	"github.com/azbyluthfan/nbsandbox/internal/runs"
 	"github.com/azbyluthfan/nbsandbox/internal/spaces"
@@ -111,6 +112,7 @@ func (s *server) CreateRun(ctx context.Context, req *connect.Request[pb.CreateRu
 	// The request is read: record it even if the caller goes away now.
 	v, _, err := s.d.Runs.Submit(context.WithoutCancel(ctx), owner(ctx), m.SpaceId, runs.SubmitRequest{
 		Notebook: m.Notebook, Parameters: params, IdempotencyKey: m.IdempotencyKey, ReadOnlySpace: m.ReadOnlySpace, Environment: m.Environment,
+		Credentials: credentials(m.ConnectionCredentials),
 	})
 	if err != nil {
 		return nil, s.toErr(err)
@@ -448,4 +450,20 @@ func (s *server) GetCompletions(ctx context.Context, _ *connect.Request[pb.GetCo
 		return nil, s.toErr(err)
 	}
 	return connect.NewResponse(&pb.Completions{Sha256: info.Completions.SHA256, IndexGzip: b}), nil
+}
+
+// credentials are a request's connection_credentials.
+func credentials(in map[string]*pb.ConnectionCredential) map[string]connections.Credential {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make(map[string]connections.Credential, len(in))
+	for n, c := range in {
+		cred := connections.Credential{Value: c.GetValue()}
+		if c.GetExpiresAt() != nil {
+			cred.ExpiresAt = c.GetExpiresAt().AsTime()
+		}
+		out[n] = cred
+	}
+	return out
 }
