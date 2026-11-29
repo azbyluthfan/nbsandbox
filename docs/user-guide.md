@@ -92,7 +92,7 @@ for i, region in enumerate(regions):
 Each run starts in a **fresh container** from the server's runner image:
 - **No network.** Packages can't be installed at run time; a space's `requirements.txt` can add them before it, when the operator has turned that on ([packages.md](packages.md)). Databases, object storage and HTTP APIs are reached through the space's connections, by name, when the operator has turned them on ([connections.md](connections.md)).
 - **Only its own space's files**, at `/space`, its working directory: a copy taken when the run starts (read-only for function calls, or when the run asks for it). A run that can write the space has its changes written back when it ends; a file you edited meanwhile keeps your edit, and the run's version is kept beside it (`name.conflict-<run>.ext`). See [api.md](api.md#3-edit-a-file-without-overwriting-someone-elses-changes). Its outputs go to `/run`, its own folder: other runs and published functions don't exist inside. The rest of the file system is read-only, except `/tmp`.
-- **Limits** (defaults; see `GET /v1/runtime` for this server's):
+- **Limits** (defaults; see `GET /v1/runtime` for this server's). An operator can offer **sizes** (say small and large): a run names one with `"size"`, and gets its limits ([operations.md](operations.md#run-sizes)). Without one it gets the default size.
 
 | Resource | Limit | When exceeded |
 |---|---|---|
@@ -101,6 +101,7 @@ Each run starts in a **fresh container** from the server's runner image:
 | CPU | 1 core | slower, never stopped |
 | Processes | 256 | `failed` with `error_kind: resource_pids` |
 | Time | 10 minutes | status `timeout` |
+| Runs queued or running | none, unless the operator sets `quotas.max_runs` (per space creator) or `max_calls` (per caller of functions) | refused when submitted: `429`, `quota_exceeded`; retry later |
 | Disk | the space's quota (500 MB), checked every few seconds | `failed` with `error_kind: resource_disk`; its changes to the space are not stored |
 
 ### Packages

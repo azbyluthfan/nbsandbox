@@ -165,7 +165,7 @@ curl -s -u $A $U/v1/runtime
 }
 ```
 
-The image, its Python, its packages and the limits every run gets. Requests can't change the limits.
+The image, its Python, its packages and the limits a run gets. Requests can't change them, except by choosing one of the sizes the operator offers.
 
 ### Start a run
 
