@@ -331,7 +331,13 @@ func podFailed(p *corev1.Pod) error {
 
 // follow streams the runner's output into out, one line at a time.
 func (b *Backend) follow(ctx context.Context, name string, out isolation.LineSink) {
-	req := b.client.CoreV1().Pods(b.cfg.Namespace).GetLogs(name, &corev1.PodLogOptions{Container: runnerContainer, Follow: true})
+	b.followContainer(ctx, name, runnerContainer, out)
+}
+
+// followContainer writes a container's output to out, line by line, until
+// it ends or ctx does.
+func (b *Backend) followContainer(ctx context.Context, name, container string, out isolation.LineSink) {
+	req := b.client.CoreV1().Pods(b.cfg.Namespace).GetLogs(name, &corev1.PodLogOptions{Container: container, Follow: true})
 	stream, err := req.Stream(ctx)
 	if err != nil {
 		if ctx.Err() == nil {
@@ -447,7 +453,7 @@ func (g *gate) String() string {
 func (b *Backend) copyIn(ctx context.Context, name string, spec isolation.RunSpec) error {
 	cctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
-	for _, d := range []struct{ local, remote string }{{spec.SpaceDir, "/space"}, {spec.RunDir, "/run"}} {
+	for _, d := range []struct{ local, remote string }{{spec.SpaceDir, "/space"}, {spec.RunDir, "/run"}, {spec.PackagesDir, isolation.PackagesPath}} {
 		if d.local == "" {
 			continue // a session has no run folder
 		}

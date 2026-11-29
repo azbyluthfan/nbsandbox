@@ -350,6 +350,34 @@ type Packages struct {
 	// Network is the Docker network of build containers: the only
 	// containers with network access.
 	Network string `yaml:"network"`
+	// Hosts are the hosts a Kubernetes build may reach besides index_url's,
+	// through the egress gateway (where a mirror keeps its files). With
+	// public PyPI, files.pythonhosted.org is added.
+	Hosts []string `yaml:"hosts"`
+}
+
+// BuildHosts are the host:port endpoints a Kubernetes package build may
+// reach through the gateway: index_url's, files.pythonhosted.org beside
+// pypi.org, and packages.hosts.
+func (p Packages) BuildHosts() []string {
+	var out []string
+	if u, err := url.Parse(p.IndexURL); err == nil && u.Hostname() != "" {
+		port := u.Port()
+		if port == "" {
+			port = "443"
+		}
+		out = append(out, net.JoinHostPort(strings.ToLower(u.Hostname()), port))
+		if strings.EqualFold(u.Hostname(), "pypi.org") {
+			out = append(out, "files.pythonhosted.org:443")
+		}
+	}
+	for _, h := range p.Hosts {
+		if _, _, err := net.SplitHostPort(h); err != nil {
+			h = net.JoinHostPort(h, "443")
+		}
+		out = append(out, strings.ToLower(h))
+	}
+	return out
 }
 
 // Audit configures the audit log.
@@ -567,7 +595,7 @@ func Default() Settings {
 		},
 		ShutdownGrace: 60 * time.Second,
 		Audit:         Audit{Enabled: true, Retention: 90 * 24 * time.Hour, Downloads: true},
-		Packages: Packages{Enabled: false, IndexURL: "https://pypi.org/simple", Allowed: []string{}, MaxSize: GiB,
+		Packages: Packages{Enabled: false, IndexURL: "https://pypi.org/simple", Allowed: []string{}, Hosts: []string{}, MaxSize: GiB,
 			BuildTimeout: 10 * time.Minute, Retention: 30 * 24 * time.Hour, CacheSize: 20 * GiB,
 			BuilderImage: "nbsandbox-runner-builder:dev", Network: "bridge"},
 		Sessions: Sessions{Enabled: true, Idle: 30 * time.Minute, Max: 8 * time.Hour, PerUser: 2, PerWorker: 4,
@@ -1083,8 +1111,8 @@ func (s Settings) Validate() error {
 		}
 	}
 	if p := s.Packages; p.Enabled {
-		if s.Backend == "kubernetes" {
-			add("packages.enabled: custom packages run on the docker backend only, for now")
+		if s.Backend == "kubernetes" && !s.Connections.Enabled {
+			add("packages.enabled: on Kubernetes, builds reach the package index through the egress gateway: turn connections on (connections.enabled)")
 		}
 		if u, err := url.Parse(p.IndexURL); err != nil || u.Scheme != "https" || u.Host == "" {
 			add("packages.index_url: must be an https URL, got %q", p.IndexURL)

@@ -36,6 +36,12 @@ connections:
   fetcherMemory: 384MiB   # beside 1GiB runs on kind's one small node
   fetcherCpus: 0.5
   gateway: { keySecret: nbsandbox-gateway, replicas: 1 }
+# A space's own packages: builds reach PyPI through the gateway
+# (make test-k8s-packages).
+packages:
+  enabled: true
+  builderImage: nbsandbox-runner-builder:dev
+  cacheSize: 1GiB
 extraEnv:
   - { name: NBSANDBOX_SHUTDOWN_GRACE, value: 5s }
 podDisruptionBudget: { enabled: false }

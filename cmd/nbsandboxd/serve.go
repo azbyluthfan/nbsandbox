@@ -31,6 +31,7 @@ import (
 	"github.com/azbyluthfan/nbsandbox/internal/compute"
 	"github.com/azbyluthfan/nbsandbox/internal/config"
 	"github.com/azbyluthfan/nbsandbox/internal/deps"
+	"github.com/azbyluthfan/nbsandbox/internal/gateway"
 	"github.com/azbyluthfan/nbsandbox/internal/grpcapi"
 	"github.com/azbyluthfan/nbsandbox/internal/isolation"
 	"github.com/azbyluthfan/nbsandbox/internal/obs"
@@ -218,6 +219,7 @@ func run(ctx context.Context, args []string, opt serveOptions) error {
 		MaxSize: int64(cfg.Packages.MaxSize), BuildTimeout: cfg.Packages.BuildTimeout, Retention: cfg.Packages.Retention,
 		CacheSize: int64(cfg.Packages.CacheSize), BuilderImage: cfg.Packages.BuilderImage, Network: cfg.Packages.Network,
 		Runtime: cfg.Docker.Runtime, Limits: limits, DataDir: cfg.DataDir, WorkerID: id, Platform: "linux/" + goruntime.GOARCH,
+		Gateway: buildGateway(cfg),
 	}, db, blobs, builder, logger)
 	runDeps.Packages = pkgs
 	if cfg.Packages.Enabled {
@@ -571,5 +573,22 @@ func isolationLimits(cfg config.Settings, l config.Limits) isolation.Limits {
 		MemoryBytes: int64(l.Memory), NanoCPUs: int64(l.CPUs * 1e9), PIDs: l.PIDs,
 		TmpfsBytes: int64(l.TmpSize), ShmBytes: int64(l.ShmSize), LogBytes: int64(l.LogCap),
 		StopGrace: cfg.Runs.StopGrace,
+	}
+}
+
+// buildGateway gives a Kubernetes package build the egress gateway's
+// address and a token for the package index's hosts only (nil on Docker,
+// or without connections: the gateway is theirs).
+func buildGateway(cfg config.Settings) func(string, time.Time) (string, string) {
+	if cfg.Backend != "kubernetes" || !cfg.Connections.Enabled || !cfg.Packages.Enabled {
+		return nil
+	}
+	key, err := config.GatewayKey(cfg.Connections.Gateway.Key)
+	if err != nil {
+		return nil // newConnections refuses to start without it
+	}
+	hosts := cfg.Packages.BuildHosts()
+	return func(id string, exp time.Time) (string, string) {
+		return cfg.Connections.Gateway.Address, gateway.Sign(key, gateway.Claims{Run: "build-" + id, Allow: hosts, Exp: exp.Unix()})
 	}
 }

@@ -172,6 +172,9 @@ func buildPod(cfg Config, spec isolation.RunSpec) *corev1.Pod {
 			},
 		},
 	}
+	if spec.PackagesDir != "" {
+		withPackages(pod)
+	}
 	if cfg.RuntimeClass != "" {
 		pod.Spec.RuntimeClassName = &cfg.RuntimeClass
 		// A sandbox with its own kernel (gVisor, Kata): the node's pids
@@ -211,4 +214,22 @@ func labelValue(s string) string {
 		b = b[:63]
 	}
 	return string(b)
+}
+
+// withPackages gives a Pod its space's package set (docs/plan-v0.6.md,
+// V10): a volume of its own, which the worker fills through the files
+// container (copyIn) before the runner starts, mounted read-only for the
+// notebook at PackagesPath. No network: the worker brings the set.
+func withPackages(pod *corev1.Pod) {
+	pod.Spec.Volumes = append(pod.Spec.Volumes, corev1.Volume{Name: "packages",
+		VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}}})
+	for i := range pod.Spec.Containers {
+		c := &pod.Spec.Containers[i]
+		switch c.Name {
+		case runnerContainer:
+			c.VolumeMounts = append(c.VolumeMounts, corev1.VolumeMount{Name: "packages", MountPath: isolation.PackagesPath, ReadOnly: true})
+		case filesContainer:
+			c.VolumeMounts = append(c.VolumeMounts, corev1.VolumeMount{Name: "packages", MountPath: isolation.PackagesPath})
+		}
+	}
 }

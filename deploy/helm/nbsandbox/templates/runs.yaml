@@ -134,6 +134,27 @@ spec:
               app.kubernetes.io/component: gateway
       ports: [{ port: 3128, protocol: TCP }]
 {{- end }}
+{{- if and .Values.connections.enabled .Values.packages.enabled }}
+---
+# Package builds may reach the egress gateway's port, and nothing else: the
+# gateway lets them through to the package index's hosts only.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: builds-to-gateway
+  namespace: {{ .Values.runs.namespace }}
+  labels: {{- include "nbsandbox.labels" . | nindent 4 }}
+spec:
+  podSelector: { matchLabels: { nbsandbox.role: build } }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: {{ .Release.Namespace }} } }
+          podSelector:
+            matchLabels: {{- include "nbsandbox.selector" . | nindent 14 }}
+              app.kubernetes.io/component: gateway
+      ports: [{ port: 3128, protocol: TCP }]
+{{- end }}
 {{- if include "nbsandbox.apiManagesSecrets" . }}
 ---
 # The API processes write managed connections' Secrets, check referenced

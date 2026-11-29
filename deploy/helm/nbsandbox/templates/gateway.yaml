@@ -71,5 +71,10 @@ spec:
     - from:
         - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: {{ .Values.runs.namespace }} } }
           podSelector: { matchLabels: { nbsandbox.role: fetcher } }
+        {{- if .Values.packages.enabled }}
+        # Package builds reach the index through it (a token for its hosts only).
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: {{ .Values.runs.namespace }} } }
+          podSelector: { matchLabels: { nbsandbox.role: build } }
+        {{- end }}
       ports: [{ port: 3128, protocol: TCP }]
 {{- end }}

@@ -321,7 +321,7 @@ endif
 	@# Free the space of images no Pod uses (earlier loads' copies; Docker Desktop's disk fills up),
 	@# before loading this build's: the runner's and fetcher's are only used once a run starts.
 	-@docker exec $(KIND_NODE) crictl rmi --prune >/dev/null 2>&1
-	$(KIND) load docker-image nbsandboxd:dev nbsandbox-runner:dev nbsandbox-fetcher:dev --name $(KIND_NAME)
+	$(KIND) load docker-image nbsandboxd:dev nbsandbox-runner:dev nbsandbox-runner-builder:dev nbsandbox-fetcher:dev --name $(KIND_NAME)
 	$(KUBECTL) apply -f - < $(KIND_DIR)/deps.yaml
 	$(KUBECTL) -n nbsandbox delete secret nbsandbox-users --ignore-not-found
 	$(KUBECTL) -n nbsandbox create secret generic nbsandbox-users --from-file=users.yaml=/dev/stdin < config/users.yaml
@@ -360,6 +360,10 @@ test-k8s-conformance: k8s-up ## The backend conformance suite against the local 
 test-k8s: k8s-up ## Integration tests through the local Kubernetes stack (K8S_CNI=cilium|calico)
 	$(K8S_TEST_ENV) $(GO) test -tags integration -count=1 -timeout 40m $(TESTFLAGS) ./tests/integration/; \
 		status=$$?; docker rm -fv $(TEST_SOURCES) >/dev/null 2>&1; exit $$status
+
+.PHONY: test-k8s-packages
+test-k8s-packages: k8s-up ## A space's own packages on the local Kubernetes stack: builds through the gateway to PyPI, sets copied into Pods
+	$(K8S_TEST_ENV) NBSANDBOX_TEST_PACKAGES=1 $(GO) test -tags integration -count=1 -timeout 30m -run 'TestPackages' $(TESTFLAGS) ./tests/integration/
 
 # The Helm upgrade test: the newest release's chart and published image on
 # kind, then this checkout's chart upgrading it in place (docs/releasing.md).

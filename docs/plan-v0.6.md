@@ -173,10 +173,10 @@ limits:
 
 What `packages` does on Docker, on Kubernetes: a space's `requirements.txt` is built once into a package set its runs and sessions import, wheels only, from `packages.index_url`, checked against `packages.allowed`.
 
-- **Builds:** a build pod in the runs namespace, with the builder image, the run pods' restrictions, and a NetworkPolicy of its own. Its only egress is the index's hosts, through the egress gateway; for public PyPI that's `pypi.org` and `files.pythonhosted.org`.
-- **Sets reach pods by a copy per pod** (decided 2026-11-29): a set is stored as one compressed archive, named by its key, in the object store. An init container in each run and session pod unpacks it into an `emptyDir`, mounted read-only into the kernel's container at `/opt/nbsandbox/packages`. The init container has the run pod's restrictions and reaches only the object store.
+- **Builds:** a build Pod in the runs namespace, with the builder image, the run Pods' restrictions, and a `files` container that takes the request in and the set out through pods/exec. Its only egress is the egress gateway (a NetworkPolicy of the chart's), with a token for the index's hosts only: `index_url`'s, `files.pythonhosted.org` with public PyPI, and `packages.hosts`. So packages on Kubernetes need connections on.
+- **Sets reach Pods by a copy per Pod** (decided 2026-11-29; corrected while building it): the worker unpacks a set once into its cache, as on Docker, and copies it into each run's and session's Pod through the `files` container before the notebook starts; the notebook mounts it read-only at `/opt/nbsandbox/packages`.
+  - **Not an init container from the object store,** as first planned: an init container shares its Pod's network, so letting it reach the object store would let the notebook reach it too.
   - **Why not a per-node cache:** image volumes are on by default only from Kubernetes 1.35 (the supported range starts at 1.34), need containerd 2.1 or later, and a registry nbsandbox pushes to. A `hostPath` cache needs the runs namespace to allow `hostPath`, weakening its Pod Security level.
-  - **Measured:** `docs/perf.md` records the start time a set adds, by its size. Image volumes can replace the copy once 1.35 is the lowest supported version.
 - **Checked:** the isolation report gains the Kubernetes rows the Docker report has for package sets: a build reaches only the index, and a run can't write to its set.
 
 ## Across V1 to V10

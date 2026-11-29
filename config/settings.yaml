@@ -158,6 +158,8 @@ packages:
   enabled: false                    # NBSANDBOX_PACKAGES_ENABLED; off: requirements.txt is only checked
   index_url: https://pypi.org/simple  # NBSANDBOX_PACKAGES_INDEX_URL: or a private mirror
   allowed: []                       # NBSANDBOX_PACKAGES_ALLOWED: distributions spaces may install; empty = any
+  hosts: []                         # Kubernetes: hosts a build may reach besides index_url's (a mirror's files);
+                                    # with pypi.org, files.pythonhosted.org is added
   max_size: 1GiB                    # a set, unpacked
   build_timeout: 10m                # NBSANDBOX_PACKAGES_TIMEOUT
   retention: 720h                   # sets nobody used for this long are removed

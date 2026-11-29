@@ -20,6 +20,7 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 - **The operator's connections:** `connections.defined` defines `http`, per-run connections once for every space, their URL pinned in settings; a space's owner declares a name as one (`defined:<name>`), and nobody binds it ([connections.md](docs/connections.md#9-the-operators-connections)).
 - **Usage for sessions:** a session's memory and CPU are sampled like a run's; `GET …/sessions/{session_id}/usage` returns them and their sum, and `GET …/sessions?status=ended` lists ended sessions with their usage, with a cursor, for a backend to collect each once ([sessions.md](docs/sessions.md#usage)).
 - **Run sizes:** `limits.sizes` lets a run or call choose its size (`"size": "large"`); a size other than `default_size` needs the scope `nbsandbox.size.<name>`. The run records its size; sessions use the default ([operations.md](docs/operations.md#run-sizes)).
+- **Custom packages on Kubernetes:** builds run as Pods that reach the package index only through the egress gateway (connections must be on), and each run's and session's Pod gets its space's set copied in by its worker, read-only for the notebook ([packages.md](docs/packages.md#on-kubernetes)). Helm: `packages.*`.
 - **A fetcher for HTTP APIs only:** a run that reads only HTTP APIs gets a fetcher without DuckDB or Arrow Flight, with limits of its own (`connections.fetcher_http_memory`, `fetcher_http_cpus`: 128 MiB and 0.25 CPU, measured in [perf.md](docs/perf.md#a-fetcher-for-http-apis-only)).
 
 ### Fixed

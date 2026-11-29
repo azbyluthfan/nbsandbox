@@ -42,6 +42,10 @@ type Config struct {
 	DataDir      string           // tmp/ and packages/ under it
 	WorkerID     string
 	Platform     string // e.g. linux/amd64: part of the key
+	// Gateway, on Kubernetes, gives a build the egress gateway's address
+	// and a token for the index's hosts until exp (docs/plan-v0.6.md, V10);
+	// nil on Docker, whose builds use Network.
+	Gateway func(buildID string, exp time.Time) (address, token string)
 }
 
 // Store is what the service keeps in the database (store.DB).
@@ -321,8 +325,12 @@ func (s *Service) build(ctx context.Context, ps store.PackageSet) store.BuildOut
 		}
 	}()
 	id := ps.Key[:16] + "-" + randomHex(4)
-	res, err := s.builder.BuildPackages(bctx, isolation.BuildSpec{ID: id, Worker: s.cfg.WorkerID, InDir: in, OutDir: out,
-		Image: s.cfg.BuilderImage, Runtime: s.cfg.Runtime, Network: s.cfg.Network, Limits: s.cfg.Limits}, logs)
+	spec := isolation.BuildSpec{ID: id, Worker: s.cfg.WorkerID, InDir: in, OutDir: out,
+		Image: s.cfg.BuilderImage, Runtime: s.cfg.Runtime, Network: s.cfg.Network, Limits: s.cfg.Limits}
+	if s.cfg.Gateway != nil {
+		spec.Gateway, spec.GatewayToken = s.cfg.Gateway(id, s.now().Add(s.cfg.BuildTimeout+time.Minute))
+	}
+	res, err := s.builder.BuildPackages(bctx, spec, logs)
 	logText := logs.String()
 	switch {
 	case errors.Is(context.Cause(bctx), errBuildTimeout):

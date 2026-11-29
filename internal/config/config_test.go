@@ -483,3 +483,21 @@ func TestRunSizes(t *testing.T) {
 		}
 	}
 }
+
+// Packages on Kubernetes (docs/plan-v0.6.md, V10): builds need the gateway,
+// and reach the index's hosts only.
+func TestPackagesOnKubernetes(t *testing.T) {
+	p := Packages{IndexURL: "https://pypi.org/simple"}
+	if got := strings.Join(p.BuildHosts(), " "); got != "pypi.org:443 files.pythonhosted.org:443" {
+		t.Fatalf("pypi: %s", got)
+	}
+	p = Packages{IndexURL: "https://mirror.internal:8443/simple", Hosts: []string{"files.mirror.internal", "cdn.internal:9443"}}
+	if got := strings.Join(p.BuildHosts(), " "); got != "mirror.internal:8443 files.mirror.internal:443 cdn.internal:9443" {
+		t.Fatalf("a mirror: %s", got)
+	}
+	s := Default()
+	s.Backend, s.Packages.Enabled = "kubernetes", true
+	if err := s.Validate(); err == nil || !strings.Contains(err.Error(), "connections.enabled") {
+		t.Fatalf("without connections: %v", err)
+	}
+}

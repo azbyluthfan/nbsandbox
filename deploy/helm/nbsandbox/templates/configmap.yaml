@@ -50,6 +50,16 @@ data:
       per_user: {{ .Values.sessions.perUser }}
       per_worker: {{ .Values.sessions.perWorker }}
       listen: ":8091"
+    {{- if .Values.packages.enabled }}
+    packages:
+      enabled: true
+      index_url: {{ .Values.packages.indexUrl | quote }}
+      allowed: {{ toJson .Values.packages.allowed }}
+      hosts: {{ toJson .Values.packages.hosts }}
+      max_size: {{ .Values.packages.maxSize | quote }}
+      cache_size: {{ .Values.packages.cacheSize | quote }}
+      builder_image: {{ .Values.packages.builderImage | quote }}
+    {{- end }}
     {{- if .Values.connections.enabled }}
     connections:
       enabled: true
