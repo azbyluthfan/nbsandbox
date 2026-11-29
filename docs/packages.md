@@ -48,6 +48,7 @@ requirements.txt ──► key = hash(requirements, runner image, platform)
                               network: yes · space files: none · same limits and hardening as a run
                            ──► package set (only the packages the image lacks) in object storage
 run ──► the worker unpacks the set once into its cache ──► mounted read-only at /opt/nbsandbox/packages
+                                                         (Kubernetes: copied into the Pod, read-only there)
                                                          the kernel adds it after the image's packages
 ```
 
@@ -76,7 +77,13 @@ packages:
 
 - **Compose:** `NBSANDBOX_PACKAGES_ENABLED=true` in `.env` (plus `NBSANDBOX_PACKAGES_INDEX_URL` and `NBSANDBOX_PACKAGES_ALLOWED` as needed).
 - **Locally:** `make runner-image` builds the builder image next to the runner image; then `NBSANDBOX_PACKAGES_ENABLED=true make up`.
-- **Docker only for now.** On Kubernetes, nbsandboxd refuses `packages.enabled`.
+- **On Kubernetes** (Helm: `packages.enabled`, `indexUrl`, `allowed`, `hosts`, `maxSize`, `cacheSize`, `builderImage`): see below.
+
+### On Kubernetes
+
+- **Builds** run as Pods in the runs namespace (`nbsandbox.role: build`), with the builder image and a run's restrictions: no API credentials, no DNS, a read-only root, the run limits and runtime class. A `files` container beside the build takes the request in and the set out, through the API (pods/exec), as for runs.
+- **Their only way out is the egress gateway,** with a token for the index's hosts alone: `index_url`'s, `files.pythonhosted.org` with public PyPI, and `packages.hosts` (where a mirror keeps its files). The chart's NetworkPolicies let build Pods reach the gateway's port and nothing else. So **connections must be on** (`connections.enabled`): the gateway is theirs.
+- **Sets reach Pods by a copy:** the worker unpacks a set once into its cache (`packages.cacheSize`, inside `worker.scratchSize`) and copies it into each run's and session's Pod through the `files` container, before the notebook starts; the notebook gets it read-only at `/opt/nbsandbox/packages`. The Pod never gets network for it. The copy adds a few seconds for large sets ([perf.md](perf.md#package-sets)).
 
 **Security.** The build container is the only container nbsandbox starts with network access. Pip is the only program that runs in it:
 - **Wheels only:** installing a wheel unpacks it; no package code runs.
@@ -88,7 +95,7 @@ The packages' code then runs inside runs, in the normal sandbox: no network, lim
 
 What remains is **supply chain**: a user can install any package from the index, including a malicious or typo-squatted one. Use `allowed` (an allow-list, checked against the requirements and again against everything resolved, dependencies included) or a mirror with only the packages you approve.
 
-**Locked-down hosts.** Build containers use `packages.network`, Docker's `bridge` by default, which reaches whatever the host reaches. To allow nothing but your package mirror:
+**Locked-down hosts (Docker).** Build containers use `packages.network`, Docker's `bridge` by default, which reaches whatever the host reaches. To allow nothing but your package mirror:
 1. Create an internal network, which has no route out: `docker network create --internal nbsandbox-builds`.
 2. Attach the mirror's container to it: `docker network connect nbsandbox-builds <mirror>`.
 3. Set `packages.network: nbsandbox-builds` and `packages.index_url: https://<mirror>/simple`.

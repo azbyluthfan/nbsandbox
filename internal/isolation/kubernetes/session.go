@@ -36,6 +36,7 @@ func SessionPodName(sessionID string) string { return "nbsandbox-session-" + ses
 func buildSessionPod(cfg Config, spec isolation.SessionSpec) *corev1.Pod {
 	pod := buildPod(cfg, isolation.RunSpec{
 		RunID: spec.SessionID, SpaceID: spec.SpaceID, Image: spec.Image, Limits: spec.Limits, SpaceReadOnly: spec.SpaceReadOnly,
+		PackagesDir: spec.PackagesDir,
 	})
 	pod.Name = SessionPodName(spec.SessionID)
 	pod.Labels = map[string]string{LabelSession: spec.SessionID, LabelSpace: spec.SpaceID, LabelWorker: labelValue(cfg.WorkerID),
@@ -101,7 +102,7 @@ func (b *Backend) StartSession(ctx context.Context, spec isolation.SessionSpec) 
 	if err != nil {
 		return fail(fmt.Errorf("%w: attach to the session: %w", isolation.ErrStart, err))
 	}
-	if err := b.copyIn(ctx, name, isolation.RunSpec{SpaceDir: spec.SpaceDir}); err != nil {
+	if err := b.copyIn(ctx, name, isolation.RunSpec{SpaceDir: spec.SpaceDir, PackagesDir: spec.PackagesDir}); err != nil {
 		_ = conn.Close()
 		return fail(fmt.Errorf("%w: copy the space's files in: %w", isolation.ErrStart, err))
 	}

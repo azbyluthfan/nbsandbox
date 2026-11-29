@@ -66,6 +66,19 @@ uploads:
   maxFile: 100MiB
   maxSpace: 512MiB
 
+# Custom packages per space (docs/packages.md). On Kubernetes, builds reach
+# the index through the egress gateway: connections.enabled is required.
+# Sets are unpacked in the workers' scratch (worker.scratchSize: room for
+# cacheSize) and copied into each run's Pod.
+packages:
+  enabled: false
+  indexUrl: https://pypi.org/simple
+  allowed: []               # distributions spaces may install (dependencies included); empty = any
+  hosts: []                 # hosts builds may reach besides indexUrl's (a mirror's files)
+  maxSize: 1GiB             # a set, unpacked
+  cacheSize: 2GiB           # the sets a worker keeps unpacked
+  builderImage: ghcr.io/azbyluthfan/nbsandbox-runner-builder:0.5.0
+
 # PostgreSQL: a URL in a Secret (postgres://user:pass@host:5432/db?sslmode=require).
 database:
   existingSecret: ""        # required

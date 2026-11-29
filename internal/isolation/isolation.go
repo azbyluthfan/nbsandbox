@@ -152,6 +152,10 @@ type BuildSpec struct {
 	Runtime string
 	Network string // the Docker network (build containers are the only ones with network)
 	Limits  Limits
+	// Gateway is how a Kubernetes build reaches the package index: the
+	// egress gateway's address and a token for the index's hosts only
+	// (docs/plan-v0.6.md, V10). Docker builds use Network instead.
+	Gateway, GatewayToken string
 }
 
 // Usage is a run's or session's container at one moment
