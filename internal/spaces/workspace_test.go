@@ -215,3 +215,49 @@ func TestSyncWritesBackRepeatedly(t *testing.T) {
 		t.Fatal(conflicts, err)
 	}
 }
+
+// A working copy whose folder can't be read is not an empty one: the write
+// back fails and the space keeps its files (it once took them all for
+// deleted).
+func TestSyncUnreadableFolderDeletesNothing(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads any folder")
+	}
+	ctx := context.Background()
+	e := newEnv(t, 1<<20, 10<<20)
+	sp, _ := e.svc.Create(ctx, "alice", "")
+	if _, err := e.svc.Upload(ctx, "alice", sp.ID, "", parts("notes.txt", "keep")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.CreateFolder(ctx, "alice", sp.ID, "data"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.Upload(ctx, "alice", sp.ID, "data", parts("a.csv", "x")); err != nil {
+		t.Fatal(err)
+	}
+	id := NewID()
+	dir, err := e.svc.Checkout(ctx, sp.ID, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = os.WriteFile(filepath.Join(dir, "new.txt"), []byte("n"), 0o600)
+	for _, d := range []string{filepath.Join(dir, "data"), dir} { // a subfolder, then the whole copy
+		if err := os.Chmod(d, 0o000); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(d, 0o700) }) //nolint:gosec // a test folder
+		if _, _, err := e.svc.Sync(ctx, sp.ID, id); err == nil {
+			t.Fatalf("%s unreadable: no error", d)
+		}
+		_ = os.Chmod(d, 0o700) //nolint:gosec // a test folder
+		if got := listPaths(t, e, sp.ID); !slices.Contains(got, "notes.txt") || !slices.Contains(got, "data/a.csv") {
+			t.Fatalf("%s unreadable: the space now has %v", d, got)
+		}
+	}
+	if _, _, err := e.svc.Sync(ctx, sp.ID, id); err != nil {
+		t.Fatal(err)
+	}
+	if got := readSpaceFile(t, e, sp.ID, "new.txt"); got != "n" {
+		t.Fatalf("new.txt %q", got)
+	}
+}

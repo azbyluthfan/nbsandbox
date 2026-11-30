@@ -281,6 +281,15 @@ func (l *live) sync(ctx context.Context) ([]store.Conflict, error) {
 	}
 	l.syncing.Lock()
 	defer l.syncing.Unlock()
+	// A write-back that comes after the end (the periodic one holds the
+	// session from before it) must not run: end has written the changes
+	// back, and a working copy being removed reads as files deleted.
+	l.mu.Lock()
+	ended := l.ended
+	l.mu.Unlock()
+	if ended {
+		return nil, ErrEnded
+	}
 	if err := l.pull(ctx); err != nil {
 		l.m.d.Log.Warn("copy a session's files back", "session_id", l.s.ID, "error", err)
 		l.notice(fmt.Sprintf("the session's file changes could not be copied back: %v", err))
@@ -371,14 +380,27 @@ func (l *live) end(ctx context.Context, reason, by string) {
 	if err := l.m.d.Backend.StopSession(ctx, l.s.ID); err != nil {
 		l.m.d.Log.Warn("stop a session's container", "session_id", l.s.ID, "error", err)
 	}
+	// The write-back and the working copy's removal under one hold: no other
+	// write-back may read the copy while it is being removed.
+	l.syncing.Lock()
 	if l.s.Mode == store.SessionReadWrite && pulled {
-		l.syncing.Lock()
-		if _, _, err := l.m.d.Spaces.Sync(ctx, l.s.SpaceID, l.s.ID); err != nil {
-			l.m.d.Log.Warn("write an ending session's changes back", "session_id", l.s.ID, "error", err)
+		// The working copy goes next, so a passing error (a read of the
+		// folder failing) is tried again before its changes are given up.
+		for try := 1; ; try++ {
+			_, _, err := l.m.d.Spaces.Sync(ctx, l.s.SpaceID, l.s.ID)
+			if err == nil {
+				break
+			}
+			if try == 3 {
+				l.m.d.Log.Error("write an ending session's changes back; they are lost", "session_id", l.s.ID, "error", err)
+				break
+			}
+			l.m.d.Log.Warn("write an ending session's changes back; trying again", "session_id", l.s.ID, "try", try, "error", err)
+			time.Sleep(time.Duration(try) * 500 * time.Millisecond)
 		}
-		l.syncing.Unlock()
 	}
 	l.m.d.Spaces.Discard(l.s.SpaceID, l.s.ID)
+	l.syncing.Unlock()
 	if _, err := l.m.d.DB.EndSession(ctx, l.s.ID, reason, by, l.m.d.Now()); err != nil {
 		l.m.d.Log.Error("record a session's end", "session_id", l.s.ID, "error", err)
 	}

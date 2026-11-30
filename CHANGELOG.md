@@ -4,18 +4,21 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-11-30
+
 ### Upgrading from 0.5.0
 
 - **Breaking: sessions need `nbsandbox.sessions`.** Opening, using and ending interactive sessions needs the new `nbsandbox.sessions` scope; `nbsandbox.runs` no longer allows them. Add the scope at your identity provider (an Entra ID delegated permission or app role, a Keycloak client scope) and to the tokens that open sessions, including the web UI's `ui.oidc.scopes` if you set it. Basic-auth users hold it already. There is no compatibility setting.
 - **Database migrations 21 to 25** run at startup: idempotency keys for creating spaces; indexes for run limits; per-run credentials; session samples; run sizes.
 - **The fetcher image's entry point is `start.py`** (it was `fetcher.py`); a fetcher's per-run credentials are a second key of its Secret on Kubernetes, mounted beside its configuration. Nothing to configure.
+- **Helm:** the workers' Role may now update Secrets in the runs namespace (replacing a session's per-run credential). With `packages.enabled`, build Pods get a NetworkPolicy to the gateway, and the gateway lets them in.
+- **A run's result and view carry `size`**, and `GET /v1/runtime` `sizes` and `default_size`, when the operator offers sizes; nothing changes without them.
 
 ### Added
 
 - **A scope for sessions:** a token can open sessions without being able to start runs, or the other way round ([auth.md](docs/auth.md)).
 - **Creating spaces for automation:** `members` in `POST /v1/spaces` (and gRPC `CreateSpace`) grants roles in the same transaction, and an `Idempotency-Key` makes a retried creation return the space the first one made ([api.md](docs/api.md#1-set-up-a-space-and-its-files)).
 - **Run limits:** `quotas.max_runs` (runs queued or running in the spaces one creator owns, whoever started them) and `quotas.max_calls` (function calls queued or running per caller), off by default, with overrides per caller ID; over either, `429` with code `quota_exceeded` ([auth.md](docs/auth.md#quotas-per-owner)).
-
 - **A user's own credential, per run:** an `http` connection with `credential: per_run` keeps no secret; each run, session or function call supplies its own in `connection_credentials` (a user's short-lived token), sealed until the run ends and never in the run. With `expires_at`, a run whose credential would expire before its time limit fails before any code runs (`credential_expired`). An open session's credential can be replaced (Kubernetes) ([connections.md](docs/connections.md#8-a-users-own-credential-per-run)).
 - **The operator's connections:** `connections.defined` defines `http`, per-run connections once for every space, their URL pinned in settings; a space's owner declares a name as one (`defined:<name>`), and nobody binds it ([connections.md](docs/connections.md#9-the-operators-connections)).
 - **Usage for sessions:** a session's memory and CPU are sampled like a run's; `GET …/sessions/{session_id}/usage` returns them and their sum, and `GET …/sessions?status=ended` lists ended sessions with their usage, with a cursor, for a backend to collect each once ([sessions.md](docs/sessions.md#usage)).
@@ -26,6 +29,15 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 ### Fixed
 
 - **The docs said runs count toward `runs.per_user`,** a setting that never existed; runs had no limit before `quotas.max_runs`.
+- **`check-deployment.md` named a scope that doesn't exist** (`nbsandbox.write`); it lists the scopes the check uses.
+- **A read-write session could wipe its space's files when it ended.** The periodic write-back could still run for a session that was ending, while its working copy was being removed, and took the missing files for deleted. A session's end now holds off every other write-back until its copy is gone, and a write-back after the end does nothing. Writing changes back (runs too) also no longer ignores errors reading the working copy, which looked like an empty one. Found by the 12 h soak, three times in about 9,000 sessions.
+
+### Not yet
+
+- **Replacing a session's credential needs Kubernetes:** on Docker a session keeps the credentials it was opened with.
+- **Package sets are copied into each Pod** on Kubernetes (a few seconds for large sets); a cache per node waits for image volumes (Kubernetes 1.35 and later) to be the lowest supported version.
+- **Worker capacity counts runs, not their size:** on Docker, size workers for the largest size.
+- **Azure Blob storage** connections still aren't read, **SQL Server** connections still can't be verified, and shared spaces' principals are still caller IDs only.
 
 ## [0.5.0] - 2026-11-28
 

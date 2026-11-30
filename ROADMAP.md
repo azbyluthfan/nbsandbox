@@ -72,19 +72,19 @@ The second phase of reading data where it lives, and shared spaces. The [CHANGEL
 - **Shared spaces:** a space's creator grants others `read`, `write` or `owner` by caller ID; every member sees the space's runs, and each reads data with their own connections under the names the space's owners declare, functions included ([sharing.md](docs/sharing.md)).
 - **Checked:** the isolation report's new rows for both, the soak with a second member, and the upgrade from 0.4.0 turning existing bindings into declarations.
 
-## Planned for v0.6
+## Released in v0.6.0
 
-For a backend that runs notebooks on its users' behalf: it creates its users' spaces, starts runs with its own identity, and opens sessions with its users' tokens. The design is in [plan-v0.6.md](docs/plan-v0.6.md):
+For a backend that runs notebooks on its users' behalf: it creates its users' spaces, starts runs with its own identity, and opens sessions with its users' tokens ([plan-v0.6.md](docs/plan-v0.6.md)). The [CHANGELOG](CHANGELOG.md) has the details and upgrade notes:
 
-- **A user's credential for one run:** an `http` connection can take its credential per run or session (a user's short-lived token), never stored as data, never in the run, gone when the run ends; a run whose credential would expire before its time limit fails before any code runs; an open session's credential can be replaced.
-- **Connections the operator defines:** one definition in settings, URL pinned, no stored secret; spaces opt in by name.
-- **Run limits:** runs queued or running per space creator, and function calls per caller, refused with `429` over them.
-- **A scope for sessions:** `nbsandbox.sessions`, apart from `nbsandbox.runs`.
+- **A user's credential for one run:** an `http` connection can take its credential per run or session (a user's short-lived token): sealed until the run ends, never in the run; a run whose credential would expire before its time limit fails before any code runs; an open session's credential can be replaced on Kubernetes ([connections.md](docs/connections.md#8-a-users-own-credential-per-run)).
+- **The operator's connections:** defined once in settings, URL pinned, no stored secret; spaces declare a name as one.
+- **Run limits:** runs queued or running per space creator, and function calls per caller, refused with `429` over them ([auth.md](docs/auth.md#quotas-per-owner)).
+- **A scope for sessions:** `nbsandbox.sessions`, apart from `nbsandbox.runs` (a breaking change).
 - **Creating spaces for automation:** an `Idempotency-Key`, and members granted in the same call.
-- **Usage for sessions:** CPU seconds and peak memory, and a list of ended sessions to collect.
-- **A fetcher for HTTP only:** limits of its own, without DuckDB.
-- **Run sizes:** chosen per run from an operator's list, each size allowed by a scope.
-- **Custom packages on Kubernetes.**
+- **Usage for sessions:** CPU seconds and peak memory, and a list of ended sessions to collect ([sessions.md](docs/sessions.md#usage)).
+- **A fetcher for HTTP APIs only:** no DuckDB or Arrow Flight, limits of its own (128 MiB, 0.25 CPU by default, measured).
+- **Run sizes:** chosen per run from an operator's list, each allowed by a scope ([operations.md](docs/operations.md#run-sizes)).
+- **Custom packages on Kubernetes:** builds through the egress gateway, sets copied into each Pod ([packages.md](docs/packages.md#on-kubernetes)).
 
 ## Next
 - **Authentication against Entra ID, end to end.** Keycloak is tested end to end (tokens, scopes, audience, token exchange); Entra ID is unit-tested against a local issuer and documented, and needs the same end-to-end test with a real tenant.

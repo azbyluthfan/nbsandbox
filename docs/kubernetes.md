@@ -78,7 +78,11 @@ A session ([sessions.md](sessions.md)) is a Pod like a run's, in the runs namesp
 
 ## Reading external data
 
-A run whose space binds connections ([connections.md](connections.md)) gets a **fetcher Pod** beside its run Pod, labelled `nbsandbox.fetcher` and `nbsandbox.role: fetcher`: the run Pod's hardening, the connections' Secrets mounted, no DNS. Two NetworkPolicies of the run's own let its runner reach its fetcher's ports (8815 for queries, 8816 for HTTP APIs) and nothing else in; a chart policy lets fetchers reach the egress gateway (a Deployment in the release namespace), the only way out. The worker creates the fetcher first, then the run Pod with the fetcher's address. Turn it on with `connections.enabled` and `connections.gateway.keySecret`.
+A run whose space binds connections ([connections.md](connections.md)) gets a **fetcher Pod** beside its run Pod, labelled `nbsandbox.fetcher` and `nbsandbox.role: fetcher`: the run Pod's hardening, the connections' Secrets mounted, no DNS. Two NetworkPolicies of the run's own let its runner reach its fetcher's ports (8815 for queries, 8816 for HTTP APIs) and nothing else in; a chart policy lets fetchers reach the egress gateway (a Deployment in the release namespace), the only way out. The worker creates the fetcher first, then the run Pod with the fetcher's address. Turn it on with `connections.enabled` and `connections.gateway.keySecret`. A run that reads only HTTP APIs gets a lighter fetcher, with port 8816 alone and limits of its own (`connections.fetcherHttpMemory`, `fetcherHttpCpus`); a session's per-run credentials are a key of its fetcher's Secret, which the worker updates to replace one.
+
+## Custom packages
+
+With `packages.enabled` (and connections on: builds use the egress gateway), a space's `requirements.txt` is built by a **build Pod** in the runs namespace (`nbsandbox.role: build`): the builder image, a run's hardening, no DNS, and a chart NetworkPolicy that lets it reach only the gateway's port, with a token for the package index's hosts. Each run's and session's Pod gets its space's set copied in by its worker through its `files` container, mounted read-only for the notebook; the Pod never has network for it ([packages.md](packages.md#on-kubernetes)).
 
 ## Usage while runs run
 
@@ -93,14 +97,14 @@ kubectl create namespace nbsandbox
 kubectl -n nbsandbox create secret generic nbsandbox-db --from-literal=database-url='postgres://…?sslmode=require'
 # For interactive sessions (sessions.secretName: nbsandbox-sessions in my-values.yaml):
 kubectl -n nbsandbox create secret generic nbsandbox-sessions --from-literal=secret="$(openssl rand -hex 32)"
-helm upgrade --install nbsandbox oci://ghcr.io/azbyluthfan/charts/nbsandbox --version 0.5.0 -n nbsandbox -f my-values.yaml
+helm upgrade --install nbsandbox oci://ghcr.io/azbyluthfan/charts/nbsandbox --version 0.6.0 -n nbsandbox -f my-values.yaml
 ```
 
 Releases publish the chart signed, on GHCR ([releasing.md](releasing.md) shows how to verify it); from a checkout, use `deploy/helm/nbsandbox` instead of the `oci://` address.
 
 What it creates:
 - **API Deployment and Service:** no Kubernetes permissions.
-- **Worker Deployment:** a Role allowing only Pods, Pod logs, `pods/exec` and `pods/attach` (interactive sessions), and reading the Pods' metrics (`metrics.k8s.io`), only in the runs namespace; with connections on, also Secrets and NetworkPolicies (each reading run's fetcher) and listing events ([connections.md](connections.md#on-kubernetes-helm)). Workers serve their sessions to API Pods on port 8091, at their Pod IP, with the shared `sessions.secret`.
+- **Worker Deployment:** a Role allowing only Pods, Pod logs, `pods/exec` and `pods/attach` (interactive sessions), and reading the Pods' metrics (`metrics.k8s.io`), only in the runs namespace; with connections on, also Secrets (creating, updating and deleting each reading run's fetcher's) and NetworkPolicies, and listing events ([connections.md](connections.md#on-kubernetes-helm)). Workers serve their sessions to API Pods on port 8091, at their Pod IP, with the shared `sessions.secret`.
 - **The runs namespace:** the `restricted` Pod Security Standard and the deny-all NetworkPolicy.
 - **PodDisruptionBudgets**, and an optional Ingress (only `/v1/` and the gRPC services; health and metrics stay internal).
 

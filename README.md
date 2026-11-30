@@ -96,10 +96,9 @@ Stop with `make down`. `make report` runs the isolation suite on your machine an
 Read [docs/security/threat-model.md](docs/security/threat-model.md) before deploying. In short:
 - **Users are trusted** not to attack the platform on purpose. Runs are hardened and tested, but with `runc` they share the host's kernel. For less trusted users, run notebooks under gVisor ([docs/gvisor.md](docs/gvisor.md)) or another sandbox RuntimeClass on Kubernetes.
 - **Python notebooks only.** Runs use the Python 3 kernel; a notebook written for another kernel (R, Julia, …) is refused when you run or publish it.
-- **No network in runs.** Notebooks can't `pip install`, and reach outside data only through their connections ([docs/connections.md](docs/connections.md)): databases, object storage, and HTTP APIs called through the run's fetcher, which adds the credential. A space's `requirements.txt` can add packages (wheels from the package index, built once into a set the space's runs import) when the operator turns it on, on Docker for now ([docs/packages.md](docs/packages.md)); otherwise build a runner image with the packages you need.
+- **No network in runs.** Notebooks can't `pip install`, and reach outside data only through their connections ([docs/connections.md](docs/connections.md)): databases, object storage, and HTTP APIs called through the run's fetcher, which adds the credential. A space's `requirements.txt` can add packages (wheels from the package index, built once into a set the space's runs import) when the operator turns it on, on Docker and Kubernetes ([docs/packages.md](docs/packages.md)); otherwise build a runner image with the packages you need.
 - **Authentication:** bearer tokens from any OpenID Connect provider, or basic auth from a users file, with revocation, a limit on failed sign-ins, and a web UI sign-in. Spaces can be shared by caller ID ([docs/sharing.md](docs/sharing.md)); not yet with an identity provider's groups.
 - **No widgets or `input()` in sessions:** an interactive session's kernel can't ask for input, and ipywidgets and other JavaScript outputs show as text.
-- **Custom packages on Docker only** for now; Kubernetes is next.
 - **Reference platforms:** the isolation reports that count are Linux with Docker Engine and your own Kubernetes cluster. Docker Desktop and kind work for development.
 
 ## Documentation

@@ -592,15 +592,19 @@ func soakSession(t *testing.T, user, sp string, n int) {
 	}
 	file := fmt.Sprintf("session-%d.txt", n)
 	k.step = "last cell, then end"
-	if mode == "read-write" {
-		k.run(fmt.Sprintf("open(%q, 'w').write('cycle %d')", file, n))
+	if mode == "read-write" { // the kernel sees the file before the end: a miss after it is the write-back's
+		out, _ = k.run(fmt.Sprintf("import os\nwith open(%q, 'w') as f:\n    f.write('cycle %d')\nprint(os.path.getsize(%q))", file, n, file))
+		expect("the file written in the session", out, fmt.Sprintf("%d\n", len(fmt.Sprintf("cycle %d", n))))
 	}
 	if r := call(t, "DELETE", base, user, nil, nil); r.Code != http.StatusOK {
 		t.Fatalf("session %d: end: %d %s", n, r.Code, r.Body)
 	}
 	if mode == "read-write" {
 		r := call(t, "GET", "/v1/spaces/"+sp+"/files/"+file, user, nil, nil)
-		expect("the file it wrote, after the end", fmt.Sprintf("%d %s", r.Code, r.Body), fmt.Sprintf("200 cycle %d", n))
+		if got := fmt.Sprintf("%d %s", r.Code, r.Body); got != fmt.Sprintf("200 cycle %d", n) {
+			files := call(t, "GET", "/v1/spaces/"+sp+"/files", user, nil, nil)
+			t.Fatalf("session %d (%s): the file it wrote, after the end: %q; the space's files: %s", n, mode, got, files.Body)
+		}
 		call(t, "DELETE", "/v1/spaces/"+sp+"/files/"+file, user, nil, nil) // the space doesn't grow
 	}
 }

@@ -606,6 +606,28 @@ func TestWriteBackEveryFewMinutes(t *testing.T) {
 	}
 }
 
+// The periodic write-back holds the sessions it found; one that ended
+// meanwhile isn't written back again (it once read the working copy while
+// the end removed it, and deleted the space's files).
+func TestNoWriteBackAfterTheEnd(t *testing.T) {
+	e := newEnv(t, nil)
+	s := e.open(t, "a.ipynb", "")
+	_ = e.attach(t, s.ID)
+	l := e.m.get(s.ID)
+	if l == nil {
+		t.Fatal("session not held")
+	}
+	if _, err := e.m.End(context.Background(), "alice", e.space, s.ID, "alice"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.sync(context.Background()); !errors.Is(err, ErrEnded) {
+		t.Fatalf("write-back after the end: %v", err)
+	}
+	if n := e.spaces.count(&e.spaces.synced, s.ID); n != 1 {
+		t.Fatalf("written back %d times, want once (at the end)", n)
+	}
+}
+
 func TestEndedElsewhereStopsHere(t *testing.T) {
 	e := newEnv(t, nil)
 	s := e.open(t, "a.ipynb", "")
