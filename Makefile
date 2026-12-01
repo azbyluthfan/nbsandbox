@@ -540,7 +540,7 @@ perf-fetcher-http: dev-data fetcher-image runner-image ## A fetcher for HTTP API
 	NBSANDBOX_CONNECTIONS_ENABLED=true NBSANDBOX_CONNECTIONS_ALLOWED=$(TEST_SOURCES_ALLOWED) $(COMPOSE) up -d --force-recreate nbsandboxd >/dev/null
 
 # The release the upgrade test starts from: the newest one (docs/releasing.md).
-UPGRADE_FROM ?= v0.5.0
+UPGRADE_FROM ?= v0.6.0
 
 .PHONY: test-upgrade
 test-upgrade: fetcher-image ## Upgrade from UPGRADE_FROM (the newest release, its published image) on the same volumes; checks the data survives (stops the dev stack, keeps its data)
