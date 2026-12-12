@@ -1,0 +1,32 @@
+# gRPC
+
+The same API is served over gRPC, gRPC-Web and the Connect protocol, on the same port as REST: [api/proto/nbsandbox/v1/nbsandbox.proto](../../api/proto/nbsandbox/v1/nbsandbox.proto). Six services, one RPC per REST operation, with the same names as the scopes table uses:
+
+| Service | RPCs |
+|---|---|
+| `SpaceService` | `CreateSpace`, `ListSpaces`, `GetSpace`, `UpdateSpace`, `DeleteSpace`, `UploadFiles` (client stream), `ListFiles`, `GetFile` (server stream), `PutFile` (client stream), `MoveFile`, `DeleteFile`, `CreateFolder`, `GetSpacePackages`, `BuildSpacePackages` |
+| `FunctionService` | `ListFunctions`, `GetFunction`, `DeleteFunction`, `PublishFunction`, `GetFunctionVersion`, `GetFunctionContract`, `InvokeFunction` (with `wait_seconds`), `InvokeFunctionStream` (server stream) |
+| `AdminService` | `AdminListSpaces`, `AdminUpdateSpace`, `AdminDeleteSpace`, `AdminListRuns`, `AdminCancelRun`, `AdminGetDrain`, `AdminSetDrain`, `AdminListAudit`, `AdminListSessions`, `AdminEndSession` |
+| `ConnectionService` | `CreateConnection`, `ListConnections`, `GetConnection`, `UpdateConnection`, `DeleteConnection`, `GetSpaceConnections`, `SetSpaceConnections` |
+| `SessionService` | `OpenSession`, `ListSessions`, `GetSession`, `EndSession`, `InterruptSession`, `RestartSession`, `SyncSession`, `SessionChannel` (bidirectional stream: the WebSocket's messages; the first request names the session) |
+| `RunService` | `GetRuntime`, `CreateRun`, `ListRuns`, `GetRun`, `CancelRun`, `GetRunResult` (with `wait_seconds`), `FollowRunResult` (server stream: items, then the result), `DeleteRun`, `GetRunNotebook`, `GetRunHTML`, `GetRunLog`, `GetArtifact` (server streams), `ListArtifacts`, `PromoteArtifact`, `FollowRunLog`, `FollowRunEvents`, `FollowSpaceEvents` (server streams) |
+
+- **Same data.** Every message has the fields of its REST JSON twin, with the same names. Parameters and outputs are `google.protobuf.Value`, times are `Timestamp`.
+- **Same auth.** Send the same `authorization` metadata as the REST header (`Bearer <token>` or `Basic …`). Each RPC needs the same scope as its REST twin.
+- **Errors map by meaning:**
+
+  | gRPC code | REST status |
+  |---|---|
+  | `UNAUTHENTICATED` | 401 |
+  | `PERMISSION_DENIED` | 403 |
+  | `INVALID_ARGUMENT` | 400 |
+  | `NOT_FOUND` | 404 |
+  | `ALREADY_EXISTS` | 409, the path exists |
+  | `FAILED_PRECONDITION` | other 409s, 412, 428, 422 (`packages_failed` included) |
+  | `RESOURCE_EXHAUSTED` | 413; 429, with `retry-after` in the metadata |
+  | `UNAVAILABLE` | 503, or the server is shutting down |
+- **Waiting.** `GetRunResult` and `InvokeFunction` answer `RunOrResult`: the `result` once the run has finished, otherwise the `run` as it is now. `wait_seconds` (at most 60) waits for the result first.
+- **Streams resume** like their SSE twins: `after` takes the last line number or event `seq` you received.
+- **Plain gRPC needs HTTP/2.** nbsandboxd accepts it without TLS (h2c), for a proxy in front that terminates TLS. Caddy forwards it with `transport http { versions h2c }`.
+
+Go clients can import the generated package `github.com/azbyluthfan/nbsandbox/gen/nbsandbox/v1/nbsandboxv1connect`; [examples/go/grpcclient](../../examples/go/grpcclient/main.go) runs a notebook with it. For other languages, generate from the `.proto` file. `make proto` regenerates the Go code.
