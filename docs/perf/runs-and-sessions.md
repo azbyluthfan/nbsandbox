@@ -1,6 +1,6 @@
 # Performance
 
-Measured numbers behind the capacity guidance in [operate/monitoring.md](../operate/monitoring.md#capacity) and the tolerances of the tests. Most come from the integration suite, so `make report`, `make report-linux` and `make report-k8s` measure them again; the isolation reports have each run's figures. gVisor's costs are in [isolation/gvisor.md](../isolation/gvisor.md#results).
+Measured numbers behind the capacity guidance in [operate/capacity.md](../operate/capacity.md) and the tolerances of the tests. Most come from the integration suite, so `make report`, `make report-linux` and `make report-k8s` measure them again; the isolation reports have each run's figures. gVisor's costs are in [isolation/gvisor.md](../isolation/gvisor.md#results).
 
 ## Starting a run
 

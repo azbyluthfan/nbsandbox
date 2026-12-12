@@ -33,7 +33,7 @@ Each endpoint needs one scope (listed per operation in [api/openapi.yaml](../../
 | `nbsandbox.files.write` | upload, edit, move and delete files and folders; promote artifacts |
 | `nbsandbox.runs` | start, cancel and delete runs; build a space's packages |
 | `nbsandbox.sessions` | open, use and end interactive sessions (since 0.6; before, `nbsandbox.runs` allowed them). A token can open sessions without being able to start runs, or the other way round |
-| `nbsandbox.size.<name>` | start runs and call functions with the size `<name>`, one of `limits.sizes` other than the default ([operate/monitoring.md](../operate/monitoring.md#run-sizes)); the default size needs none |
+| `nbsandbox.size.<name>` | start runs and call functions with the size `<name>`, one of `limits.sizes` other than the default ([operate/capacity.md](../operate/capacity.md#run-sizes)); the default size needs none |
 | `nbsandbox.functions.invoke` | call functions |
 | `nbsandbox.functions.publish` | publish and delete functions |
 | `nbsandbox.connections` | create, change and delete your connections (data sources), and bind them to your spaces; reading them, never their secrets, needs `nbsandbox.read` |
@@ -152,8 +152,8 @@ An operator holding `nbsandbox.admin` (an app role on a service account, or a ba
 | `DELETE /v1/admin/spaces/{id}` | delete a space of someone removed from the provider |
 | `GET /v1/admin/runs?status=&owner=&space=` | every owner's runs, with the owner (metadata only: no results or outputs) |
 | `POST /v1/admin/runs/{run_id}/cancel` `{"reason": "..."}` | stop any run; its owner sees who and why |
-| `GET` / `PUT /v1/admin/drain` `{"draining": true, "reason": "..."}` | drain the workers before maintenance: no queued run starts, running ones finish, new ones queue ([operate/monitoring.md](../operate/monitoring.md#upgrade)) |
-| `GET /v1/admin/audit?actor=&space=&action=&since=&until=` | the audit log ([operate/monitoring.md](../operate/monitoring.md#audit-log)) |
+| `GET` / `PUT /v1/admin/drain` `{"draining": true, "reason": "..."}` | drain the workers before maintenance: no queued run starts, running ones finish, new ones queue ([operate/upgrade.md](../operate/upgrade.md)) |
+| `GET /v1/admin/audit?actor=&space=&action=&since=&until=` | the audit log ([operate/audit-log.md](../operate/audit-log.md)) |
 
 The same operations are in gRPC's `AdminService`. Every one of them, reads included, is in the audit log with the administrator's ID.
 

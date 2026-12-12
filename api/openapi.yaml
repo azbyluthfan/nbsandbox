@@ -493,7 +493,7 @@ paths:
       summary: The audit log, newest first (administrators)
       description: |
         Every change, download and administrative operation, refused ones
-        included (docs/operate/monitoring.md#audit-log). Reading it is recorded too.
+        included (docs/operate/audit-log.md). Reading it is recorded too.
       parameters:
         - { name: actor, in: query, required: false, description: A caller ID, schema: { type: string } }
         - { name: space, in: query, required: false, schema: { type: string } }

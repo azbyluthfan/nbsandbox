@@ -92,7 +92,7 @@ for i, region in enumerate(regions):
 Each run starts in a **fresh container** from the server's runner image:
 - **No network.** Packages can't be installed at run time; a space's `requirements.txt` can add them before it, when the operator has turned that on ([packages.md](packages.md)). Databases, object storage and HTTP APIs are reached through the space's connections, by name, when the operator has turned them on ([connect/overview.md](../connect/overview.md)).
 - **Only its own space's files**, at `/space`, its working directory: a copy taken when the run starts (read-only for function calls, or when the run asks for it). A run that can write the space has its changes written back when it ends; a file you edited meanwhile keeps your edit, and the run's version is kept beside it (`name.conflict-<run>.ext`). See [api/overview.md](../api/overview.md#3-edit-a-file-without-overwriting-someone-elses-changes). Its outputs go to `/run`, its own folder: other runs and published functions don't exist inside. The rest of the file system is read-only, except `/tmp`.
-- **Limits** (defaults; see `GET /v1/runtime` for this server's). An operator can offer **sizes** (say small and large): a run names one with `"size"`, and gets its limits ([operate/monitoring.md](../operate/monitoring.md#run-sizes)). Without one it gets the default size.
+- **Limits** (defaults; see `GET /v1/runtime` for this server's). An operator can offer **sizes** (say small and large): a run names one with `"size"`, and gets its limits ([operate/capacity.md](../operate/capacity.md#run-sizes)). Without one it gets the default size.
 
 | Resource | Limit | When exceeded |
 |---|---|---|
@@ -114,7 +114,7 @@ curl -s -u "$NBSANDBOX_USER:$NBSANDBOX_PASSWORD" "$NBSANDBOX_URL/v1/runtime"
 
 When you start a run, nbsandbox reads the notebook's imports and the space's `requirements.txt`, if there is one, and reports packages the image doesn't have in `dependency_warnings`. The run still starts, and probably fails with `ModuleNotFoundError` (`error_kind: missing_package`). An operator can set `runs.dependency_check: reject` to refuse such runs with `422` instead.
 
-If the operator has turned on custom packages, `requirements.txt` does more: its packages are installed once into a package set, and the space's runs import them ([packages.md](packages.md)). The first run after it changes waits while they are built. Otherwise, ask the operator to add the package to the runner image ([operate/monitoring.md](../operate/monitoring.md#runner-image)).
+If the operator has turned on custom packages, `requirements.txt` does more: its packages are installed once into a package set, and the space's runs import them ([packages.md](packages.md)). The first run after it changes waits while they are built. Otherwise, ask the operator to add the package to the runner image ([operate/upgrade.md](../operate/upgrade.md#runner-image)).
 
 ## Results
 

@@ -14,7 +14,7 @@ Run Jupyter notebooks headless, each in its own isolated sandbox, with live logs
 - **A space's own packages:** a `requirements.txt` is built once into a package set the space's runs import, with no network in the runs ([docs/use/packages.md](docs/use/packages.md)).
 - **Data where it lives:** notebooks query PostgreSQL, MySQL, SQL Server and S3-compatible storage by names their space defines (`nbsandbox.sql("SELECT … FROM crm.orders")`), and call HTTP APIs (`nbsandbox.http("events").get("orders")`), per environment (dev, prod), never seeing a host or a password: a fetcher of the run's own reads for it and adds the credentials ([docs/connect/overview.md](docs/connect/overview.md)).
 - **Shared spaces:** a space's creator grants others `read`, `write` or `owner`; every member sees the space's runs, and each reads data with their own connections under the space's names ([docs/use/sharing.md](docs/use/sharing.md)).
-- **For operators:** an audit log of every change and download, administrators who can list and stop any run, and draining before maintenance ([docs/operate/monitoring.md](docs/operate/monitoring.md#audit-log)).
+- **For operators:** an audit log of every change and download, administrators who can list and stop any run, and draining before maintenance ([docs/operate/audit-log.md](docs/operate/audit-log.md)).
 
 Every run executes in a **fresh, locked-down container or Pod**. Code in one space can't see another space's files, processes or memory, can't reach the network, and can't use up another run's resources. An automated test suite checks each of these and writes a report: Docker ([report](docs/isolation/isolation-report.md)), Linux with Docker Engine with `runc` and gVisor side by side ([report](docs/isolation/isolation-report-linux.md)), and Kubernetes ([report](docs/isolation/isolation-report-kubernetes.md)).
 
@@ -87,7 +87,7 @@ Stop with `make down`. `make report` runs the isolation suite on your machine an
 | Several machines without Kubernetes | [docs/deploy/scaling.md](docs/deploy/scaling.md) |
 | Stronger isolation with gVisor | [docs/isolation/gvisor.md](docs/isolation/gvisor.md) |
 | Sign-in with your identity provider (OpenID Connect) | [docs/auth/overview.md](docs/auth/overview.md) |
-| Monitoring, backups, upgrades, runbooks | [docs/operate/monitoring.md](docs/operate/monitoring.md) |
+| Monitoring, backups, upgrades, runbooks | [docs/operate/README.md](docs/operate/README.md) |
 | More Python packages for a space (`requirements.txt`) | [docs/use/packages.md](docs/use/packages.md) |
 | Reading databases and object storage (connections, Vault) | [docs/connect/overview.md](docs/connect/overview.md) |
 
@@ -117,7 +117,7 @@ Read [docs/security/threat-model.md](docs/security/threat-model.md) before deplo
 | [docs/auth/overview.md](docs/auth/overview.md) | Authentication: tokens from your identity provider, scopes, quotas, administration |
 | [examples/](examples/) | Complete clients (Python, Go) that run a notebook and call a function |
 | [docs/deploy/docker.md](docs/deploy/docker.md), [docs/deploy/kubernetes.md](docs/deploy/kubernetes.md), [docs/deploy/scaling.md](docs/deploy/scaling.md), [docs/isolation/gvisor.md](docs/isolation/gvisor.md) | Installing it |
-| [docs/operate/monitoring.md](docs/operate/monitoring.md) | Running it: monitoring, backups, upgrades, runbooks |
+| [docs/operate/README.md](docs/operate/README.md) | Running it: monitoring, backups, upgrades, runbooks |
 | [docs/isolation/isolation-report.md](docs/isolation/isolation-report.md), [docs/isolation/isolation-report-linux.md](docs/isolation/isolation-report-linux.md), [docs/isolation/isolation-report-kubernetes.md](docs/isolation/isolation-report-kubernetes.md) | What the isolation tests found; [docs/deploy/check-deployment.md](docs/deploy/check-deployment.md) produces the same report for your own deployment |
 | [docs/security/threat-model.md](docs/security/threat-model.md), [docs/security/review.md](docs/security/review.md) | What nbsandbox protects against, and the latest security review |
 | [docs/perf/runs-and-sessions.md](docs/perf/runs-and-sessions.md) | Performance measurements and soak tests |
