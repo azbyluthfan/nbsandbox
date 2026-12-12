@@ -4,6 +4,18 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 
 ## [Unreleased]
 
+### Upgrading from 0.6.0
+
+- **Workers on Docker with sizes may start fewer large runs at once.** A worker now counts its runs' memory, by default `runs.concurrency` runs of the default size (and at least the largest size). If you sized hosts for `runs.concurrency` runs of the largest size, set `runs.worker_memory` to that to keep the old behaviour. Without sizes, and on Kubernetes, nothing changes.
+
+### Changed
+
+- **A worker on Docker starts runs by their memory:** `runs.worker_memory` (`NBSANDBOX_RUN_WORKER_MEMORY`) is the memory a worker's runs have together, each counted at its size's limit; a run starts when its size fits, and `runs.concurrency` still bounds the number. Runs start in queue order, so a large run is never passed over by smaller ones behind it. Sessions and fetchers aren't counted ([operations.md](docs/operations.md#run-sizes)).
+
+### Not yet
+
+- **CPUs aren't counted** when a worker on Docker starts runs: a run's CPUs are a cap, so runs that share cores run slower.
+
 ## [0.6.0] - 2026-11-30
 
 ### Upgrading from 0.5.0
