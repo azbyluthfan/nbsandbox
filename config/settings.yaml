@@ -177,7 +177,7 @@ shutdown_grace: 60s                 # wait for active runs on SIGTERM
 ui:
   enabled: false                    # NBSANDBOX_UI_ENABLED
   listen: 127.0.0.1:8090            # NBSANDBOX_UI_LISTEN; must differ from listen
-  auth: none                        # NBSANDBOX_UI_AUTH: how people sign in (docs/auth/overview.md#signing-in-to-the-web-ui):
+  auth: none                        # NBSANDBOX_UI_AUTH: how people sign in (docs/auth/web-ui-sign-in.md):
                                     #   none:  pick any users.yaml user, no password (development; loopback only)
                                     #   basic: a sign-in form against users.yaml
                                     #   oidc:  the identity provider in auth.oidc

@@ -21,7 +21,7 @@ A patch release with two fixes (Kubernetes runs copied their files slowly; Go 1.
 
 - **Check your deployment:** `nbsandbox-report check` produces the isolation report for any running deployment, Docker or Kubernetes ([deploy/check-deployment.md](docs/deploy/check-deployment.md)). Kubernetes 1.34 to 1.37 are supported, the ends tested weekly.
 - **MCP server for AI agents** (`nbsandbox-mcp`): agents write, run and read notebooks as their user ([api/mcp.md](docs/api/mcp.md)).
-- **Keycloak, end to end:** user tokens, scopes, audience and token exchange against a real Keycloak, weekly ([auth/overview.md](docs/auth/overview.md#keycloak)).
+- **Keycloak, end to end:** user tokens, scopes, audience and token exchange against a real Keycloak, weekly ([auth/identity-providers.md](docs/auth/identity-providers.md#keycloak)).
 
 ## Released in v0.1.2
 
@@ -34,10 +34,10 @@ A patch release with two fixes (tornado 6.6.1 in the runner image; gVisor instal
 
 Security and operations for real deployments, and a space's own packages. The [CHANGELOG](CHANGELOG.md) has the details and upgrade notes:
 
-- **Token revocation and login rate limiting:** introspection (RFC 7662) for tokens revoked at the provider, and a limit on failed basic-auth sign-ins per username and per client address ([auth/overview.md](docs/auth/overview.md#revoked-tokens)).
+- **Token revocation and login rate limiting:** introspection (RFC 7662) for tokens revoked at the provider, and a limit on failed basic-auth sign-ins per username and per client address ([auth/limits.md](docs/auth/limits.md#revoked-tokens)).
 - **Custom packages per space (Docker):** a space's `requirements.txt` is built once into a package set its runs import; runs keep no network; published functions keep their exact versions ([use/packages.md](docs/use/packages.md)). Kubernetes is next.
 - **Audit log and admin operations:** who did what, when and from where, for every change, download and administrative operation; administrators list and stop any run, and drain the workers before maintenance ([operate/audit-log.md](docs/operate/audit-log.md)).
-- **Web UI login:** the editor is usable beyond one's own machine. Users sign in with the identity provider (or `users.yaml`) and are the same caller as through the API; server-side sessions; served at the domain's root by Caddy or the Ingress ([auth/overview.md](docs/auth/overview.md#signing-in-to-the-web-ui)).
+- **Web UI login:** the editor is usable beyond one's own machine. Users sign in with the identity provider (or `users.yaml`) and are the same caller as through the API; server-side sessions; served at the domain's root by Caddy or the Ingress ([auth/web-ui-sign-in.md](docs/auth/web-ui-sign-in.md)).
 
 ## Released in v0.2.1
 
@@ -78,7 +78,7 @@ For a backend that runs notebooks on its users' behalf: it creates its users' sp
 
 - **A user's credential for one run:** an `http` connection can take its credential per run or session (a user's short-lived token): sealed until the run ends, never in the run; a run whose credential would expire before its time limit fails before any code runs; an open session's credential can be replaced on Kubernetes ([connect/per-run-credentials.md](docs/connect/per-run-credentials.md)).
 - **The operator's connections:** defined once in settings, URL pinned, no stored secret; spaces declare a name as one.
-- **Run limits:** runs queued or running per space creator, and function calls per caller, refused with `429` over them ([auth/overview.md](docs/auth/overview.md#quotas-per-owner)).
+- **Run limits:** runs queued or running per space creator, and function calls per caller, refused with `429` over them ([auth/limits.md](docs/auth/limits.md#quotas-per-owner)).
 - **A scope for sessions:** `nbsandbox.sessions`, apart from `nbsandbox.runs` (a breaking change).
 - **Creating spaces for automation:** an `Idempotency-Key`, and members granted in the same call.
 - **Usage for sessions:** CPU seconds and peak memory, and a list of ended sessions to collect ([use/sessions.md](docs/use/sessions.md#usage)).

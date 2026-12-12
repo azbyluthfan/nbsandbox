@@ -6,7 +6,7 @@ The example is a small sales analysis: [sales_report.ipynb](../../examples/noteb
 
 ## Part 1: the web editor
 
-The web UI ships with nbsandboxd. With `make up` it runs on http://127.0.0.1:8090 without sign-in: it acts as whichever user you pick. A deployment serves it with sign-in instead ([auth/overview.md](../auth/overview.md#signing-in-to-the-web-ui)), and the user picker becomes the signed-in user's name and **Sign out**. Everything it does goes through the same API as any client.
+The web UI ships with nbsandboxd. With `make up` it runs on http://127.0.0.1:8090 without sign-in: it acts as whichever user you pick. A deployment serves it with sign-in instead ([auth/web-ui-sign-in.md](../auth/web-ui-sign-in.md)), and the user picker becomes the signed-in user's name and **Sign out**. Everything it does goes through the same API as any client.
 
 ### 1. Spaces
 
