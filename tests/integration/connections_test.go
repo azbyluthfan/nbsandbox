@@ -99,17 +99,19 @@ func sources(t *testing.T) {
 		_, _ = runDocker("rm", "-fv", srcPG, srcS3, srcMySQL, srcMSSQL)
 		docker(t, "run", "-d", "--name", srcMySQL, "--network", sourcesNet(), "-e", "MYSQL_ROOT_PASSWORD=owner-pw", "-e", "MYSQL_DATABASE=crm",
 			"mysql:8.4@sha256:8c233bad33d520a7aae1c1e619c3a9775f4a1ba2d463d692fada04ec7f40be00")
-		// SQL Server publishes amd64 images only (emulated on arm64 hosts).
-		if withSQLServer {
-			docker(t, "run", "-d", "--name", srcMSSQL, "--network", sourcesNet(), "--platform", "linux/amd64",
-				"-e", "ACCEPT_EULA=Y", "-e", "MSSQL_SA_PASSWORD="+mssqlSA,
-				"mcr.microsoft.com/mssql/server:2022-latest@sha256:4525e3efac9f3e241cb003bb2ff2a82818b502f37e12049d788b1a9fa7e13b7f")
-		}
 		docker(t, "run", "-d", "--name", srcPG, "--network", sourcesNet(), "-e", "POSTGRES_PASSWORD=owner-pw", "-e", "POSTGRES_DB=crm",
 			"postgres:17-alpine@sha256:3540c0362c809df084ffac0ae69fe794515f9de92692f02178bcdce0ef0302ac")
 		docker(t, "run", "-d", "--name", srcS3, "--network", sourcesNet(), "-p", "127.0.0.1::9000",
 			"-e", "RUSTFS_ACCESS_KEY=reader", "-e", "RUSTFS_SECRET_KEY="+s3Secret,
 			"rustfs/rustfs:1.0.4@sha256:ed9210d6411d77ffceb70d94b964a3cb7d225983368bc25bebe01e995293dcc2")
+		// SQL Server publishes amd64 images only (emulated on arm64 hosts). Last,
+		// so a pull that fails leaves the other sources ready. A CU tag, not
+		// 2022-latest: Microsoft deletes the digests that tag moves away from.
+		if withSQLServer {
+			docker(t, "run", "-d", "--name", srcMSSQL, "--network", sourcesNet(), "--platform", "linux/amd64",
+				"-e", "ACCEPT_EULA=Y", "-e", "MSSQL_SA_PASSWORD="+mssqlSA,
+				"mcr.microsoft.com/mssql/server:2022-CU27-GDR2-ubuntu-22.04@sha256:11927f5edc5122658e90b3a80ee36e8aef779310bf771415c1d89271859c73fd")
+		}
 		// The database: orders the role may read, a table it may not.
 		deadline := time.Now().Add(60 * time.Second)
 		for {
@@ -128,7 +130,7 @@ func sources(t *testing.T) {
 			}
 			time.Sleep(time.Second)
 		}
-		// MySQL and SQL Server: the same orders, and a role that may read only them.
+		// MySQL and SQL Server (last, below): the same orders, and a role that may read only them.
 		// Over TCP: while it initialises, MySQL runs a temporary server on its
 		// socket only, and what it is given is lost when the real one starts.
 		retry(t, "source MySQL", 180*time.Second, func() (string, error) {
@@ -142,21 +144,6 @@ func sources(t *testing.T) {
 				CREATE USER 'reader'@'%' IDENTIFIED BY '`+readerPass+`';
 				GRANT SELECT ON crm.orders TO 'reader'@'%';`)
 		})
-		sqlcmd := func(db, q string) (string, error) {
-			return runDocker("exec", srcMSSQL, "/opt/mssql-tools18/bin/sqlcmd", "-C", "-b", "-S", "localhost", "-U", "sa", "-P", mssqlSA, "-d", db, "-Q", q)
-		}
-		if withSQLServer {
-			retry(t, "source SQL Server", 180*time.Second, func() (string, error) { return sqlcmd("master", "CREATE DATABASE crm") })
-			retry(t, "source SQL Server tables", 30*time.Second, func() (string, error) {
-				return sqlcmd("crm", `CREATE TABLE orders (id int, region nvarchar(10), amount int);
-				INSERT INTO orders SELECT n, CASE WHEN n % 2 = 0 THEN 'eu' ELSE 'us' END, n
-				  FROM (SELECT TOP 1000 ROW_NUMBER() OVER (ORDER BY (SELECT 1)) AS n FROM sys.all_objects a CROSS JOIN sys.all_objects b) s;
-				CREATE TABLE payroll (name nvarchar(10), salary int);
-				CREATE LOGIN reader WITH PASSWORD = '`+readerPass+`', CHECK_POLICY = OFF;
-				CREATE USER reader FOR LOGIN reader;
-				GRANT SELECT ON orders TO reader;`)
-			})
-		}
 		// The object store: a CSV in the bound bucket, another bucket beside it.
 		port := strings.TrimPrefix(docker(t, "port", srcS3, "9000/tcp"), "127.0.0.1:")
 		for bucket, obj := range map[string][2]string{
@@ -179,6 +166,21 @@ func sources(t *testing.T) {
 			if err := st.Put(context.Background(), obj[0], strings.NewReader(obj[1]), int64(len(obj[1]))); err != nil {
 				t.Fatalf("s3 object: %v", err)
 			}
+		}
+		sqlcmd := func(db, q string) (string, error) {
+			return runDocker("exec", srcMSSQL, "/opt/mssql-tools18/bin/sqlcmd", "-C", "-b", "-S", "localhost", "-U", "sa", "-P", mssqlSA, "-d", db, "-Q", q)
+		}
+		if withSQLServer {
+			retry(t, "source SQL Server", 180*time.Second, func() (string, error) { return sqlcmd("master", "CREATE DATABASE crm") })
+			retry(t, "source SQL Server tables", 30*time.Second, func() (string, error) {
+				return sqlcmd("crm", `CREATE TABLE orders (id int, region nvarchar(10), amount int);
+				INSERT INTO orders SELECT n, CASE WHEN n % 2 = 0 THEN 'eu' ELSE 'us' END, n
+				  FROM (SELECT TOP 1000 ROW_NUMBER() OVER (ORDER BY (SELECT 1)) AS n FROM sys.all_objects a CROSS JOIN sys.all_objects b) s;
+				CREATE TABLE payroll (name nvarchar(10), salary int);
+				CREATE LOGIN reader WITH PASSWORD = '`+readerPass+`', CHECK_POLICY = OFF;
+				CREATE USER reader FOR LOGIN reader;
+				GRANT SELECT ON orders TO reader;`)
+			})
 		}
 	})
 }

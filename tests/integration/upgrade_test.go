@@ -143,8 +143,10 @@ nbsandbox.output({"rows": len(rows), "total": sum(int(r["n"]) for r in rows)})`)
 func upgradeBefore(t *testing.T) upgradeState {
 	st := upgradeState{Data: upgradeData}
 	v := schemaVersions(t)
-	if len(v) == 0 || v[len(v)-1] >= latestMigration(t) {
-		t.Fatalf("the earlier release's schema is %v; this checkout's latest migration is %d: nothing to upgrade", v, latestMigration(t))
+	// The same schema is an upgrade too (right after a release, until the next
+	// migration): the new code must still find everything on it.
+	if len(v) == 0 || v[len(v)-1] > latestMigration(t) {
+		t.Fatalf("the earlier release's schema is %v, newer than this checkout's latest migration %d", v, latestMigration(t))
 	}
 	st.Schema = v[len(v)-1]
 	st.Kept = keptSpace(t, "alice", "upgrade-kept")
