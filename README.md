@@ -106,7 +106,7 @@ Read [docs/security/threat-model.md](docs/security/threat-model.md) before deplo
 | Document | For |
 |---|---|
 | [docs/start/tour.md](docs/start/tour.md) | A guided tour, screen by screen |
-| [docs/use/spaces-and-files.md](docs/use/spaces-and-files.md) | People running notebooks: spaces, files, parameters, statuses, logs, the editor |
+| [docs/use/README.md](docs/use/README.md) | People running notebooks: spaces, files, parameters, statuses, logs, the editor |
 | [docs/api/functions.md](docs/api/functions.md) | Calling a notebook from your service: contracts, publishing, invoking, streamed output |
 | [docs/use/sessions.md](docs/use/sessions.md) | Interactive sessions: a notebook's live kernel, in the editor or through the API |
 | [docs/use/packages.md](docs/use/packages.md) | A space's own Python packages (`requirements.txt`) |

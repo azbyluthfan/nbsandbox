@@ -143,7 +143,7 @@ To check the running production deployment itself, through its API and without a
 ## Next
 
 - **Operations:** monitoring, backups, upgrades and runbooks are in [operate/README.md](../operate/README.md).
-- **Using nbsandbox:** see [use/spaces-and-files.md](../use/spaces-and-files.md).
+- **Using nbsandbox:** see [use/README.md](../use/README.md).
 - **gVisor**, for stronger isolation: install `runsc` and set `docker.runtime: runsc` ([isolation/gvisor.md](../isolation/gvisor.md)). It costs about a second more per run and slower small-file work, and passes the same isolation report.
 
 ## Not for production

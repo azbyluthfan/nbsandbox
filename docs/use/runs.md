@@ -1,0 +1,63 @@
+# Runs
+
+The examples use `scripts/nbsandbox.sh`, set up as in [Using nbsandbox](README.md).
+
+```bash
+RUN=$(scripts/nbsandbox.sh runs start "$ID" forecast.ipynb '{"region":"EU","months":6}' | sed 's/.*"id":"\([^"]*\)".*/\1/')
+scripts/nbsandbox.sh runs follow "$ID" "$RUN"
+```
+
+**Parameters** are injected by [papermill](https://papermill.readthedocs.io/): tag a cell `parameters` in your notebook with the defaults. The values you send are added in a new cell after it. Names must be Python identifiers; values can be any JSON (strings, numbers, booleans, `null`, nested objects and arrays), at most 32 levels deep and 1 MiB in total by default (`runs.max_parameters`). `nbsandbox.parameters()` returns them exactly as sent.
+
+**Snapshot:** a run executes the notebook **as it was when you started it**. Editing the file afterwards doesn't change a queued or running run.
+
+**Returning a value:** call `nbsandbox.output(value)` in the notebook. When the run succeeds, `GET .../runs/{id}/result` returns it. For publishing a notebook as a function other services call, see [api/functions.md](../api/functions.md).
+
+**Returning items as they're ready:** instead of one value, a notebook can stream its output with `nbsandbox.emit(item)`, one call per item. Callers following the result get each item at once (see [api.md §6](../api/runs.md#6-follow-progress-which-stream-to-use)), and the result's `output` is the list of items. A notebook either returns one value or streams items, never both (calling the other one raises in that cell). If it fails part-way, the items it sent are kept in the result, marked partial. Items convert like `nbsandbox.output`, at most 64 KiB each and 1,000 per run.
+
+**Progress:** `nbsandbox.progress(0.4, "3 of 8 regions")` tells callers watching (`?include=progress`) how far along it is. It never changes the result.
+
+```python
+import nbsandbox
+
+for i, region in enumerate(regions):
+    nbsandbox.emit({"region": region, "total": summarise(region)}, total=len(regions))
+    nbsandbox.progress((i + 1) / len(regions), f"{i + 1} of {len(regions)} regions")
+```
+
+**Queue:** runs wait in a first-in, first-out queue. The server runs a fixed number at a time (`runs.concurrency`, 2 by default). A space has **one active run that can change its files at a time**: starting another while one is queued or running gives `409`. Runs started with `"space": "read-only"`, and function calls, see the files read-only and can run alongside. `queue_position` says where a queued run is (1 = next).
+
+**Retrying safely:** send an `Idempotency-Key` header. Repeating the same request with the same key within 24 hours returns the original run instead of starting a second one.
+
+**Cancel:** `scripts/nbsandbox.sh runs cancel "$ID" "$RUN"`. The kernel gets 5 seconds to stop, then it's killed. An optional body `{"reason": "..."}` is recorded with the result, along with who cancelled.
+
+**Waiting for the end:** `GET .../runs/{id}/result?wait=30s` holds the request until the run finishes (at most 60 s). `GET .../runs/{id}/events` streams its status changes (Server-Sent Events), and `GET .../spaces/{id}/events` streams those of every run in the space. See [api/functions-call.md](../api/functions-call.md#6-follow-status-server-sent-events).
+
+## What a run gets
+
+Each run starts in a **fresh container** from the server's runner image:
+- **No network.** Packages can't be installed at run time; a space's `requirements.txt` can add them before it, when the operator has turned that on ([packages.md](packages.md)). Databases, object storage and HTTP APIs are reached through the space's connections, by name, when the operator has turned them on ([connect/overview.md](../connect/overview.md)).
+- **Only its own space's files**, at `/space`, its working directory: a copy taken when the run starts (read-only for function calls, or when the run asks for it). A run that can write the space has its changes written back when it ends; a file you edited meanwhile keeps your edit, and the run's version is kept beside it (`name.conflict-<run>.ext`). See [api/spaces-and-files.md](../api/spaces-and-files.md#3-edit-a-file-without-overwriting-someone-elses-changes). Its outputs go to `/run`, its own folder: other runs and published functions don't exist inside. The rest of the file system is read-only, except `/tmp`.
+- **Limits** (defaults; see `GET /v1/runtime` for this server's). An operator can offer **sizes** (say small and large): a run names one with `"size"`, and gets its limits ([operate/capacity.md](../operate/capacity.md#run-sizes)). Without one it gets the default size.
+
+| Resource | Limit | When exceeded |
+|---|---|---|
+| Memory | 2 GiB, no swap | status `oom` |
+| `/tmp` | 256 MiB, **counts toward memory** | write error in your code; possibly `oom` |
+| CPU | 1 core | slower, never stopped |
+| Processes | 256 | `failed` with `error_kind: resource_pids` |
+| Time | 10 minutes | status `timeout` |
+| Runs queued or running | none, unless the operator sets `quotas.max_runs` (per space creator) or `max_calls` (per caller of functions) | refused when submitted: `429`, `quota_exceeded`; retry later |
+| Disk | the space's quota (500 MB), checked every few seconds | `failed` with `error_kind: resource_disk`; its changes to the space are not stored |
+
+## Packages
+
+The runner image has a fixed set of packages. `GET /v1/runtime` lists them with their versions, and the Python version:
+
+```bash
+curl -s -u "$NBSANDBOX_USER:$NBSANDBOX_PASSWORD" "$NBSANDBOX_URL/v1/runtime"
+```
+
+When you start a run, nbsandbox reads the notebook's imports and the space's `requirements.txt`, if there is one, and reports packages the image doesn't have in `dependency_warnings`. The run still starts, and probably fails with `ModuleNotFoundError` (`error_kind: missing_package`). An operator can set `runs.dependency_check: reject` to refuse such runs with `422` instead.
+
+If the operator has turned on custom packages, `requirements.txt` does more: its packages are installed once into a package set, and the space's runs import them ([packages.md](packages.md)). The first run after it changes waits while they are built. Otherwise, ask the operator to add the package to the runner image ([operate/upgrade.md](../operate/upgrade.md#runner-image)).
