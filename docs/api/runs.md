@@ -132,7 +132,7 @@ event: result
 data: {"run_id":"a93e…","status":"succeeded","items":3,"output":[{"region":"jakarta",…},…]}
 ```
 
-The items are exactly the list in the result's `output` (item *i* is `output[i-1]`), so a client can follow the stream, reconnect with `Last-Event-ID`, or read the JSON result afterwards, and deduplicate by run ID and index. A run that fails after sending items still has them: the result carries the `error` and `output` = the items so far, `"partial": true`. A notebook that returns one value sends just the `result` event. See [functions.md](functions.md#5-streamed-output).
+The items are exactly the list in the result's `output` (item *i* is `output[i-1]`), so a client can follow the stream, reconnect with `Last-Event-ID`, or read the JSON result afterwards, and deduplicate by run ID and index. A run that fails after sending items still has them: the result carries the `error` and `output` = the items so far, `"partial": true`. A notebook that returns one value sends just the `result` event. See [functions-call.md](functions-call.md#5-streamed-output).
 
 **What a run reports while it works,** with `?include=` (data: `RunEvent` in the spec):
 - **`progress`:** `nbsandbox.progress(fraction, message)`: `{"kind":"progress","fraction":0.4,"message":"3 of 8 regions"}`.
