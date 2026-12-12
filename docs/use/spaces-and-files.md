@@ -1,12 +1,12 @@
 # Using nbsandbox
 
-For people who run notebooks on an nbsandbox server. The examples use `curl` and the small client `scripts/nbsandbox.sh`. The full API is in [api.md](api.md).
+For people who run notebooks on an nbsandbox server. The examples use `curl` and the small client `scripts/nbsandbox.sh`. The full API is in [api/overview.md](../api/overview.md).
 
 ```bash
 export NBSANDBOX_URL=https://nbsandbox.example.com NBSANDBOX_USER=alice NBSANDBOX_PASSWORD=...
 ```
 
-The examples use basic auth, as on a development or small private server. Where nbsandbox signs people in with an identity provider, send `Authorization: Bearer <token>` instead of `-u` ([auth.md](auth.md)). Another user's spaces never show up: they answer `404`, as if they didn't exist.
+The examples use basic auth, as on a development or small private server. Where nbsandbox signs people in with an identity provider, send `Authorization: Bearer <token>` instead of `-u` ([auth/overview.md](../auth/overview.md)). Another user's spaces never show up: they answer `404`, as if they didn't exist.
 
 ## Spaces
 
@@ -65,9 +65,9 @@ scripts/nbsandbox.sh runs follow "$ID" "$RUN"
 
 **Snapshot:** a run executes the notebook **as it was when you started it**. Editing the file afterwards doesn't change a queued or running run.
 
-**Returning a value:** call `nbsandbox.output(value)` in the notebook. When the run succeeds, `GET .../runs/{id}/result` returns it. For publishing a notebook as a function other services call, see [functions.md](functions.md).
+**Returning a value:** call `nbsandbox.output(value)` in the notebook. When the run succeeds, `GET .../runs/{id}/result` returns it. For publishing a notebook as a function other services call, see [api/functions.md](../api/functions.md).
 
-**Returning items as they're ready:** instead of one value, a notebook can stream its output with `nbsandbox.emit(item)`, one call per item. Callers following the result get each item at once (see [api.md §6](api.md#6-follow-progress-which-stream-to-use)), and the result's `output` is the list of items. A notebook either returns one value or streams items, never both (calling the other one raises in that cell). If it fails part-way, the items it sent are kept in the result, marked partial. Items convert like `nbsandbox.output`, at most 64 KiB each and 1,000 per run.
+**Returning items as they're ready:** instead of one value, a notebook can stream its output with `nbsandbox.emit(item)`, one call per item. Callers following the result get each item at once (see [api.md §6](../api/overview.md#6-follow-progress-which-stream-to-use)), and the result's `output` is the list of items. A notebook either returns one value or streams items, never both (calling the other one raises in that cell). If it fails part-way, the items it sent are kept in the result, marked partial. Items convert like `nbsandbox.output`, at most 64 KiB each and 1,000 per run.
 
 **Progress:** `nbsandbox.progress(0.4, "3 of 8 regions")` tells callers watching (`?include=progress`) how far along it is. It never changes the result.
 
@@ -85,14 +85,14 @@ for i, region in enumerate(regions):
 
 **Cancel:** `scripts/nbsandbox.sh runs cancel "$ID" "$RUN"`. The kernel gets 5 seconds to stop, then it's killed. An optional body `{"reason": "..."}` is recorded with the result, along with who cancelled.
 
-**Waiting for the end:** `GET .../runs/{id}/result?wait=30s` holds the request until the run finishes (at most 60 s). `GET .../runs/{id}/events` streams its status changes (Server-Sent Events), and `GET .../spaces/{id}/events` streams those of every run in the space. See [functions.md](functions.md#6-follow-status-server-sent-events).
+**Waiting for the end:** `GET .../runs/{id}/result?wait=30s` holds the request until the run finishes (at most 60 s). `GET .../runs/{id}/events` streams its status changes (Server-Sent Events), and `GET .../spaces/{id}/events` streams those of every run in the space. See [api/functions.md](../api/functions.md#6-follow-status-server-sent-events).
 
 ### What a run gets
 
 Each run starts in a **fresh container** from the server's runner image:
-- **No network.** Packages can't be installed at run time; a space's `requirements.txt` can add them before it, when the operator has turned that on ([packages.md](packages.md)). Databases, object storage and HTTP APIs are reached through the space's connections, by name, when the operator has turned them on ([connections.md](connections.md)).
-- **Only its own space's files**, at `/space`, its working directory: a copy taken when the run starts (read-only for function calls, or when the run asks for it). A run that can write the space has its changes written back when it ends; a file you edited meanwhile keeps your edit, and the run's version is kept beside it (`name.conflict-<run>.ext`). See [api.md](api.md#3-edit-a-file-without-overwriting-someone-elses-changes). Its outputs go to `/run`, its own folder: other runs and published functions don't exist inside. The rest of the file system is read-only, except `/tmp`.
-- **Limits** (defaults; see `GET /v1/runtime` for this server's). An operator can offer **sizes** (say small and large): a run names one with `"size"`, and gets its limits ([operations.md](operations.md#run-sizes)). Without one it gets the default size.
+- **No network.** Packages can't be installed at run time; a space's `requirements.txt` can add them before it, when the operator has turned that on ([packages.md](packages.md)). Databases, object storage and HTTP APIs are reached through the space's connections, by name, when the operator has turned them on ([connect/overview.md](../connect/overview.md)).
+- **Only its own space's files**, at `/space`, its working directory: a copy taken when the run starts (read-only for function calls, or when the run asks for it). A run that can write the space has its changes written back when it ends; a file you edited meanwhile keeps your edit, and the run's version is kept beside it (`name.conflict-<run>.ext`). See [api/overview.md](../api/overview.md#3-edit-a-file-without-overwriting-someone-elses-changes). Its outputs go to `/run`, its own folder: other runs and published functions don't exist inside. The rest of the file system is read-only, except `/tmp`.
+- **Limits** (defaults; see `GET /v1/runtime` for this server's). An operator can offer **sizes** (say small and large): a run names one with `"size"`, and gets its limits ([operate/monitoring.md](../operate/monitoring.md#run-sizes)). Without one it gets the default size.
 
 | Resource | Limit | When exceeded |
 |---|---|---|
@@ -114,7 +114,7 @@ curl -s -u "$NBSANDBOX_USER:$NBSANDBOX_PASSWORD" "$NBSANDBOX_URL/v1/runtime"
 
 When you start a run, nbsandbox reads the notebook's imports and the space's `requirements.txt`, if there is one, and reports packages the image doesn't have in `dependency_warnings`. The run still starts, and probably fails with `ModuleNotFoundError` (`error_kind: missing_package`). An operator can set `runs.dependency_check: reject` to refuse such runs with `422` instead.
 
-If the operator has turned on custom packages, `requirements.txt` does more: its packages are installed once into a package set, and the space's runs import them ([packages.md](packages.md)). The first run after it changes waits while they are built. Otherwise, ask the operator to add the package to the runner image ([operations.md](operations.md#runner-image)).
+If the operator has turned on custom packages, `requirements.txt` does more: its packages are installed once into a package set, and the space's runs import them ([packages.md](packages.md)). The first run after it changes waits while they are built. Otherwise, ask the operator to add the package to the runner image ([operate/monitoring.md](../operate/monitoring.md#runner-image)).
 
 ## Results
 
@@ -174,4 +174,4 @@ What it can do:
 - **See the workers:** **Compute** lists the workers that run notebooks and sessions, what each runs on, and how many runs and sessions each holds of what it can take. A run's page names its worker and charts its memory (against its limit), CPU and disk writes, live while it runs and kept afterwards; **Compute** shows what each worker's runs and sessions use now. Administrators also see whose runs and sessions are on each worker.
 
 
-A deployment that turns it on serves it at its own address: you sign in with your organisation's account (or a nbsandbox username and password) and see your own spaces and those shared with you, the same ones the API and your applications use. **Sign out** is at the top right. On a developer's machine (`make up`) it runs without sign-in at `http://127.0.0.1:8090`, where you pick a user. [tour.md](tour.md) shows each screen.
+A deployment that turns it on serves it at its own address: you sign in with your organisation's account (or a nbsandbox username and password) and see your own spaces and those shared with you, the same ones the API and your applications use. **Sign out** is at the top right. On a developer's machine (`make up`) it runs without sign-in at `http://127.0.0.1:8090`, where you pick a user. [start/tour.md](../start/tour.md) shows each screen.

@@ -2,7 +2,7 @@
 
 Build a model in a notebook, publish it, and let another app call it with JSON and get JSON back. Each call runs in its own fresh, isolated container, with the same limits, logs and statuses as any run. This guide covers the notebook side, publishing, calling, following status, and handling errors.
 
-**Expect seconds, not milliseconds.** Every call starts a fresh container and Python kernel: today about 3–5 s before the first cell runs. That suits batch-style calls. Faster starts are on the [roadmap](../ROADMAP.md).
+**Expect seconds, not milliseconds.** Every call starts a fresh container and Python kernel: today about 3–5 s before the first cell runs. That suits batch-style calls. Faster starts are on the [roadmap](../../ROADMAP.md).
 
 ## 1. The notebook
 
@@ -78,11 +78,11 @@ curl -u alice:… -H 'Content-Type: application/json' \
 
 - **What a version is:** publishing copies the notebook, its contract and the listed files and folders (at their paths in the space) into an **immutable version**: 1, then 2, and so on.
 - **What callers see:** saving the notebook, retraining the model or editing data in the space changes nothing for callers until you publish again.
-- **Packages:** with custom packages on, a version also keeps the exact packages of the space's `requirements.txt` when published (versions and hashes), whatever `requirements.txt` says later ([packages.md](packages.md)). Publishing waits for them to be built.
+- **Packages:** with custom packages on, a version also keeps the exact packages of the space's `requirements.txt` when published (versions and hashes), whatever `requirements.txt` says later ([use/packages.md](../use/packages.md)). Publishing waits for them to be built.
 - **Quota:** versions count toward the space's quota. `DELETE .../functions/{name}` removes a function and all its versions; its past calls and their results stay.
 - **Names:** function names are lowercase letters, digits, `-` and `_`.
 
-**Credentials:** a calling service sends a bearer token from your identity provider. Calling on behalf of a signed-in user, it exchanges the user's token for one issued to nbsandbox (On-Behalf-Of or token exchange) and needs the scopes `nbsandbox.functions.invoke nbsandbox.read`; the function's space must belong to that user. See [auth.md](auth.md). In development, basic auth with a `users.yaml` user works the same way.
+**Credentials:** a calling service sends a bearer token from your identity provider. Calling on behalf of a signed-in user, it exchanges the user's token for one issued to nbsandbox (On-Behalf-Of or token exchange) and needs the scopes `nbsandbox.functions.invoke nbsandbox.read`; the function's space must belong to that user. See [auth/overview.md](../auth/overview.md). In development, basic auth with a `users.yaml` user works the same way.
 
 ## 4. Call
 
@@ -97,8 +97,8 @@ curl -u svc:… -H 'Content-Type: application/json' -d '{"parameters": {"region"
 - **With `wait`:** `200` with the result if it finished in time, otherwise `202` with the run as it is. Call `GET .../runs/{id}/result?wait=30s` to keep waiting.
 - **Retries:** send an `Idempotency-Key` header to retry safely. The same key and body within 24 hours return the original call.
 - **Concurrency:** calls of one space run side by side, within the server's overall limit (`runs.concurrency`).
-- **Connections:** a function that reads databases, object storage or HTTP APIs ([connections.md](connections.md#6-in-a-published-function)) reads the names its version declared (`connections` on the version), in the environment the call names (`"environment"`, the space's default otherwise), with **the caller's own bindings**. If the caller hasn't bound them all there, to connections of the same types, the call is refused (`400`) before anything runs.
-- **Who can call:** anyone with a role in the space, apps included ([sharing.md](sharing.md)): grant a calling service's caller ID `read`.
+- **Connections:** a function that reads databases, object storage or HTTP APIs ([connect/overview.md](../connect/overview.md#6-in-a-published-function)) reads the names its version declared (`connections` on the version), in the environment the call names (`"environment"`, the space's default otherwise), with **the caller's own bindings**. If the caller hasn't bound them all there, to connections of the same types, the call is refused (`400`) before anything runs.
+- **Who can call:** anyone with a role in the space, apps included ([use/sharing.md](../use/sharing.md)): grant a calling service's caller ID `read`.
 
 ### The result
 
@@ -227,4 +227,4 @@ scripts/nbsandbox.sh functions publish "$SPACE" forecast forecast.ipynb models/m
 scripts/nbsandbox.sh functions invoke "$SPACE" forecast '{"region": "bandung"}' 30
 ```
 
-Complete, runnable clients are in [examples/](../examples/). The full API is in [api.md](api.md) and [api/openapi.yaml](../api/openapi.yaml).
+Complete, runnable clients are in [examples/](../../examples/). The full API is in [overview.md](overview.md) and [api/openapi.yaml](../../api/openapi.yaml).

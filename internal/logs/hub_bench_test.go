@@ -18,7 +18,7 @@ func (discard) Close() error                { return nil }
 var _ io.WriteCloser = discard{}
 
 // Lines per second through the hub with 0, 1, 10 and 100 viewers
-// reading as fast as they can. Results go in docs/perf.md.
+// reading as fast as they can. Results go in docs/perf/runs-and-sessions.md.
 func BenchmarkHubFanOut(b *testing.B) {
 	line := "2026-11-06 12:00:00 epoch 12 loss 0.0345 accuracy 0.9812 lr 0.001"
 	for _, subs := range []int{0, 1, 10, 100} {

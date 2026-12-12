@@ -2,7 +2,7 @@
 # Copyright 2026 The nbsandbox Authors
 # SPDX-License-Identifier: Apache-2.0
 #
-# Retakes the screenshots of docs/tour.md (make tour). Needs the dev stack
+# Retakes the screenshots of docs/start/tour.md (make tour). Needs the dev stack
 # (make up): gives alice (TOUR_USER) a "sales analysis" space with the example
 # notebooks (an earlier tour's, its old runs removed, or a new one: space.py),
 # then drives the web UI in a headless browser

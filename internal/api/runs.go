@@ -181,7 +181,7 @@ func (a *API) getRun(w http.ResponseWriter, r *http.Request) {
 }
 
 // getRunUsage is GET …/runs/{run_id}/usage: the run's memory, CPU and disk
-// writes over its life (docs/plan-compute-view.md).
+// writes over its life (docs/project/plan-compute-view.md).
 func (a *API) getRunUsage(w http.ResponseWriter, r *http.Request) {
 	v, err := a.d.Runs.Usage(r.Context(), user(r), r.PathValue("id"), r.PathValue("run_id"))
 	if err != nil {

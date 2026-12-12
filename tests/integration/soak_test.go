@@ -147,7 +147,7 @@ func metricValue(page, name string) float64 {
 // shortens the cleanup timers (retention, event retention, idempotency
 // window, cleanup interval) so every cleanup path runs many times; with
 // them on, the data folder must level off too. Skipped unless SOAK_DURATION
-// is set. Results are compared with the 13-hour baseline in docs/perf.md.
+// is set. Results are compared with the 13-hour baseline in docs/perf/runs-and-sessions.md.
 func TestSoak(t *testing.T) {
 	d, err := time.ParseDuration(os.Getenv("SOAK_DURATION"))
 	if err != nil || d <= 0 {

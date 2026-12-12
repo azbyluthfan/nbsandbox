@@ -1,6 +1,6 @@
 # Plan: shared spaces
 
-**Status (2026-11-28):** built as below, in S1 to S4 (user documentation: [sharing.md](sharing.md)).
+**Status (2026-11-28):** built as below, in S1 to S4 (user documentation: [use/sharing.md](../use/sharing.md)).
 
 ## Today
 

@@ -2,14 +2,14 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Production stack for one Linux host: Caddy (TLS) → nbsandboxd →
-# Docker socket proxy → Docker. See docs/deployment.md.
+# Docker socket proxy → Docker. See docs/deploy/docker.md.
 #
 #   cp deploy/.env.example deploy/.env    # then edit it
 #   docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d
 #
 # The web UI is off unless NBSANDBOX_UI_ENABLED=true, and then only with
 # sign-in (the identity provider, or users.yaml): Caddy serves it at the
-# domain's root, next to the API (docs/auth.md#signing-in-to-the-web-ui).
+# domain's root, next to the API (docs/auth/overview.md#signing-in-to-the-web-ui).
 
 name: nbsandbox
 
@@ -112,7 +112,7 @@ services:
       NBSANDBOX_USERS_FILE: /etc/nbsandbox/users.yaml
       NBSANDBOX_DOCKER_HOST: tcp://socket-proxy:2375
       NBSANDBOX_RUNNER_IMAGE: ${NBSANDBOX_RUNNER_IMAGE:-ghcr.io/azbyluthfan/nbsandbox-runner:0.6.0}
-      # A space's own packages (docs/packages.md): off unless set to true.
+      # A space's own packages (docs/use/packages.md): off unless set to true.
       # Builds run in the builder image, on Docker's bridge network.
       NBSANDBOX_PACKAGES_ENABLED: ${NBSANDBOX_PACKAGES_ENABLED:-false}
       NBSANDBOX_PACKAGES_BUILDER_IMAGE: ${NBSANDBOX_PACKAGES_BUILDER_IMAGE:-ghcr.io/azbyluthfan/nbsandbox-runner-builder:0.6.0}
@@ -131,7 +131,7 @@ services:
       # Clients reach nbsandboxd through Caddy: its X-Forwarded-For names the
       # client, so failed sign-ins are limited per client address too.
       NBSANDBOX_TRUSTED_PROXIES: ${NBSANDBOX_TRUSTED_PROXIES:-caddy}
-      # Connections: notebooks read data where it lives (docs/connections.md).
+      # Connections: notebooks read data where it lives (docs/connect/overview.md).
       # Off unless set to true; then start the gateway too
       # (docker compose --profile connections up -d), and set both keys
       # (openssl rand -base64 32) and where connections may point.

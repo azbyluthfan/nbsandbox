@@ -4,7 +4,7 @@ gVisor is an optional runtime for the Docker backend that isolates runs more str
 
 **When to use it:** whenever the people running notebooks are less trusted than your own team, and before letting spaces bring their own runner images (see the roadmap). The cost is about a second more per run and slower small-file work (below); computation runs at the same speed.
 
-**How to switch it on:** set `docker.runtime: runsc` in `settings.yaml` (or `NBSANDBOX_DOCKER_RUNTIME=runsc`). It applies to every run on that server: a request can't choose it, and there is never a fallback to `runc`. If `runsc` is missing, runs fail to start with a clear error. On Kubernetes, use a RuntimeClass instead (`runs.runtimeClass`, docs/kubernetes.md).
+**How to switch it on:** set `docker.runtime: runsc` in `settings.yaml` (or `NBSANDBOX_DOCKER_RUNTIME=runsc`). It applies to every run on that server: a request can't choose it, and there is never a fallback to `runc`. If `runsc` is missing, runs fail to start with a clear error. On Kubernetes, use a RuntimeClass instead (`runs.runtimeClass`, docs/deploy/kubernetes.md).
 
 ## Install on the Docker host
 
@@ -61,7 +61,7 @@ The suite found these differences. nbsandbox handles each of them, so results an
 | Writes to the container's stdout or stderr can return after 64 KiB, and Python's unbuffered streams don't retry: most of a large log write was lost. | The runner writes its log through a stream that writes everything. |
 | The cgroup files are gVisor's cgroup v1 emulation: current memory use, the limit, the process count and CPU time, but no peak memory, OOM or process-limit counters. | The runner falls back to the v1 files, and **samples** memory every 0.2 s for the peak; the status says it was sampled (`memory_peak_sampled`), so a spike shorter than that can be missed. |
 | An out-of-memory kill takes the whole sandbox, runner included, so nothing reports the peak. | An OOM-killed run's peak is reported as its limit (it reached it; same on Kubernetes). |
-| The same goes for an interactive session on Docker: a cell over the memory limit kills the whole container, not just the kernel (the host's OOM killer takes the sandbox, which holds the notebook's memory). | The session ends, saying why, with its files written back, as on Kubernetes with the default runtime; under `runc` only the kernel dies and the session starts a new one ([sessions.md](sessions.md#limits)). |
+| The same goes for an interactive session on Docker: a cell over the memory limit kills the whole container, not just the kernel (the host's OOM killer takes the sandbox, which holds the notebook's memory). | The session ends, saying why, with its files written back, as on Kubernetes with the default runtime; under `runc` only the kernel dies and the session starts a new one ([use/sessions.md](../use/sessions.md#limits)). |
 | Docker's process limit (`--pids-limit`) counts gVisor's own threads, more than one per notebook process. About 45% of the limit was usable, a refused fork failed with "Cannot allocate memory", and sometimes gVisor itself was refused a thread and the run died with no status. | The notebook's limit becomes `RLIMIT_NPROC`, which gVisor enforces inside the sandbox (processes and threads of this run only), failing with "Resource temporarily unavailable" like `runc`. The host limit stays as a backstop with room for gVisor (4 × the limit + 256). Such a run is `failed/resource_pids`. |
 | No `/sys/class/net`; no AppArmor attribute; the notebook's processes show `Seccomp: 0`. | Nothing to do. The isolation probe reads interfaces another way. The seccomp filter and the host's AppArmor profile apply to gVisor's Sentry on the host, not inside. |
 
@@ -72,7 +72,7 @@ The suite found these differences. nbsandbox handles each of them, so results an
 **On your own Linux machine or VM:**
 
 ```bash
-make report-linux                          # runc and runsc, writes docs/isolation-report-linux.md
+make report-linux                          # runc and runsc, writes docs/isolation/isolation-report-linux.md
 RUNTIMES=runsc make report-linux           # one runtime (the other's findings are kept)
 LIMA_VM=myvm RUN_MEMORY=2GiB make report-linux
 ```

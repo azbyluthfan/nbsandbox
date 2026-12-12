@@ -37,7 +37,7 @@ Useful flags:
 
 ## Reading the report
 
-The report has the same sections as [isolation-report.md](isolation-report.md), with this deployment's observations:
+The report has the same sections as [isolation/isolation-report.md](../isolation/isolation-report.md), with this deployment's observations:
 - **Isolation:** the probe tries to read the other user's space, canary file, processes, memory and shared memory; looks for the Docker socket, secrets in its environment and any network route; and checks it is an unprivileged user with no capabilities. Then the second user tries to read the probe's run through the API.
 - **Resources:** memory, processes, `/tmp`, output size and the time limit stop the noisy run and leave the neighbour unaffected. CPU fairness is recorded, not judged: shared nodes vary too much.
 - **Cancellation and errors:** cancels, a caller that disconnects, a crashing kernel and a failing cell end with the right status.

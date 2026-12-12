@@ -260,7 +260,7 @@ nbsandbox.output(out)`)})
 	}
 }
 
-// A credential per run (docs/plan-v0.6.md, V4): the connection keeps none;
+// A credential per run (docs/project/plan-v0.6.md, V4): the connection keeps none;
 // each run sends its own user's token, which never enters the run; a run
 // whose token would expire before its time limit fails before code runs.
 func TestConnectionsHTTPPerRun(t *testing.T) {
@@ -330,7 +330,7 @@ nbsandbox.output(out)`)})
 }
 
 // A session's per-run credential replaced while it is open
-// (docs/plan-v0.6.md, V6): on Kubernetes the next calls carry the new one,
+// (docs/project/plan-v0.6.md, V6): on Kubernetes the next calls carry the new one,
 // the kernel's state kept; on Docker replacing is refused (409).
 func TestConnectionsSessionPerRunCredential(t *testing.T) {
 	needConnections(t)

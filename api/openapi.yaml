@@ -17,8 +17,8 @@ info:
 
     This spec is the reference. For how to use the endpoints together (set
     up a space, run a notebook, edit files safely, publish and call a
-    function, follow progress, handle errors), see the guide in docs/api.md;
-    for calling notebooks from other services, docs/functions.md.
+    function, follow progress, handle errors), see the guide in docs/api/overview.md;
+    for calling notebooks from other services, docs/api/functions.md.
 
     The optional local web UI (off by default, its own port) serves the same
     /v1 endpoints under /ui/api/as/{user}/v1/... without a password, acting
@@ -47,12 +47,12 @@ tags:
       Interactive sessions: a notebook's live kernel, with a run's isolation
       (no network, the run limits, the space's package set). Run a cell, see
       its output, keep the variables; completion and docs from the real
-      objects. Jupyter messages over a WebSocket (docs/sessions.md).
+      objects. Jupyter messages over a WebSocket (docs/use/sessions.md).
   - name: connections
     description: |
       A user's data sources (PostgreSQL, MySQL, SQL Server, object storage, an
       HTTP API), named in their spaces per environment, read where the data
-      lives (docs/plan-data-access.md). A connection's secret goes to the
+      lives (docs/project/plan-data-access.md). A connection's secret goes to the
       configured secret provider and is never returned. Off unless
       connections.enabled; while off, every route here is 404.
   - name: admin
@@ -206,7 +206,7 @@ paths:
       summary: The space's members and their roles
       description: |
         Any role may list them. The creator comes first, an owner with
-        `creator: true` (docs/plan-shared-spaces.md).
+        `creator: true` (docs/project/plan-shared-spaces.md).
       responses:
         "200":
           description: Its members
@@ -493,7 +493,7 @@ paths:
       summary: The audit log, newest first (administrators)
       description: |
         Every change, download and administrative operation, refused ones
-        included (docs/operations.md#audit-log). Reading it is recorded too.
+        included (docs/operate/monitoring.md#audit-log). Reading it is recorded too.
       parameters:
         - { name: actor, in: query, required: false, description: A caller ID, schema: { type: string } }
         - { name: space, in: query, required: false, schema: { type: string } }
@@ -809,7 +809,7 @@ paths:
       summary: The caller's own bindings for the space's names, per environment
       description: |
         Each member binds their own connections to the names the space's
-        owners declare (docs/plan-shared-spaces.md); `missing` lists, per
+        owners declare (docs/project/plan-shared-spaces.md); `missing` lists, per
         environment, the declared names the caller hasn't bound (their runs
         there are refused until they do).
       responses:
@@ -906,7 +906,7 @@ paths:
       description: |
         The package set the space's requirements.txt needs now and how far
         its build is. Never starts a build. `disabled` when this nbsandbox
-        has package sets off (docs/packages.md).
+        has package sets off (docs/use/packages.md).
       responses:
         "200": { description: The space's packages, content: { application/json: { schema: { $ref: "#/components/schemas/SpacePackages" } } } }
         "400": { $ref: "#/components/responses/BadRequest" }

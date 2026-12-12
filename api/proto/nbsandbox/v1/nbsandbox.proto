@@ -431,7 +431,7 @@ service RunService {
   // ({"modules": {"pandas": [[name, kind, signature, doc], ...]}}).
   rpc GetCompletions(GetCompletionsRequest) returns (Completions);
   // The workers: what each runs on, and how many runs and sessions it
-  // holds (counts only; docs/plan-compute-view.md).
+  // holds (counts only; docs/project/plan-compute-view.md).
   rpc ListWorkers(ListWorkersRequest) returns (ListWorkersResponse);
 
   rpc CreateRun(CreateRunRequest) returns (Run);
@@ -447,7 +447,7 @@ service RunService {
   rpc GetRunHTML(GetRunFileRequest) returns (stream FileChunk);
   rpc GetRunLog(GetRunFileRequest) returns (stream FileChunk);
   // The run's memory, CPU and disk writes over its life, sampled by its
-  // worker (docs/plan-compute-view.md).
+  // worker (docs/project/plan-compute-view.md).
   rpc GetRunUsage(GetRunRequest) returns (RunSamples);
   rpc ListArtifacts(ListArtifactsRequest) returns (ListArtifactsResponse);
   rpc GetArtifact(GetArtifactRequest) returns (stream FileChunk);
@@ -853,7 +853,7 @@ message RunEvent {
 // ---------------------------------------------------------------- sessions
 
 // Interactive sessions: a notebook's live kernel, with a run's isolation
-// (docs/sessions.md).
+// (docs/use/sessions.md).
 service SessionService {
   // The notebook's open session, or a new one (starting).
   rpc OpenSession(OpenSessionRequest) returns (Session);
@@ -961,7 +961,7 @@ message AdminEndSessionRequest {
 
 // Connections: a user's data sources (PostgreSQL, MySQL, SQL Server, object
 // storage, an HTTP API), named in their spaces per environment, read where
-// the data lives (docs/plan-data-access.md). A secret goes in and never
+// the data lives (docs/project/plan-data-access.md). A secret goes in and never
 // comes back out. Off unless connections.enabled (every call: NOT_FOUND).
 service ConnectionService {
   rpc CreateConnection(CreateConnectionRequest) returns (Connection);

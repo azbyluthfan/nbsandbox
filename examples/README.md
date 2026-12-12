@@ -13,11 +13,11 @@ Small, complete clients showing what an application does to run notebooks in nbs
 | [go/runnotebook](go/runnotebook/main.go) (standard library) | the result stream (`GET …/result` as Server-Sent Events) | reading SSE without a library; items of a streamed output as they arrive (`-stream`), resuming with `Last-Event-ID` |
 | [go/grpcclient](go/grpcclient/main.go) (gRPC, the generated client) | `FollowRunResult` | uploading in chunks over a client stream; `-stream` as above |
 
-[python/shared_space.py](python/shared_space.py) (`requests`) shows two people in one space ([docs/sharing.md](../docs/sharing.md)): the owner shares it with a member (write), the member finds it among theirs and runs a notebook, the owner sees that run and lowers the member to read (who can then look but not run), and the member leaves.
+[python/shared_space.py](python/shared_space.py) (`requests`) shows two people in one space ([docs/use/sharing.md](../docs/use/sharing.md)): the owner shares it with a member (write), the member finds it among theirs and runs a notebook, the owner sees that run and lowers the member to read (who can then look but not run), and the member leaves.
 
-[python/for_your_users.py](python/for_your_users.py) (`requests`) is a backend running notebooks for its users ([docs/connections.md](../docs/connections.md#8-a-users-own-credential-per-run)): with the user's token it creates their space with its own app as a member, in one retry-safe call; the app's connection to an API takes each run's own credential; it starts a run with the user's token, which the API sees and the notebook never does; a retry with a refreshed token returns the same run; a token that would expire before the run's time limit fails the run before any code runs; and it lists the run sizes the operator offers. It calls httpbin.org's `/bearer` ([notebooks/as_the_user.ipynb](notebooks/as_the_user.ipynb)), so connections must be on with `httpbin.org` allowed.
+[python/for_your_users.py](python/for_your_users.py) (`requests`) is a backend running notebooks for its users ([docs/connect/overview.md](../docs/connect/overview.md#8-a-users-own-credential-per-run)): with the user's token it creates their space with its own app as a member, in one retry-safe call; the app's connection to an API takes each run's own credential; it starts a run with the user's token, which the API sees and the notebook never does; a retry with a refreshed token returns the same run; a token that would expire before the run's time limit fails the run before any code runs; and it lists the run sizes the operator offers. It calls httpbin.org's `/bearer` ([notebooks/as_the_user.ipynb](notebooks/as_the_user.ipynb)), so connections must be on with `httpbin.org` allowed.
 
-One more works with a notebook's live kernel instead of runs, as the web editor does ([docs/sessions.md](../docs/sessions.md)): [python/interactive_session.py](python/interactive_session.py) (`requests`, `websocket-client`) opens the notebook's session, connects to its WebSocket (Jupyter messages as JSON), runs cells whose variables stay between them, asks the kernel for a DataFrame's columns and a function's docs, stops a long cell, saves a file the kernel wrote to the space, and ends the session.
+One more works with a notebook's live kernel instead of runs, as the web editor does ([docs/use/sessions.md](../docs/use/sessions.md)): [python/interactive_session.py](python/interactive_session.py) (`requests`, `websocket-client`) opens the notebook's session, connects to its WebSocket (Jupyter messages as JSON), runs cells whose variables stay between them, asks the kernel for a DataFrame's columns and a function's docs, stops a long cell, saves a file the kernel wrote to the space, and ends the session.
 
 The notebooks:
 
@@ -26,7 +26,7 @@ The notebooks:
 - [notebooks/sales_dashboard.ipynb](notebooks/sales_dashboard.ipynb) draws charts with matplotlib from 26 weeks of a made-up chain of stores in Java (`data/orders.csv`, `data/stores.csv`): weekly revenue per province with 4-week averages, revenue by month and category (stacked), each store's revenue and growth, and each category's weekly units. Every chart is shown in the notebook (and `output.html`) and kept as a PNG artifact; the totals come back as JSON. Inputs: `provinces` (a subset of the six) and `weeks`.
 - [notebooks/sales_map.ipynb](notebooks/sales_map.ipynb) draws a map of the same stores with matplotlib alone (runs have no network, so no map tiles): Java's provinces shaded by `metric` (`revenue`, `units` or `growth`), each store a bubble sized by revenue and coloured by growth, with labels, a scale bar and a north arrow. It keeps `map.png` and `provinces.geojson` (the provinces with their figures, for QGIS or any GIS tool) as artifacts.
 
-- [notebooks/github_api.ipynb](notebooks/github_api.ipynb) calls GitHub's public API from notebook code, through the run's fetcher ([docs/connections.md](../docs/connections.md#7-call-an-http-api)): a repository's stars and latest releases, for `repo`. It needs connections on, `api.github.com` allowed, and a space binding the name `github` to an `http` connection (see below); a GitHub token as the connection's secret raises the API's rate limit, and the notebook never sees it.
+- [notebooks/github_api.ipynb](notebooks/github_api.ipynb) calls GitHub's public API from notebook code, through the run's fetcher ([docs/connect/overview.md](../docs/connect/overview.md#7-call-an-http-api)): a repository's stars and latest releases, for `repo`. It needs connections on, `api.github.com` allowed, and a space binding the name `github` to an `http` connection (see below); a GitHub token as the connection's secret raises the API's rate limit, and the notebook never sees it.
 
 - [notebooks/compute_demo.ipynb](notebooks/compute_demo.ipynb) runs for about two minutes in three phases (memory growing to about 480 MiB, a busy CPU, 160 MiB written to the space and removed), so a run's usage charts and the web UI's **Compute** page have something to show. Start it in several spaces at once to see runs spread over the workers, and queue when they're all busy.
 
@@ -84,7 +84,7 @@ curl -su $A -F file=@examples/notebooks/github_api.ipynb $U/v1/spaces/$ID/files
 scripts/nbsandbox.sh runs start "$ID" github_api.ipynb '{"repo": "jupyter/notebook"}'
 ```
 
-With tokens instead (see [docs/auth.md](../docs/auth.md)):
+With tokens instead (see [docs/auth/overview.md](../docs/auth/overview.md)):
 
 - `NBSANDBOX_TOKEN=<token issued for nbsandbox>`: used as is.
 - Python only: `USER_TOKEN=<a signed-in user's token for your app>` plus `AZURE_TENANT_ID`, `APP_CLIENT_ID`, `APP_CLIENT_SECRET` and `NBSANDBOX_SCOPES` (e.g. `api://<nbsandbox client id>/nbsandbox.read api://<nbsandbox client id>/nbsandbox.runs`): the example exchanges the user's token for an nbsandbox token and caches it until shortly before it expires. nbsandbox then sees the user, so the space belongs to them.
@@ -101,5 +101,5 @@ The same API is available to AI agents (Claude Code, Claude Desktop, others) as 
 claude mcp add nbsandbox -e NBSANDBOX_URL=http://127.0.0.1:8080 -e NBSANDBOX_USER=alice -e NBSANDBOX_PASSWORD=alice-dev-password -- go run ./cmd/nbsandbox-mcp
 ```
 
-[docs/mcp.md](../docs/mcp.md) has the tools, other clients, and running it as a shared server.
+[docs/api/mcp.md](../docs/api/mcp.md) has the tools, other clients, and running it as a shared server.
 

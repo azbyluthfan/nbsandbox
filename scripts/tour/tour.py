@@ -1,6 +1,6 @@
 # Copyright 2026 The nbsandbox Authors
 # SPDX-License-Identifier: Apache-2.0
-"""Takes the screenshots for docs/tour.md: drives the local web UI in a
+"""Takes the screenshots for docs/start/tour.md: drives the local web UI in a
 headless browser through the steps the tour describes. make tour runs it in
 a Playwright container on the dev stack's network.
 

@@ -1,10 +1,10 @@
 # Sharing a space
 
-A space can be shared: its creator grants other callers a **role** in it, and they work in it beside them, each reading data with **their own connections**. The design is in [plan-shared-spaces.md](plan-shared-spaces.md).
+A space can be shared: its creator grants other callers a **role** in it, and they work in it beside them, each reading data with **their own connections**. The design is in [project/plan-shared-spaces.md](../project/plan-shared-spaces.md).
 
 ## Roles
 
-A role goes to a **caller ID**, exactly as nbsandbox records callers: a username from `users.yaml` (`bob`), or `<prefix>:<claims>` for an identity provider's token (`kc:3f2a…`, for a user or an app; [auth.md](auth.md)). Nothing checks that the caller exists: the grant waits for their first request. Groups aren't grantable yet.
+A role goes to a **caller ID**, exactly as nbsandbox records callers: a username from `users.yaml` (`bob`), or `<prefix>:<claims>` for an identity provider's token (`kc:3f2a…`, for a user or an app; [auth/overview.md](../auth/overview.md)). Nothing checks that the caller exists: the grant waits for their first request. Groups aren't grantable yet.
 
 | | read | write | owner |
 |---|---|---|---|
@@ -21,7 +21,7 @@ A role goes to a **caller ID**, exactly as nbsandbox records callers: a username
 | Cancel or delete anyone's run; end anyone's session (without seeing into it) | | | ✓ |
 
 - **The creator** is always an owner and the space's **account**: its files count toward the creator's quota. They can **hand the space over** to another owner, who becomes its creator; they stay an owner. An administrator can hand over any space (`PATCH /v1/admin/spaces/{id}`).
-- **Runs count toward the space's creator** (`quotas.max_runs`), whoever starts them; **function calls toward their caller** (`quotas.max_calls`); **sessions toward whoever opens them** (`sessions.per_user`) ([auth.md](auth.md#quotas-per-owner)).
+- **Runs count toward the space's creator** (`quotas.max_runs`), whoever starts them; **function calls toward their caller** (`quotas.max_calls`); **sessions toward whoever opens them** (`sessions.per_user`) ([auth/overview.md](../auth/overview.md#quotas-per-owner)).
 - **Without a role,** the space doesn't exist for you: `404`, as for a missing one. **With a role too low,** `403`, saying which role is needed.
 - **A token's scopes still apply:** a reader with `nbsandbox.runs` still can't start runs in a space where they only read, and a writer whose token lacks it can't either.
 - **Sessions stay private** to whoever opened them: two members opening the same notebook each get their own (still one read-write session per space at a time). Owners see who has one open and can end it.

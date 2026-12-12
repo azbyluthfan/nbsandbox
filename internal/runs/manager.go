@@ -80,7 +80,7 @@ type Config struct {
 	// to be built (default 15m).
 	PackagesWait time.Duration
 
-	// Sizes are what a run may choose (limits.sizes; docs/plan-v0.6.md,
+	// Sizes are what a run may choose (limits.sizes; docs/project/plan-v0.6.md,
 	// V9), DefaultSize the one a run gets without choosing. Empty: one
 	// size, Limits and Timeout.
 	Sizes       map[string]Size

@@ -1,7 +1,7 @@
 -- Copyright 2026 The nbsandbox Authors
 -- SPDX-License-Identifier: Apache-2.0
 
--- Shared spaces (docs/plan-shared-spaces.md): roles a space grants to other
+-- Shared spaces (docs/project/plan-shared-spaces.md): roles a space grants to other
 -- callers. The space's creator (spaces.owner, its account) is an owner
 -- without a row here.
 CREATE TABLE space_members (

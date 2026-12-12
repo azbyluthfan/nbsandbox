@@ -3,7 +3,7 @@
 
 // Package connections manages connections: a user's data sources, named in
 // their spaces per environment, read where the data lives
-// (docs/plan-data-access.md). It decides what may be created and bound;
+// (docs/project/plan-data-access.md). It decides what may be created and bound;
 // credentials go to a secret provider and never come back out.
 package connections
 

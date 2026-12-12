@@ -61,16 +61,16 @@ type Settings struct {
 	ShutdownGrace time.Duration `yaml:"shutdown_grace"`
 
 	UI UI `yaml:"ui"`
-	// Audit records who did what (docs/operations.md#audit-log).
+	// Audit records who did what (docs/operate/monitoring.md#audit-log).
 	Audit Audit `yaml:"audit"`
 	// Packages builds a space's requirements.txt into a package set its
-	// runs import (docs/packages.md).
+	// runs import (docs/use/packages.md).
 	Packages Packages `yaml:"packages"`
 	// Sessions are interactive sessions: a notebook's live kernel
-	// (docs/sessions.md).
+	// (docs/use/sessions.md).
 	Sessions Sessions `yaml:"sessions"`
 	// Connections are data sources users register, which notebooks read
-	// where the data lives (docs/plan-data-access.md).
+	// where the data lives (docs/project/plan-data-access.md).
 	Connections Connections `yaml:"connections"`
 
 	Auth Auth `yaml:"auth"`
@@ -222,11 +222,11 @@ type Connections struct {
 	FetcherCPUs   float64 `yaml:"fetcher_cpus"`
 	// FetcherHTTPMemory and FetcherHTTPCPUs are the limits of a fetcher
 	// whose run reads only HTTP APIs: it loads neither DuckDB nor Arrow
-	// Flight (docs/perf.md, "A fetcher for HTTP APIs only").
+	// Flight (docs/perf/runs-and-sessions.md, "A fetcher for HTTP APIs only").
 	FetcherHTTPMemory Size    `yaml:"fetcher_http_memory"`
 	FetcherHTTPCPUs   float64 `yaml:"fetcher_http_cpus"`
 	// Defined are connections the operator defines for every space
-	// (docs/plan-v0.6.md, V5): their URL is pinned here, they hold no
+	// (docs/project/plan-v0.6.md, V5): their URL is pinned here, they hold no
 	// secret, and each run, session or call supplies its own credential.
 	// A space's owner declares a name as one with the type "defined:<name>".
 	Defined []DefinedConnection `yaml:"defined"`
@@ -275,7 +275,7 @@ type ConnectionSecrets struct {
 	Vault VaultSettings `yaml:"vault"`
 }
 
-// VaultSettings configure the vault provider (docs/connections.md): where
+// VaultSettings configure the vault provider (docs/connect/overview.md): where
 // secrets live, and how nbsandboxd and fetchers log in (Kubernetes auth).
 type VaultSettings struct {
 	Address     string   `yaml:"address"`      // NBSANDBOX_VAULT_ADDRESS, e.g. https://vault.example:8200
@@ -467,7 +467,7 @@ type Limits struct {
 	ShmSize Size          `yaml:"shm_size"`
 	LogCap  Size          `yaml:"log_cap"`
 	Timeout time.Duration `yaml:"timeout"`
-	// Sizes are what a run may choose per run (docs/plan-v0.6.md, V9): each
+	// Sizes are what a run may choose per run (docs/project/plan-v0.6.md, V9): each
 	// overrides some of the limits above. Empty: one size, these limits.
 	Sizes map[string]RunSize `yaml:"sizes"`
 	// DefaultSize is the size of a run that names none, and of every

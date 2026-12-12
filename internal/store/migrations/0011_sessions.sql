@@ -2,7 +2,7 @@
 -- SPDX-License-Identifier: Apache-2.0
 
 -- Interactive sessions: one notebook's live kernel, in a container on a
--- worker (docs/sessions.md).
+-- worker (docs/use/sessions.md).
 CREATE TABLE sessions (
   id         TEXT PRIMARY KEY,
   space_id   TEXT NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,

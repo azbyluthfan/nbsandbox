@@ -74,7 +74,7 @@ export function showFunction(main, state, name, { openRun, deleted }) {
           return tr;
         }))))) : null,
       section("Call it from your service", snippet(curlExample(space, name, contract.input)),
-        el("p", { class: "muted" }, "Add ", el("code", {}, "?wait=30s"), " to get the result in the same response. See docs/functions.md for statuses, retries and streaming.")),
+        el("p", { class: "muted" }, "Add ", el("code", {}, "?wait=30s"), " to get the result in the same response. See docs/api/functions.md for statuses, retries and streaming.")),
       section("Contract", contract.input || contract.output
         ? el("div", { class: "contract-view" },
           el("h3", {}, "Input"), contract.input ? codeBlock(JSON.stringify(contract.input, null, 2), "json") : el("p", { class: "muted" }, "Any JSON object."),

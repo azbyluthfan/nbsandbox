@@ -702,7 +702,7 @@ func compact(raw json.RawMessage) string {
 	return b.String()
 }
 
-// Run limits (docs/plan-v0.6.md, V3): runs count toward their space's
+// Run limits (docs/project/plan-v0.6.md, V3): runs count toward their space's
 // creator, whoever starts them; function calls toward their caller; a replay
 // isn't refused; an override per caller ID applies.
 func TestRunLimits(t *testing.T) {
@@ -764,7 +764,7 @@ func TestRunLimits(t *testing.T) {
 	}
 }
 
-// Run sizes (docs/plan-v0.6.md, V9): the default without asking, another
+// Run sizes (docs/project/plan-v0.6.md, V9): the default without asking, another
 // with its scope, recorded with the run and given to the backend.
 func TestRunSizes(t *testing.T) {
 	small := Size{Limits: isolation.Limits{MemoryBytes: 256 << 20, NanoCPUs: 1e9}, Timeout: time.Minute}

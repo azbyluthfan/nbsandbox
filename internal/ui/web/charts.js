@@ -1,7 +1,7 @@
 // Copyright 2026 The nbsandbox Authors
 // SPDX-License-Identifier: Apache-2.0
 //
-// A run's usage over its life (docs/plan-compute-view.md): memory against
+// A run's usage over its life (docs/project/plan-compute-view.md): memory against
 // its limit, CPU against its limit, and disk written. Plain SVG; colours
 // come from app.css (the page's CSP refuses style attributes).
 

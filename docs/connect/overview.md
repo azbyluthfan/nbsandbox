@@ -8,7 +8,7 @@ import nbsandbox
 orders = nbsandbox.sql("SELECT region, sum(amount) AS total FROM crm.orders GROUP BY 1")   # a pandas DataFrame
 ```
 
-Runs still have no network. Each reading run gets a **fetcher**: a second container that holds the run's credentials, runs the query with DuckDB, and streams the result to the run as Arrow. The fetcher reaches its sources only through nbsandbox's **egress gateway**, and only the endpoints of that run's connections. The design is in [plan-data-access.md](plan-data-access.md).
+Runs still have no network. Each reading run gets a **fetcher**: a second container that holds the run's credentials, runs the query with DuckDB, and streams the result to the run as Arrow. The fetcher reaches its sources only through nbsandbox's **egress gateway**, and only the endpoints of that run's connections. The design is in [project/plan-data-access.md](../project/plan-data-access.md).
 
 This is off unless the operator turns it on ([below](#for-operators)).
 
@@ -88,7 +88,7 @@ In a notebook it is like any object store: `lake.csv('exports/latest.csv')`, `la
 
 ### 2. Bind names in a space
 
-A space binds names to connections, in one or more **environments**: the same names in each, so the same notebook reads development or production data without edits. In a shared space, owners declare the names and each member binds their own connections to them ([sharing.md](sharing.md#data-each-members-own-connections)).
+A space binds names to connections, in one or more **environments**: the same names in each, so the same notebook reads development or production data without edits. In a shared space, owners declare the names and each member binds their own connections to them ([use/sharing.md](../use/sharing.md#data-each-members-own-connections)).
 
 ```sh
 curl -u alice:… -X PUT https://nbsandbox.example/v1/spaces/$SPACE/connections -H 'Content-Type: application/json' -d '{
@@ -140,7 +140,7 @@ Without `environment`, the space's default. The run records which environment it
 
 ### 5. In an interactive session
 
-A session reads the same names, from its cells ([sessions.md](sessions.md)): open it with `"environment"` (the space's default otherwise). Its fetcher starts with it and goes when it ends; an open session keeps the environment it was opened in.
+A session reads the same names, from its cells ([use/sessions.md](../use/sessions.md)): open it with `"environment"` (the space's default otherwise). Its fetcher starts with it and goes when it ends; an open session keeps the environment it was opened in.
 
 ```sh
 curl -u alice:… -X POST https://nbsandbox.example/v1/spaces/$SPACE/sessions -H 'Content-Type: application/json' \
@@ -151,7 +151,7 @@ curl -u alice:… -X POST https://nbsandbox.example/v1/spaces/$SPACE/sessions -H
 
 A version records the names its space declared when it was published, and their types: `"connections": {"crm": "postgresql"}` on the version. A call names the environment (`"environment"` on `…/invoke`, the space's default otherwise), where the **caller's own bindings** must give every one of those names a connection of the same type; otherwise the call is refused (`400`) before anything runs, saying which names are missing. The run reads only the names its version declared.
 
-Anyone with a role in the space can call its functions ([sharing.md](sharing.md)), each with their own connections behind the same names.
+Anyone with a role in the space can call its functions ([use/sharing.md](../use/sharing.md)), each with their own connections behind the same names.
 
 ### 7. Call an HTTP API
 
@@ -181,7 +181,7 @@ client = SomeSDK(base_url=c.url, api_key=c.token)
 - **Redirects** aren't followed: one under the connection's URL comes back with the fetcher's address, which requests follows; one elsewhere can't be reached from the run. WebSocket upgrades aren't supported.
 - **Errors** from the fetcher itself (a name the run doesn't have, a path outside the URL, an API it can't reach) raise `nbsandbox.APIError` in `nbsandbox.http()`; other clients see the status, with an `X-Nbsandbox-Error: fetcher` header. The API's own answers, errors included, come back as they are.
 - **In the fetcher's log** (the run's log, `[fetcher]`): each request's name, method, path, status, bytes and time; never query strings, bodies or credentials.
-- **A run that reads only HTTP APIs** gets a lighter fetcher: no DuckDB and no Arrow Flight (so `nbsandbox.sql()` has nothing to query), with limits of its own (`connections.fetcher_http_memory`, `fetcher_http_cpus`; [perf.md](perf.md#a-fetcher-for-http-apis-only)).
+- **A run that reads only HTTP APIs** gets a lighter fetcher: no DuckDB and no Arrow Flight (so `nbsandbox.sql()` has nothing to query), with limits of its own (`connections.fetcher_http_memory`, `fetcher_http_cpus`; [perf/runs-and-sessions.md](../perf/runs-and-sessions.md#a-fetcher-for-http-apis-only)).
 
 ### 8. A user's own credential, per run
 

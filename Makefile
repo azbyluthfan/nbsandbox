@@ -267,7 +267,7 @@ KIND_POD_PIDS := $(if $(filter gvisor,$(K8S_RUNTIME_CLASS)),1280,300)
 # at 1GiB; K8S_RUN_MEMORY=512MiB does.
 K8S_RUN_MEMORY ?= 1GiB
 # The Kubernetes version: the newest supported (default) or the oldest
-# (docs/kubernetes.md#supported-versions). Node images pinned by digest.
+# (docs/deploy/kubernetes.md#supported-versions). Node images pinned by digest.
 K8S_VERSION ?= 1.37
 KIND_IMAGE_1.37 := kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
 KIND_IMAGE_1.34 := kindest/node:v1.34.11@sha256:44e222ee2132dab25ff87301682f89eb82c7880ea3a1bf543bfe9708fd08d67d
@@ -317,7 +317,7 @@ else ifneq ($(K8S_CNI),kindnet)
 	$(error K8S_CNI must be cilium, calico or kindnet)
 endif
 	$(KUBECTL) wait --for=condition=Ready nodes --all --timeout=300s
-	@# metrics-server, for the compute view's samples (docs/plan-compute-view.md). kind's
+	@# metrics-server, for the compute view's samples (docs/project/plan-compute-view.md). kind's
 	@# kubelets have self-signed certificates.
 	$(KUBECTL) apply --server-side --force-conflicts -f https://github.com/kubernetes-sigs/metrics-server/releases/download/v$(METRICS_SERVER_VERSION)/components.yaml >/dev/null
 	@$(KUBECTL) -n kube-system get deploy metrics-server -o jsonpath='{.spec.template.spec.containers[0].args}' | grep -q kubelet-insecure-tls || \
@@ -370,7 +370,7 @@ test-k8s-packages: k8s-up ## A space's own packages on the local Kubernetes stac
 	$(K8S_TEST_ENV) NBSANDBOX_TEST_PACKAGES=1 $(GO) test -tags integration -count=1 -timeout 30m -run 'TestPackages' $(TESTFLAGS) ./tests/integration/
 
 # The Helm upgrade test: the newest release's chart and published image on
-# kind, then this checkout's chart upgrading it in place (docs/releasing.md).
+# kind, then this checkout's chart upgrading it in place (docs/project/releasing.md).
 .PHONY: test-helm-upgrade
 test-helm-upgrade: k8s-cluster ## Helm upgrade from UPGRADE_FROM's chart to this checkout's, on kind; checks the data survives (resets the kind stack's database)
 	KIND_NODE=$(KIND_NODE) KIND_CONFIG=$(KIND_CONFIG) KIND_DIR=$(CURDIR)/$(KIND_DIR) \
@@ -423,10 +423,10 @@ soak-k8s: k8s-up ## The soak on the local Kubernetes stack, cleanup timers short
 	$(HELM) upgrade nbsandbox deploy/helm/nbsandbox -n nbsandbox -f $(KIND_DIR)/values.yaml --kubeconfig $(KIND_CONFIG) --wait --timeout 5m
 
 .PHONY: report-k8s
-report-k8s: k8s-up ## Run the integration suite on the local Kubernetes stack and write docs/isolation-report-kubernetes.md (K8S_RUNTIME_CLASS=gvisor adds gVisor beside runc)
+report-k8s: k8s-up ## Run the integration suite on the local Kubernetes stack and write docs/isolation/isolation-report-kubernetes.md (K8S_RUNTIME_CLASS=gvisor adds gVisor beside runc)
 	rm -rf bin/findings-k8s/$(or $(K8S_RUNTIME_CLASS),runc)
 	$(K8S_TEST_ENV) REPORT_DIR="$(CURDIR)/bin/findings-k8s" $(GO) test -tags integration -count=1 -timeout 60m -v ./tests/integration/
-	$(GO) run ./cmd/nbsandbox-report -in bin/findings-k8s -out docs/isolation-report-kubernetes.md -require
+	$(GO) run ./cmd/nbsandbox-report -in bin/findings-k8s -out docs/isolation/isolation-report-kubernetes.md -require
 
 .PHONY: proto
 proto: ## Regenerate the gRPC Go code from api/proto (buf through go run; nothing to install)
@@ -479,7 +479,7 @@ test-backend: ## Backend conformance suite against the local Docker daemon
 .PHONY: test-integration
 # The soak: several spaces at once, sampled every minute, judged on trends;
 # cleanup timers shortened so every cleanup path runs many times. 45 min by
-# default (the weekly CI run); SOAK_DURATION=3h before a release. docs/perf.md has the
+# default (the weekly CI run); SOAK_DURATION=3h before a release. docs/perf/runs-and-sessions.md has the
 # baseline it is compared with.
 SOAK_DURATION ?= 45m
 SOAK_ENV := NBSANDBOX_SHUTDOWN_GRACE=5s NBSANDBOX_RUN_TIMEOUT=60s NBSANDBOX_RUN_CONCURRENCY=4 NBSANDBOX_SESSIONS_PER_USER=0 \
@@ -493,7 +493,7 @@ soak: dev-data ## Soak test (default 45m): leaks judged on trends, cleanup timer
 	$(SOAK_ENV) SOAK_DURATION=$(SOAK_DURATION) $(GO) test -tags integration -count=1 -timeout 13h -v -run '^TestSoak$$' ./tests/integration/
 
 # Reading under load: a fetcher's cost per run, a burst of reading runs,
-# and throughput through the gateway (numbers for docs/perf.md).
+# and throughput through the gateway (numbers for docs/perf/runs-and-sessions.md).
 .PHONY: load-connections
 load-connections: ## Reading runs under load: per-run cost, a burst, gateway throughput (LOAD_RUNS, default 16)
 	NBSANDBOX_LOAD=1 NBSANDBOX_RUN_CONCURRENCY=$(or $(LOAD_CONCURRENCY),4) $(MAKE) test-connections TESTFLAGS="-v -run TestConnectionsLoad"
@@ -527,7 +527,7 @@ test-connections: dev-data fetcher-image ## Reading external data, end to end: t
 		status=$$?; docker rm -fv $(TEST_SOURCES) >/dev/null 2>&1; exit $$status
 
 .PHONY: perf-fetcher-http
-perf-fetcher-http: dev-data fetcher-image runner-image ## A fetcher for HTTP APIs only: its memory and TLS throughput at 0.25, 0.5 and 1 CPU (docs/perf.md; restarts the dev stack)
+perf-fetcher-http: dev-data fetcher-image runner-image ## A fetcher for HTTP APIs only: its memory and TLS throughput at 0.25, 0.5 and 1 CPU (docs/perf/runs-and-sessions.md; restarts the dev stack)
 	@$(STOP_KIND)
 	-@$(CLUSTER) stop >/dev/null 2>&1
 	@mkdir -p bin/perf-fetcher-http
@@ -544,7 +544,7 @@ perf-fetcher-http: dev-data fetcher-image runner-image ## A fetcher for HTTP API
 	NBSANDBOX_CONNECTIONS_ENABLED=true NBSANDBOX_CONNECTIONS_ALLOWED=$(TEST_SOURCES_ALLOWED) $(COMPOSE) up -d --force-recreate nbsandboxd >/dev/null
 
 .PHONY: perf-fetcher-sql
-perf-fetcher-sql: dev-data fetcher-image runner-image ## A fetcher that serves SQL: its peak memory and query times at fetcher_memory 1GiB, 512MiB, 384MiB and 256MiB (docs/perf.md; restarts the dev stack)
+perf-fetcher-sql: dev-data fetcher-image runner-image ## A fetcher that serves SQL: its peak memory and query times at fetcher_memory 1GiB, 512MiB, 384MiB and 256MiB (docs/perf/runs-and-sessions.md; restarts the dev stack)
 	@$(STOP_KIND)
 	-@$(CLUSTER) stop >/dev/null 2>&1
 	@mkdir -p bin/perf-fetcher-sql
@@ -559,7 +559,7 @@ perf-fetcher-sql: dev-data fetcher-image runner-image ## A fetcher that serves S
 	done; docker rm -fv $(TEST_SOURCES) >/dev/null 2>&1; \
 	NBSANDBOX_CONNECTIONS_ENABLED=true NBSANDBOX_CONNECTIONS_ALLOWED=$(TEST_SOURCES_ALLOWED) $(COMPOSE) up -d --force-recreate nbsandboxd >/dev/null
 
-# The release the upgrade test starts from: the newest one (docs/releasing.md).
+# The release the upgrade test starts from: the newest one (docs/project/releasing.md).
 UPGRADE_FROM ?= v0.6.0
 
 .PHONY: test-upgrade
@@ -619,20 +619,20 @@ test-quick: dev-data ## Integration tests minus the slow limit and isolation tes
 FINDINGS := $(CURDIR)/bin/findings
 
 .PHONY: report
-report: ## Run the integration suite and write docs/isolation-report.md (Docker needed)
+report: ## Run the integration suite and write docs/isolation/isolation-report.md (Docker needed)
 	rm -rf "$(FINDINGS)"
 	$(MAKE) test-integration REPORT_DIR="$(FINDINGS)" TESTFLAGS=-v
-	$(GO) run ./cmd/nbsandbox-report -in "$(FINDINGS)" -out docs/isolation-report.md -require
+	$(GO) run ./cmd/nbsandbox-report -in "$(FINDINGS)" -out docs/isolation/isolation-report.md -require
 
-# The screenshots of docs/tour.md, retaken against the dev stack.
+# The screenshots of docs/start/tour.md, retaken against the dev stack.
 .PHONY: tour
-tour: ## Retake the screenshots of docs/tour.md (needs make up)
+tour: ## Retake the screenshots of docs/start/tour.md (needs make up)
 	scripts/tour/run.sh
 
 # The reference report: the suite on Linux with Docker Engine, with runc and
-# gVisor's runsc, in a Lima VM (LIMA_VM, default gvisor; docs/gvisor.md).
+# gVisor's runsc, in a Lima VM (LIMA_VM, default gvisor; docs/isolation/gvisor.md).
 .PHONY: report-linux
-report-linux: ## Run the integration suite on Linux (Lima VM) with runc and runsc; write docs/isolation-report-linux.md
+report-linux: ## Run the integration suite on Linux (Lima VM) with runc and runsc; write docs/isolation/isolation-report-linux.md
 	scripts/report-linux.sh
 
 # Production stack on this machine, for verification:

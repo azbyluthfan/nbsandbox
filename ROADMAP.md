@@ -7,11 +7,11 @@ Where nbsandbox is going. Items are roughly in priority order within each sectio
 The first release covers what was planned as v0.1 to v0.4, plus scaling out and Kubernetes. The [CHANGELOG](CHANGELOG.md) has the details:
 - **Runs:** spaces, runs with parameters, live logs, results with artifacts and resource usage.
 - **Functions:** notebooks published as versioned functions with JSON contracts, called with JSON, with streamed output.
-- **Storage and scaling:** PostgreSQL and object storage (S3-compatible, Azure Blob) in every mode; API and worker roles, so one binary runs on a laptop or on many machines ([scaling.md](docs/scaling.md)).
+- **Storage and scaling:** PostgreSQL and object storage (S3-compatible, Azure Blob) in every mode; API and worker roles, so one binary runs on a laptop or on many machines ([deploy/scaling.md](docs/deploy/scaling.md)).
 - **Backends:**
-  - **Docker**, with `runc` or gVisor ([gvisor.md](docs/gvisor.md));
-  - **Kubernetes**, with a deny-all NetworkPolicy checked by a probe Pod and an optional sandbox RuntimeClass, plus a Helm chart and a Terraform example for AKS ([kubernetes.md](docs/kubernetes.md)).
-- **Authentication:** OpenID Connect bearer tokens with scopes per endpoint, per-owner quotas, admin endpoints, and the calling app recorded on runs ([auth.md](docs/auth.md)).
+  - **Docker**, with `runc` or gVisor ([isolation/gvisor.md](docs/isolation/gvisor.md));
+  - **Kubernetes**, with a deny-all NetworkPolicy checked by a probe Pod and an optional sandbox RuntimeClass, plus a Helm chart and a Terraform example for AKS ([deploy/kubernetes.md](docs/deploy/kubernetes.md)).
+- **Authentication:** OpenID Connect bearer tokens with scopes per endpoint, per-owner quotas, admin endpoints, and the calling app recorded on runs ([auth/overview.md](docs/auth/overview.md)).
 - **Local web editor:** completion and documentation from the runner image's packages.
 - **Isolation reports** for Docker, Linux with `runc` and gVisor, and Kubernetes with both runtimes.
 
@@ -19,44 +19,44 @@ The first release covers what was planned as v0.1 to v0.4, plus scaling out and 
 
 A patch release with two fixes (Kubernetes runs copied their files slowly; Go 1.27.4 for a `net/http` vulnerability) and these additions:
 
-- **Check your deployment:** `nbsandbox-report check` produces the isolation report for any running deployment, Docker or Kubernetes ([check-deployment.md](docs/check-deployment.md)). Kubernetes 1.34 to 1.37 are supported, the ends tested weekly.
-- **MCP server for AI agents** (`nbsandbox-mcp`): agents write, run and read notebooks as their user ([mcp.md](docs/mcp.md)).
-- **Keycloak, end to end:** user tokens, scopes, audience and token exchange against a real Keycloak, weekly ([auth.md](docs/auth.md#keycloak)).
+- **Check your deployment:** `nbsandbox-report check` produces the isolation report for any running deployment, Docker or Kubernetes ([deploy/check-deployment.md](docs/deploy/check-deployment.md)). Kubernetes 1.34 to 1.37 are supported, the ends tested weekly.
+- **MCP server for AI agents** (`nbsandbox-mcp`): agents write, run and read notebooks as their user ([api/mcp.md](docs/api/mcp.md)).
+- **Keycloak, end to end:** user tokens, scopes, audience and token exchange against a real Keycloak, weekly ([auth/overview.md](docs/auth/overview.md#keycloak)).
 
 ## Released in v0.1.2
 
 A patch release with two fixes (tornado 6.6.1 in the runner image; gVisor installs again on the local Kubernetes cluster) and:
 
-- **Faster results:** rendering `output.html` takes about 0.1 s instead of 1 s, so a small call on Docker takes 2.5 s instead of 2.9 s ([perf.md](docs/perf.md#starting-a-run)).
-- **The reference reports at production sizes:** the weekly CI run tests Linux with Docker Engine (runc and gVisor, default 2 GiB per run) and Kubernetes 1.37 (runc and gVisor); the reports in `docs/` are rendered from a passing run by a person and reviewed like any change ([releasing.md](docs/releasing.md)).
+- **Faster results:** rendering `output.html` takes about 0.1 s instead of 1 s, so a small call on Docker takes 2.5 s instead of 2.9 s ([perf/runs-and-sessions.md](docs/perf/runs-and-sessions.md#starting-a-run)).
+- **The reference reports at production sizes:** the weekly CI run tests Linux with Docker Engine (runc and gVisor, default 2 GiB per run) and Kubernetes 1.37 (runc and gVisor); the reports in `docs/` are rendered from a passing run by a person and reviewed like any change ([project/releasing.md](docs/project/releasing.md)).
 
 ## Released in v0.2.0
 
 Security and operations for real deployments, and a space's own packages. The [CHANGELOG](CHANGELOG.md) has the details and upgrade notes:
 
-- **Token revocation and login rate limiting:** introspection (RFC 7662) for tokens revoked at the provider, and a limit on failed basic-auth sign-ins per username and per client address ([auth.md](docs/auth.md#revoked-tokens)).
-- **Custom packages per space (Docker):** a space's `requirements.txt` is built once into a package set its runs import; runs keep no network; published functions keep their exact versions ([packages.md](docs/packages.md)). Kubernetes is next.
-- **Audit log and admin operations:** who did what, when and from where, for every change, download and administrative operation; administrators list and stop any run, and drain the workers before maintenance ([operations.md](docs/operations.md#audit-log)).
-- **Web UI login:** the editor is usable beyond one's own machine. Users sign in with the identity provider (or `users.yaml`) and are the same caller as through the API; server-side sessions; served at the domain's root by Caddy or the Ingress ([auth.md](docs/auth.md#signing-in-to-the-web-ui)).
+- **Token revocation and login rate limiting:** introspection (RFC 7662) for tokens revoked at the provider, and a limit on failed basic-auth sign-ins per username and per client address ([auth/overview.md](docs/auth/overview.md#revoked-tokens)).
+- **Custom packages per space (Docker):** a space's `requirements.txt` is built once into a package set its runs import; runs keep no network; published functions keep their exact versions ([use/packages.md](docs/use/packages.md)). Kubernetes is next.
+- **Audit log and admin operations:** who did what, when and from where, for every change, download and administrative operation; administrators list and stop any run, and drain the workers before maintenance ([operate/monitoring.md](docs/operate/monitoring.md#audit-log)).
+- **Web UI login:** the editor is usable beyond one's own machine. Users sign in with the identity provider (or `users.yaml`) and are the same caller as through the API; server-side sessions; served at the domain's root by Caddy or the Ingress ([auth/overview.md](docs/auth/overview.md#signing-in-to-the-web-ui)).
 
 ## Released in v0.2.1
 
-A patch release: the runner images published on GHCR up to 0.2.0 had a broken manifest label, so nbsandboxd's Docker backend refused them; 0.2.1 fixes the release workflow and checks the published label. A weekly job now deploys the newest release from its published images, as [deployment.md](docs/deployment.md) does, and runs notebooks through it (`scripts/check-published.sh`).
+A patch release: the runner images published on GHCR up to 0.2.0 had a broken manifest label, so nbsandboxd's Docker backend refused them; 0.2.1 fixes the release workflow and checks the published label. A weekly job now deploys the newest release from its published images, as [deploy/docker.md](docs/deploy/docker.md) does, and runs notebooks through it (`scripts/check-published.sh`).
 
 ## Released in v0.3.0
 
 Interactive mode. The [CHANGELOG](CHANGELOG.md) has the details and upgrade notes:
 
-- **Interactive sessions:** a notebook's live kernel with a run's isolation (no network, the run limits, the runtime, the space's packages). Run cells one by one and keep the variables, as in Jupyter, on Docker, Kubernetes and clusters ([sessions.md](docs/sessions.md)).
+- **Interactive sessions:** a notebook's live kernel with a run's isolation (no network, the run limits, the runtime, the space's packages). Run cells one by one and keep the variables, as in Jupyter, on Docker, Kubernetes and clusters ([use/sessions.md](docs/use/sessions.md)).
 - **In the editor:** a session bar (run all, interrupt, restart, save files, end), outputs with tables and charts, completion, signatures and docs from the live kernel (`df.` lists the columns), and a variables panel.
-- **Through the API and for agents:** REST, a WebSocket of Jupyter messages, gRPC's `SessionService` ([api.md](docs/api.md)), and MCP tools to open a session, run cells and read their output ([mcp.md](docs/mcp.md)).
+- **Through the API and for agents:** REST, a WebSocket of Jupyter messages, gRPC's `SessionService` ([api/overview.md](docs/api/overview.md)), and MCP tools to open a session, run cells and read their output ([api/mcp.md](docs/api/mcp.md)).
 - **Checked like runs:** sessions are in the isolation reports, `nbsandbox-report check`, the soak, and the weekly check of the published release.
 
 ## Released in v0.4.0
 
-Data outside nbsandbox, the first phase of [plan-data-access.md](docs/plan-data-access.md), and a view of the compute. The [CHANGELOG](CHANGELOG.md) has the details and upgrade notes:
+Data outside nbsandbox, the first phase of [project/plan-data-access.md](docs/project/plan-data-access.md), and a view of the compute. The [CHANGELOG](CHANGELOG.md) has the details and upgrade notes:
 
-- **Notebooks read the user's data where it lives,** without copying it in and without secrets in notebook code: `nbsandbox.sql("SELECT … FROM crm.orders")` returns a DataFrame, `nbsandbox.stream(…)` Arrow batches. PostgreSQL, MySQL, SQL Server, and CSV and Parquet in S3-compatible storage, joined in one query if need be ([connections.md](docs/connections.md)).
+- **Notebooks read the user's data where it lives,** without copying it in and without secrets in notebook code: `nbsandbox.sql("SELECT … FROM crm.orders")` returns a DataFrame, `nbsandbox.stream(…)` Arrow batches. PostgreSQL, MySQL, SQL Server, and CSV and Parquet in S3-compatible storage, joined in one query if need be ([connect/overview.md](docs/connect/overview.md)).
 - **Connections** are defined once per user and named per space, with environments (dev, prod); runs, interactive sessions and published functions pick one. Through the API, gRPC, MCP and the web UI.
 - **Credentials** in Kubernetes Secrets (mounted into the fetcher), Vault or OpenBao (the fetcher logs in itself), or a built-in store for development; nbsandboxd never reads them when a run starts.
 - **Each reading run gets a fetcher** (DuckDB, Arrow Flight) on a network of the run's own, locked to one `SELECT` on the run's sources, reaching them only through nbsandbox's egress gateway with a token for exactly their endpoints. On Docker and Kubernetes; the isolation report has a Connections section.
@@ -68,23 +68,23 @@ Data outside nbsandbox, the first phase of [plan-data-access.md](docs/plan-data-
 
 The second phase of reading data where it lives, and shared spaces. The [CHANGELOG](CHANGELOG.md) has the details and upgrade notes:
 
-- **HTTP APIs in notebooks:** a notebook's own code calls the user's APIs (JSON, uploads, streaming SSE) with any HTTP client, through its run's fetcher, which adds the credential (a header token, basic auth, or OAuth 2.0 client credentials): the secret never enters the run ([connections.md](docs/connections.md#7-call-an-http-api)).
-- **Shared spaces:** a space's creator grants others `read`, `write` or `owner` by caller ID; every member sees the space's runs, and each reads data with their own connections under the names the space's owners declare, functions included ([sharing.md](docs/sharing.md)).
+- **HTTP APIs in notebooks:** a notebook's own code calls the user's APIs (JSON, uploads, streaming SSE) with any HTTP client, through its run's fetcher, which adds the credential (a header token, basic auth, or OAuth 2.0 client credentials): the secret never enters the run ([connect/overview.md](docs/connect/overview.md#7-call-an-http-api)).
+- **Shared spaces:** a space's creator grants others `read`, `write` or `owner` by caller ID; every member sees the space's runs, and each reads data with their own connections under the names the space's owners declare, functions included ([use/sharing.md](docs/use/sharing.md)).
 - **Checked:** the isolation report's new rows for both, the soak with a second member, and the upgrade from 0.4.0 turning existing bindings into declarations.
 
 ## Released in v0.6.0
 
-For a backend that runs notebooks on its users' behalf: it creates its users' spaces, starts runs with its own identity, and opens sessions with its users' tokens ([plan-v0.6.md](docs/plan-v0.6.md)). The [CHANGELOG](CHANGELOG.md) has the details and upgrade notes:
+For a backend that runs notebooks on its users' behalf: it creates its users' spaces, starts runs with its own identity, and opens sessions with its users' tokens ([project/plan-v0.6.md](docs/project/plan-v0.6.md)). The [CHANGELOG](CHANGELOG.md) has the details and upgrade notes:
 
-- **A user's credential for one run:** an `http` connection can take its credential per run or session (a user's short-lived token): sealed until the run ends, never in the run; a run whose credential would expire before its time limit fails before any code runs; an open session's credential can be replaced on Kubernetes ([connections.md](docs/connections.md#8-a-users-own-credential-per-run)).
+- **A user's credential for one run:** an `http` connection can take its credential per run or session (a user's short-lived token): sealed until the run ends, never in the run; a run whose credential would expire before its time limit fails before any code runs; an open session's credential can be replaced on Kubernetes ([connect/overview.md](docs/connect/overview.md#8-a-users-own-credential-per-run)).
 - **The operator's connections:** defined once in settings, URL pinned, no stored secret; spaces declare a name as one.
-- **Run limits:** runs queued or running per space creator, and function calls per caller, refused with `429` over them ([auth.md](docs/auth.md#quotas-per-owner)).
+- **Run limits:** runs queued or running per space creator, and function calls per caller, refused with `429` over them ([auth/overview.md](docs/auth/overview.md#quotas-per-owner)).
 - **A scope for sessions:** `nbsandbox.sessions`, apart from `nbsandbox.runs` (a breaking change).
 - **Creating spaces for automation:** an `Idempotency-Key`, and members granted in the same call.
-- **Usage for sessions:** CPU seconds and peak memory, and a list of ended sessions to collect ([sessions.md](docs/sessions.md#usage)).
+- **Usage for sessions:** CPU seconds and peak memory, and a list of ended sessions to collect ([use/sessions.md](docs/use/sessions.md#usage)).
 - **A fetcher for HTTP APIs only:** no DuckDB or Arrow Flight, limits of its own (128 MiB, 0.25 CPU by default, measured).
-- **Run sizes:** chosen per run from an operator's list, each allowed by a scope ([operations.md](docs/operations.md#run-sizes)).
-- **Custom packages on Kubernetes:** builds through the egress gateway, sets copied into each Pod ([packages.md](docs/packages.md#on-kubernetes)).
+- **Run sizes:** chosen per run from an operator's list, each allowed by a scope ([operate/monitoring.md](docs/operate/monitoring.md#run-sizes)).
+- **Custom packages on Kubernetes:** builds through the egress gateway, sets copied into each Pod ([use/packages.md](docs/use/packages.md#on-kubernetes)).
 
 ## Next
 - **Authentication against Entra ID, end to end.** Keycloak is tested end to end (tokens, scopes, audience, token exchange); Entra ID is unit-tested against a local issuer and documented, and needs the same end-to-end test with a real tenant.
@@ -94,13 +94,13 @@ For a backend that runs notebooks on its users' behalf: it creates its users' sp
 
 | Item | What it adds | Where it lands |
 |---|---|---|
-| Fast starts (under 1 s) | A small call takes about 2.5 s, which suits batch work and most function calls. What remains is CPU work on the run's one CPU (the Jupyter client libraries and the kernel's imports, about 0.6 s each; [perf.md](docs/perf.md#starting-a-run)): starting the kernel earlier doesn't help on one CPU, so going under 1 s takes **a pool of single-use pre-started containers** per published function version (created and kernel started ahead of time, used once, then removed), and later restoring a booted kernel from a snapshot (gVisor checkpoint/restore, Firecracker snapshots). Waits for a caller that needs it | isolation, runs, runner image |
-| Groups in shared spaces | Grant a role to an identity provider's group (a configured claim, such as `groups`), so a team's members get access as they join; the same grants table, another kind of principal ([plan](docs/plan-shared-spaces.md)) | auth, spaces, web UI |
+| Fast starts (under 1 s) | A small call takes about 2.5 s, which suits batch work and most function calls. What remains is CPU work on the run's one CPU (the Jupyter client libraries and the kernel's imports, about 0.6 s each; [perf/runs-and-sessions.md](docs/perf/runs-and-sessions.md#starting-a-run)): starting the kernel earlier doesn't help on one CPU, so going under 1 s takes **a pool of single-use pre-started containers** per published function version (created and kernel started ahead of time, used once, then removed), and later restoring a booted kernel from a snapshot (gVisor checkpoint/restore, Firecracker snapshots). Waits for a caller that needs it | isolation, runs, runner image |
+| Groups in shared spaces | Grant a role to an identity provider's group (a configured claim, such as `groups`), so a team's members get access as they join; the same grants table, another kind of principal ([plan](docs/project/plan-shared-spaces.md)) | auth, spaces, web UI |
 | Deeper lint in the editor | ruff (as WebAssembly, in the browser): undefined names, unused imports, common mistakes across all cells | web UI |
 | Bring your own image | A space or function names its own image (any language or package set), pinned by digest from an allowed registry, with the runner contract installed. Only with gVisor or a sandbox RuntimeClass: a foreign image must not get `runc`'s level of trust | runner images, isolation, runs |
 | Other notebook languages | R first, then Julia if asked for. One runner image per language, chosen from the notebook's kernel against an allow-list (smaller and patched separately, rather than one image with every language): the language's kernel, parameter injection (papermill supports R and Julia), a `nbsandbox.output()` equivalent writing the same status file, its package list for the missing-import check, and editor highlighting. Until then, non-Python notebooks are refused | runner images, runs, web UI |
-| Distributed runs | One run over several machines: an orchestrator and workers on the run's private network, each reading its share of the data; DuckDB per worker first, a distributed engine (DataFusion with Ballista, or Daft on Ray) when a workload needs one ([plan](docs/plan-data-access.md#distributed-mode)) | isolation, runs, Helm |
-| Injected credentials | A connection's raw credential given to the notebook's own code, for clients that need it themselves (an SDK that signs requests or runs its own OAuth flow, a database driver in the notebook), redacted from logs, outputs and results, with the run's network open to that endpoint only, through the gateway ([plan](docs/plan-data-access.md#two-modes-mediated-and-injected)). Waits for a client that needs it | runs, runner image, gateway |
+| Distributed runs | One run over several machines: an orchestrator and workers on the run's private network, each reading its share of the data; DuckDB per worker first, a distributed engine (DataFusion with Ballista, or Daft on Ray) when a workload needs one ([plan](docs/project/plan-data-access.md#distributed-mode)) | isolation, runs, Helm |
+| Injected credentials | A connection's raw credential given to the notebook's own code, for clients that need it themselves (an SDK that signs requests or runs its own OAuth flow, a database driver in the notebook), redacted from logs, outputs and results, with the run's network open to that endpoint only, through the gateway ([plan](docs/project/plan-data-access.md#two-modes-mediated-and-injected)). Waits for a client that needs it | runs, runner image, gateway |
 | Iceberg and Azure Blob | Iceberg tables and their catalogs, and Azure Blob Storage, read like the other sources | fetcher |
 | Writes to external sources | Results written back to a database or object store, through the same connections; today a run writes artifacts | fetcher, runs |
 | Scheduled runs | Run a notebook on a schedule with fixed parameters | runs |
@@ -118,4 +118,4 @@ For a backend that runs notebooks on its users' behalf: it creates its users' sp
 Look for the `good first issue` label. Typical ones:
 - web UI polish;
 - more workload notebooks for the integration tests;
-- documentation fixes found while following [docs/deployment.md](docs/deployment.md) or the [tour](docs/tour.md).
+- documentation fixes found while following [docs/deploy/docker.md](docs/deploy/docker.md) or the [tour](docs/start/tour.md).

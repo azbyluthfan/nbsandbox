@@ -4,7 +4,7 @@
 # nbsandbox on Kubernetes: API processes (the REST/gRPC API) and workers
 # (each run is a Pod in the runs namespace). Both need PostgreSQL and object
 # storage (S3-compatible or Azure Blob Storage), which this chart doesn't
-# install. See docs/kubernetes.md.
+# install. See docs/deploy/kubernetes.md.
 
 image:
   repository: ghcr.io/azbyluthfan/nbsandboxd
@@ -52,7 +52,7 @@ runs:
   timeout: 10m
   memory: 2GiB
   cpus: 1
-  # Run sizes a run may choose (docs/operations.md#run-sizes): each sets what differs from
+  # Run sizes a run may choose (docs/operate/monitoring.md#run-sizes): each sets what differs from
   # the three above; another than defaultSize needs the scope
   # nbsandbox.size.<name>. Sessions use the default. Pod requests follow
   # each run's size; a worker's concurrency still counts runs.
@@ -66,7 +66,7 @@ uploads:
   maxFile: 100MiB
   maxSpace: 512MiB
 
-# Custom packages per space (docs/packages.md). On Kubernetes, builds reach
+# Custom packages per space (docs/use/packages.md). On Kubernetes, builds reach
 # the index through the egress gateway: connections.enabled is required.
 # Sets are unpacked in the workers' scratch (worker.scratchSize: room for
 # cacheSize) and copied into each run's Pod.
@@ -143,7 +143,7 @@ ui:
     scopes: []              # default: openid, profile and the nbsandbox scopes
                             # (Entra ID: api://<nbsandbox client id>/nbsandbox.read, ...)
 
-# Interactive sessions (docs/sessions.md): a notebook's live kernel, in a
+# Interactive sessions (docs/use/sessions.md): a notebook's live kernel, in a
 # Pod in the runs namespace with a run's isolation. API pods reach the worker
 # holding a session on its port 8091, with a shared secret: create a Secret
 # with key "secret" (a long random value) and name it here. Without it,
@@ -157,7 +157,7 @@ sessions:
   perWorker: 4              # per worker pod, beside runs.concurrency
 
 # Connections: notebooks read databases and object storage where they live
-# (docs/connections.md). Each reading run gets a fetcher Pod beside its run
+# (docs/connect/overview.md). Each reading run gets a fetcher Pod beside its run
 # Pod; fetchers reach sources only through the egress gateway, which this
 # chart runs in the release namespace.
 connections:
@@ -169,7 +169,7 @@ connections:
   # OpenBao (below). builtin: encrypted in the database, for development,
   # with masterKeySecret.
   secretsProvider: kubernetes
-  # Vault or OpenBao, KV v2 (docs/connections.md#vault-or-openbao). nbsandboxd and the
+  # Vault or OpenBao, KV v2 (docs/connect/overview.md#vault-or-openbao). nbsandboxd and the
   # fetchers log in with Vault's Kubernetes auth; the fetchers reach Vault
   # through the gateway.
   vault:
@@ -189,10 +189,10 @@ connections:
   fetcherMemory: 1GiB
   fetcherCpus: 1
   # A fetcher whose run reads only HTTP APIs: no DuckDB, no Arrow Flight;
-  # about 15-25 MiB used, 67 MiB/s over TLS at 0.25 CPU (docs/perf.md).
+  # about 15-25 MiB used, 67 MiB/s over TLS at 0.25 CPU (docs/perf/runs-and-sessions.md).
   fetcherHttpMemory: 128MiB
   fetcherHttpCpus: 0.25
-  # Connections the operator defines for every space (docs/connections.md):
+  # Connections the operator defines for every space (docs/connect/overview.md):
   # http with credential per_run only, their URL pinned here, no secret.
   # A space's owner declares a name as one with the type defined:<name>.
   #   - {name: events, type: http, settings: {url: "https://api.internal/v1/", credential: per_run}}
@@ -207,7 +207,7 @@ connections:
       limits: { memory: 256Mi }
     podLabels: {}
 
-# The audit log (docs/operations.md#audit-log).
+# The audit log (docs/operate/monitoring.md#audit-log).
 audit:
   enabled: true
   retention: 2160h          # 90 days

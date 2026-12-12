@@ -23,7 +23,7 @@ import (
 
 // Reading under load (make load-connections): what a fetcher adds to a run,
 // many reading runs at once, and how fast data comes through the gateway.
-// Numbers for docs/perf.md; it fails only if a run fails or something is
+// Numbers for docs/perf/runs-and-sessions.md; it fails only if a run fails or something is
 // left behind. Skipped unless NBSANDBOX_LOAD=1.
 
 func quantile(d []time.Duration, q float64) time.Duration {
@@ -149,6 +149,6 @@ nbsandbox.output({"n": int(r.n.iloc[0]), "seconds": time.time() - t0})`),
 	assertNoReadLeftovers(t)
 	got := overhead + "; " + burstNote + "; " + gwNote
 	finding(t, "LOAD-connections", "reading runs measured alone, in a burst, and reading a large file through the gateway",
-		"every run succeeds; nothing is left behind (the figures are for docs/perf.md)", got, !t.Failed())
+		"every run succeeds; nothing is left behind (the figures are for docs/perf/runs-and-sessions.md)", got, !t.Failed())
 	t.Log(got)
 }

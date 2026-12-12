@@ -21,7 +21,7 @@ import (
 )
 
 // Credential is a credential a run, session or function call supplies for
-// one of its names whose connection takes one per run (docs/plan-v0.6.md,
+// one of its names whose connection takes one per run (docs/project/plan-v0.6.md,
 // V4): never stored as data, returned or logged; kept sealed until the run
 // or session ends.
 type Credential struct {

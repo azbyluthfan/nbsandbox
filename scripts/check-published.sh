@@ -2,10 +2,10 @@
 # Copyright 2026 The nbsandbox Authors
 # SPDX-License-Identifier: Apache-2.0
 #
-# Deploys a published release as docs/deployment.md does, with the images
+# Deploys a published release as docs/deploy/docker.md does, with the images
 # users pull from GHCR, and runs notebooks through it: the only check of the
 # published images (every other test builds them from source). Runs in the
-# weekly workflow and before announcing a release (docs/releasing.md).
+# weekly workflow and before announcing a release (docs/project/releasing.md).
 #
 #   scripts/check-published.sh [VERSION]    # e.g. 0.3.0; default: the newest v* tag
 #
@@ -121,7 +121,7 @@ NBSANDBOX_RUNNER_IMAGE=$REG/nbsandbox-runner:$VERSION
 NBSANDBOX_PACKAGES_ENABLED=true
 EOF
 if $connections; then
-	# Connections on, as docs/connections.md says: both keys, where they may
+	# Connections on, as docs/connect/overview.md says: both keys, where they may
 	# point, the published fetcher, and the gateway's profile.
 	cat >> "$SRC/deploy/.env" <<EOF
 NBSANDBOX_CONNECTIONS_ENABLED=true
@@ -159,7 +159,7 @@ run() {
 		*) echo "$1: ${result:0:500}" >&2; return 1 ;; esac
 }
 
-step "The smoke notebook (deployment.md, step 8)"
+step "The smoke notebook (docs/deploy/docker.md, step 8)"
 "$client" files upload "$space" "$SRC/tests/workloads/smoke.ipynb" >/dev/null
 run smoke.ipynb
 
@@ -177,7 +177,7 @@ run packages.ipynb
 # An interactive session (releases that have them): the release's own
 # example opens one through Caddy, runs cells over its WebSocket, completes,
 # interrupts, saves a file to the space and ends it.
-if [ -f "$SRC/docs/sessions.md" ]; then
+if [ -f "$SRC/examples/python/interactive_session.py" ]; then
 	step "An interactive session, with the release's example (examples/python/interactive_session.py)"
 	python3 -m venv "$WORK/venv"
 	# Without the local CA: pip's requests honours CURL_CA_BUNDLE too, and

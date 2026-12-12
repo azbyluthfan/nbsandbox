@@ -1,6 +1,6 @@
 # Copyright 2026 The nbsandbox Authors
 # SPDX-License-Identifier: Apache-2.0
-"""A backend that runs notebooks for its users (docs/connections.md, 8), end to end.
+"""A backend that runs notebooks for its users (docs/connect/overview.md, 8), end to end.
 
 1. With the user's token, the backend creates the user's space with its own
    app as a member (write), in one call that a retry can't repeat
@@ -24,7 +24,7 @@ stack, from the repo:
     python examples/python/for_your_users.py
 
 With an identity provider, the user's calls use their exchanged token
-(docs/auth.md), the app's its client credentials, and the "user token" below
+(docs/auth/overview.md), the app's its client credentials, and the "user token" below
 is what your own API accepts for that user.
 """
 
