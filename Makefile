@@ -479,7 +479,7 @@ test-backend: ## Backend conformance suite against the local Docker daemon
 .PHONY: test-integration
 # The soak: several spaces at once, sampled every minute, judged on trends;
 # cleanup timers shortened so every cleanup path runs many times. 45 min by
-# default (the weekly CI run); SOAK_DURATION=3h before a release. docs/perf/runs-and-sessions.md has the
+# default (the weekly CI run); SOAK_DURATION=3h before a release. docs/perf/soak-tests.md has the
 # baseline it is compared with.
 SOAK_DURATION ?= 45m
 SOAK_ENV := NBSANDBOX_SHUTDOWN_GRACE=5s NBSANDBOX_RUN_TIMEOUT=60s NBSANDBOX_RUN_CONCURRENCY=4 NBSANDBOX_SESSIONS_PER_USER=0 \
@@ -493,7 +493,7 @@ soak: dev-data ## Soak test (default 45m): leaks judged on trends, cleanup timer
 	$(SOAK_ENV) SOAK_DURATION=$(SOAK_DURATION) $(GO) test -tags integration -count=1 -timeout 13h -v -run '^TestSoak$$' ./tests/integration/
 
 # Reading under load: a fetcher's cost per run, a burst of reading runs,
-# and throughput through the gateway (numbers for docs/perf/runs-and-sessions.md).
+# and throughput through the gateway (numbers for docs/perf/fetchers.md).
 .PHONY: load-connections
 load-connections: ## Reading runs under load: per-run cost, a burst, gateway throughput (LOAD_RUNS, default 16)
 	NBSANDBOX_LOAD=1 NBSANDBOX_RUN_CONCURRENCY=$(or $(LOAD_CONCURRENCY),4) $(MAKE) test-connections TESTFLAGS="-v -run TestConnectionsLoad"
@@ -527,7 +527,7 @@ test-connections: dev-data fetcher-image ## Reading external data, end to end: t
 		status=$$?; docker rm -fv $(TEST_SOURCES) >/dev/null 2>&1; exit $$status
 
 .PHONY: perf-fetcher-http
-perf-fetcher-http: dev-data fetcher-image runner-image ## A fetcher for HTTP APIs only: its memory and TLS throughput at 0.25, 0.5 and 1 CPU (docs/perf/runs-and-sessions.md; restarts the dev stack)
+perf-fetcher-http: dev-data fetcher-image runner-image ## A fetcher for HTTP APIs only: its memory and TLS throughput at 0.25, 0.5 and 1 CPU (docs/perf/fetchers.md; restarts the dev stack)
 	@$(STOP_KIND)
 	-@$(CLUSTER) stop >/dev/null 2>&1
 	@mkdir -p bin/perf-fetcher-http
@@ -544,7 +544,7 @@ perf-fetcher-http: dev-data fetcher-image runner-image ## A fetcher for HTTP API
 	NBSANDBOX_CONNECTIONS_ENABLED=true NBSANDBOX_CONNECTIONS_ALLOWED=$(TEST_SOURCES_ALLOWED) $(COMPOSE) up -d --force-recreate nbsandboxd >/dev/null
 
 .PHONY: perf-fetcher-sql
-perf-fetcher-sql: dev-data fetcher-image runner-image ## A fetcher that serves SQL: its peak memory and query times at fetcher_memory 1GiB, 512MiB, 384MiB and 256MiB (docs/perf/runs-and-sessions.md; restarts the dev stack)
+perf-fetcher-sql: dev-data fetcher-image runner-image ## A fetcher that serves SQL: its peak memory and query times at fetcher_memory 1GiB, 512MiB, 384MiB and 256MiB (docs/perf/fetchers.md; restarts the dev stack)
 	@$(STOP_KIND)
 	-@$(CLUSTER) stop >/dev/null 2>&1
 	@mkdir -p bin/perf-fetcher-sql
