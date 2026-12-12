@@ -23,7 +23,7 @@ import (
 // Flight): its peak memory and each query's time, for workloads from idle to
 // a large hash table, at the stack's connections.fetcher_memory. Each
 // workload is a run of its own, so each peak is one fetcher's. make
-// perf-fetcher-sql runs it at several limits for docs/perf/runs-and-sessions.md. Off unless
+// perf-fetcher-sql runs it at several limits for docs/perf/fetchers.md. Off unless
 // NBSANDBOX_TEST_FETCHER_PERF is set.
 func TestFetcherSQLPerf(t *testing.T) {
 	needConnections(t)

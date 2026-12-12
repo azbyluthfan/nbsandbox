@@ -189,7 +189,7 @@ connections:
   fetcherMemory: 1GiB
   fetcherCpus: 1
   # A fetcher whose run reads only HTTP APIs: no DuckDB, no Arrow Flight;
-  # about 15-25 MiB used, 67 MiB/s over TLS at 0.25 CPU (docs/perf/runs-and-sessions.md).
+  # about 15-25 MiB used, 67 MiB/s over TLS at 0.25 CPU (docs/perf/fetchers.md).
   fetcherHttpMemory: 128MiB
   fetcherHttpCpus: 0.25
   # Connections the operator defines for every space (docs/connect/overview.md):

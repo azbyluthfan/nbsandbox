@@ -43,7 +43,7 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 - **Usage for sessions:** a session's memory and CPU are sampled like a run's; `GET …/sessions/{session_id}/usage` returns them and their sum, and `GET …/sessions?status=ended` lists ended sessions with their usage, with a cursor, for a backend to collect each once ([use/sessions.md](docs/use/sessions.md#usage)).
 - **Run sizes:** `limits.sizes` lets a run or call choose its size (`"size": "large"`); a size other than `default_size` needs the scope `nbsandbox.size.<name>`. The run records its size; sessions use the default ([operate/capacity.md](docs/operate/capacity.md#run-sizes)).
 - **Custom packages on Kubernetes:** builds run as Pods that reach the package index only through the egress gateway (connections must be on), and each run's and session's Pod gets its space's set copied in by its worker, read-only for the notebook ([use/packages.md](docs/use/packages.md#on-kubernetes)). Helm: `packages.*`.
-- **A fetcher for HTTP APIs only:** a run that reads only HTTP APIs gets a fetcher without DuckDB or Arrow Flight, with limits of its own (`connections.fetcher_http_memory`, `fetcher_http_cpus`: 128 MiB and 0.25 CPU, measured in [perf/runs-and-sessions.md](docs/perf/runs-and-sessions.md#a-fetcher-for-http-apis-only)).
+- **A fetcher for HTTP APIs only:** a run that reads only HTTP APIs gets a fetcher without DuckDB or Arrow Flight, with limits of its own (`connections.fetcher_http_memory`, `fetcher_http_cpus`: 128 MiB and 0.25 CPU, measured in [perf/fetchers.md](docs/perf/fetchers.md#a-fetcher-for-http-apis-only)).
 
 ### Fixed
 
@@ -296,7 +296,7 @@ The first release. Everything below is new. A guided tour: [docs/start/tour.md](
 
 ### Evidence
 
-- Unit, integration, conformance and fuzz tests; soak tests on one process, a Compose cluster and Kubernetes ([docs/perf/runs-and-sessions.md](docs/perf/runs-and-sessions.md)); a security review with dependency, image and secret scans ([docs/security/review.md](docs/security/review.md)); a threat model ([docs/security/threat-model.md](docs/security/threat-model.md)).
+- Unit, integration, conformance and fuzz tests; soak tests on one process, a Compose cluster and Kubernetes ([docs/perf/soak-tests.md](docs/perf/soak-tests.md)); a security review with dependency, image and secret scans ([docs/security/review.md](docs/security/review.md)); a threat model ([docs/security/threat-model.md](docs/security/threat-model.md)).
 
 ### Known limitations
 

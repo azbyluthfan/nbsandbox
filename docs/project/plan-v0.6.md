@@ -140,7 +140,7 @@ connections:
 
 - **Limits of its own:** a run whose names are all `http` connections gets a fetcher with `connections.fetcher_http_memory` and `connections.fetcher_http_cpus`. Other fetchers keep `fetcher_memory` and `fetcher_cpus`.
 - **Nothing else loaded:** such a fetcher loads neither DuckDB nor Arrow Flight, and serves only the HTTP port (8816). Its NetworkPolicy and the run's environment leave out the Flight port.
-- **Defaults from measurement.** Before the defaults are set, `docs/perf/runs-and-sessions.md` records an HTTP-only fetcher's memory and its throughput at 0.25, 0.5 and 1 CPU, proxying a large Arrow stream over TLS.
+- **Defaults from measurement.** Before the defaults are set, `docs/perf/fetchers.md` records an HTTP-only fetcher's memory and its throughput at 0.25, 0.5 and 1 CPU, proxying a large Arrow stream over TLS.
 
 ## V8. Usage for sessions
 

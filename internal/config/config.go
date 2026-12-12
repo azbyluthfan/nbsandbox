@@ -222,7 +222,7 @@ type Connections struct {
 	FetcherCPUs   float64 `yaml:"fetcher_cpus"`
 	// FetcherHTTPMemory and FetcherHTTPCPUs are the limits of a fetcher
 	// whose run reads only HTTP APIs: it loads neither DuckDB nor Arrow
-	// Flight (docs/perf/runs-and-sessions.md, "A fetcher for HTTP APIs only").
+	// Flight (docs/perf/fetchers.md, "A fetcher for HTTP APIs only").
 	FetcherHTTPMemory Size    `yaml:"fetcher_http_memory"`
 	FetcherHTTPCPUs   float64 `yaml:"fetcher_http_cpus"`
 	// Defined are connections the operator defines for every space
