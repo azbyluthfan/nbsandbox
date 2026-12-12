@@ -104,7 +104,7 @@ variable "runs_memory" {
 
 variable "oidc_issuer" {
   type        = string
-  description = "Your identity provider's issuer, e.g. https://login.microsoftonline.com/<tenant id>/v2.0 (docs/auth.md)."
+  description = "Your identity provider's issuer, e.g. https://login.microsoftonline.com/<tenant id>/v2.0 (docs/auth/overview.md)."
 }
 
 variable "oidc_audience" {

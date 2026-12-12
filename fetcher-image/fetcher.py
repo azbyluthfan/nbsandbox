@@ -1,6 +1,6 @@
 # Copyright 2026 The nbsandbox Authors
 # SPDX-License-Identifier: Apache-2.0
-"""nbsandbox fetcher: a run's reader of external data (docs/plan-data-access.md).
+"""nbsandbox fetcher: a run's reader of external data (docs/project/plan-data-access.md).
 
 It holds the run's credentials, which the run never sees, and answers the
 run's SQL over Arrow Flight: a DoGet ticket is one SELECT, and the result

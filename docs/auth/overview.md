@@ -24,7 +24,7 @@ The provider's keys are fetched from its discovery document (or `jwks_url`), cac
 
 ## Scopes
 
-Each endpoint needs one scope (listed per operation in [api/openapi.yaml](../api/openapi.yaml)). Without it: `403`, code `forbidden`, and `WWW-Authenticate: Bearer error="insufficient_scope", scope="..."`. Basic-auth users hold every scope except `nbsandbox.admin`, which a basic user gets only with `admin: true` in users.yaml.
+Each endpoint needs one scope (listed per operation in [api/openapi.yaml](../../api/openapi.yaml)). Without it: `403`, code `forbidden`, and `WWW-Authenticate: Bearer error="insufficient_scope", scope="..."`. Basic-auth users hold every scope except `nbsandbox.admin`, which a basic user gets only with `admin: true` in users.yaml.
 
 | Scope | Allows |
 |---|---|
@@ -33,7 +33,7 @@ Each endpoint needs one scope (listed per operation in [api/openapi.yaml](../api
 | `nbsandbox.files.write` | upload, edit, move and delete files and folders; promote artifacts |
 | `nbsandbox.runs` | start, cancel and delete runs; build a space's packages |
 | `nbsandbox.sessions` | open, use and end interactive sessions (since 0.6; before, `nbsandbox.runs` allowed them). A token can open sessions without being able to start runs, or the other way round |
-| `nbsandbox.size.<name>` | start runs and call functions with the size `<name>`, one of `limits.sizes` other than the default ([operations.md](operations.md#run-sizes)); the default size needs none |
+| `nbsandbox.size.<name>` | start runs and call functions with the size `<name>`, one of `limits.sizes` other than the default ([operate/monitoring.md](../operate/monitoring.md#run-sizes)); the default size needs none |
 | `nbsandbox.functions.invoke` | call functions |
 | `nbsandbox.functions.publish` | publish and delete functions |
 | `nbsandbox.connections` | create, change and delete your connections (data sources), and bind them to your spaces; reading them, never their secrets, needs `nbsandbox.read` |
@@ -50,7 +50,7 @@ Your backend holds its users' access tokens, but those tokens were issued **for 
 - **Entra ID:** the On-Behalf-Of flow: `POST https://login.microsoftonline.com/<tenant>/oauth2/v2.0/token` with `grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer`, `requested_token_use=on_behalf_of`, `assertion=<the user's token>`, `scope=api://<nbsandbox client id>/nbsandbox.runs ...`, and your backend's client credentials.
 - **Keycloak, Okta, Auth0 and others:** OAuth 2.0 Token Exchange (RFC 8693): `grant_type=urn:ietf:params:oauth:grant-type:token-exchange`, `subject_token=<the user's token>`, `audience=<nbsandbox's audience>`.
 
-Cache the exchanged token until shortly before it expires; don't exchange on every call. See [examples/](../examples/) for a complete client.
+Cache the exchanged token until shortly before it expires; don't exchange on every call. See [examples/](../../examples/) for a complete client.
 
 ## Configuring
 
@@ -139,7 +139,7 @@ Creating a space past the cap is `413` with code `payload_too_large` and a messa
 - **Over a limit,** a run or call is refused, not queued: `429`, code `quota_exceeded`, with `Retry-After` and a message naming the limit. A retry with the same `Idempotency-Key` still returns the original run. The limit holds when many are submitted at once.
 - Sessions have their own limit, `sessions.per_user`.
 
-In a shared space ([sharing.md](sharing.md)), the owner here is the space's creator: its files count toward their `max_space`, and it counts toward their `max_spaces`. Runs count toward its `max_runs`, whoever starts them; function calls toward their caller's `max_calls`; sessions toward whoever opens them (`sessions.per_user`). A token's scopes still apply in spaces shared with its caller: a role allows what the scopes do, within the space.
+In a shared space ([use/sharing.md](../use/sharing.md)), the owner here is the space's creator: its files count toward their `max_space`, and it counts toward their `max_spaces`. Runs count toward its `max_runs`, whoever starts them; function calls toward their caller's `max_calls`; sessions toward whoever opens them (`sessions.per_user`). A token's scopes still apply in spaces shared with its caller: a role allows what the scopes do, within the space.
 
 ### Administration
 
@@ -152,8 +152,8 @@ An operator holding `nbsandbox.admin` (an app role on a service account, or a ba
 | `DELETE /v1/admin/spaces/{id}` | delete a space of someone removed from the provider |
 | `GET /v1/admin/runs?status=&owner=&space=` | every owner's runs, with the owner (metadata only: no results or outputs) |
 | `POST /v1/admin/runs/{run_id}/cancel` `{"reason": "..."}` | stop any run; its owner sees who and why |
-| `GET` / `PUT /v1/admin/drain` `{"draining": true, "reason": "..."}` | drain the workers before maintenance: no queued run starts, running ones finish, new ones queue ([operations.md](operations.md#upgrade)) |
-| `GET /v1/admin/audit?actor=&space=&action=&since=&until=` | the audit log ([operations.md](operations.md#audit-log)) |
+| `GET` / `PUT /v1/admin/drain` `{"draining": true, "reason": "..."}` | drain the workers before maintenance: no queued run starts, running ones finish, new ones queue ([operate/monitoring.md](../operate/monitoring.md#upgrade)) |
+| `GET /v1/admin/audit?actor=&space=&action=&since=&until=` | the audit log ([operate/monitoring.md](../operate/monitoring.md#audit-log)) |
 
 The same operations are in gRPC's `AdminService`. Every one of them, reads included, is in the audit log with the administrator's ID.
 
@@ -172,7 +172,7 @@ Runs record the token's client (`azp`, `appid` or `client_id`) as `client`, show
 
 ### Keycloak
 
-Tested end to end with Keycloak 26.8 (`make test-keycloak`): a user's token runs a notebook, scopes and audience are enforced, and a backend calls on behalf of its user with token exchange. The test realm, [deploy/keycloak/realm.json](../deploy/keycloak/realm.json), is a complete example of the setup below (its passwords and secrets are public test values).
+Tested end to end with Keycloak 26.8 (`make test-keycloak`): a user's token runs a notebook, scopes and audience are enforced, and a backend calls on behalf of its user with token exchange. The test realm, [deploy/keycloak/realm.json](../../deploy/keycloak/realm.json), is a complete example of the setup below (its passwords and secrets are public test values).
 
 1. **A client for nbsandbox** in your realm, with no flows enabled: it only names the audience. Its client ID is nbsandbox's audience.
 2. **Client scopes** named `nbsandbox.read`, `nbsandbox.runs`, ... (*Include in token scope* on), assigned as optional or default scopes to the client apps that call nbsandbox. They arrive in `scope`.
@@ -222,7 +222,7 @@ ui:
 - **`auth: basic`** signs in with a username and password from `users.yaml`, with the same [failed sign-in limit](#failed-sign-ins) as the API. **`auth: none`** is the development mode: pick any user, no password. It listens on loopback only (`no_login_beyond_loopback` is for the dev Compose stack, whose container port is published on the host's loopback).
 - Environment variables: `NBSANDBOX_UI_AUTH`, `NBSANDBOX_UI_PUBLIC_URL`, `NBSANDBOX_UI_SESSION_IDLE`, `NBSANDBOX_UI_SESSION_MAX`, `NBSANDBOX_UI_OIDC_CLIENT_ID`, `NBSANDBOX_UI_OIDC_CLIENT_SECRET`, `NBSANDBOX_UI_OIDC_SCOPES`.
 
-**Serving it.** Put the UI behind the same host name as the API: `/v1/` and `/nbsandbox.v1.*` to the API port, everything else to the UI port. The Compose stack does this when `NBSANDBOX_UI_ENABLED=true` (with `NBSANDBOX_UI_OIDC_CLIENT_ID` and `NBSANDBOX_UI_OIDC_CLIENT_SECRET` in `.env`); the Helm chart with `ui.enabled` and the Ingress ([kubernetes.md](kubernetes.md#install-with-helm)).
+**Serving it.** Put the UI behind the same host name as the API: `/v1/` and `/nbsandbox.v1.*` to the API port, everything else to the UI port. The Compose stack does this when `NBSANDBOX_UI_ENABLED=true` (with `NBSANDBOX_UI_OIDC_CLIENT_ID` and `NBSANDBOX_UI_OIDC_CLIENT_SECRET` in `.env`); the Helm chart with `ui.enabled` and the Ingress ([deploy/kubernetes.md](../deploy/kubernetes.md#install-with-helm)).
 
 **Keycloak** (tested by `make test-keycloak`: sign-in through the real login page, a run as the same caller as a bearer token, sign-out, and a revoked session refused):
 1. A client `nbsandbox-ui`: *Client authentication* on, *Standard flow* only, *Valid redirect URIs* `<public_url>/ui/callback`, *Valid post logout redirect URIs* `<public_url>/ui/signed-out`, and PKCE method `S256` (Advanced).

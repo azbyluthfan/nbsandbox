@@ -1,7 +1,7 @@
 // Copyright 2026 The nbsandbox Authors
 // SPDX-License-Identifier: Apache-2.0
 //
-// A notebook's interactive session (docs/sessions.md): its live kernel,
+// A notebook's interactive session (docs/use/sessions.md): its live kernel,
 // reached over the session's WebSocket as Jupyter messages. Runs cells and
 // streams their outputs, asks the kernel for completions and docs (with a
 // deadline: typing never waits for a busy kernel), and follows the kernel's

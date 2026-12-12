@@ -55,7 +55,7 @@ run ──► the worker unpacks the set once into its cache ──► mounted r
 - **Cost:**
   - **The first build** of a `requirements.txt`: a few seconds for small sets, minutes for large ones (machine-learning frameworks).
   - **The first run on each worker:** downloading and unpacking the set.
-  - **Every later run:** nothing measurable; it is a read-only mount. Numbers are in [perf.md](perf.md#package-sets): on Docker Desktop, 5 s to build a small set and 11 s for polars; later runs within 0.05 s of a run without a set.
+  - **Every later run:** nothing measurable; it is a read-only mount. Numbers are in [perf/runs-and-sessions.md](../perf/runs-and-sessions.md#package-sets): on Docker Desktop, 5 s to build a small set and 11 s for polars; later runs within 0.05 s of a run without a set.
 - **Shared:** spaces with the same requirements share a set.
 - **One build per set:** several runs waiting for the same set wait for one build.
 - **Clean-up:** sets nobody used for `packages.retention` (30 days) are removed, and rebuilt if asked for again.
@@ -83,7 +83,7 @@ packages:
 
 - **Builds** run as Pods in the runs namespace (`nbsandbox.role: build`), with the builder image and a run's restrictions: no API credentials, no DNS, a read-only root, the run limits and runtime class. A `files` container beside the build takes the request in and the set out, through the API (pods/exec), as for runs.
 - **Their only way out is the egress gateway,** with a token for the index's hosts alone: `index_url`'s, `files.pythonhosted.org` with public PyPI, and `packages.hosts` (where a mirror keeps its files). The chart's NetworkPolicies let build Pods reach the gateway's port and nothing else. So **connections must be on** (`connections.enabled`): the gateway is theirs.
-- **Sets reach Pods by a copy:** the worker unpacks a set once into its cache (`packages.cacheSize`, inside `worker.scratchSize`) and copies it into each run's and session's Pod through the `files` container, before the notebook starts; the notebook gets it read-only at `/opt/nbsandbox/packages`. The Pod never gets network for it. The copy adds a few seconds for large sets ([perf.md](perf.md#package-sets)).
+- **Sets reach Pods by a copy:** the worker unpacks a set once into its cache (`packages.cacheSize`, inside `worker.scratchSize`) and copies it into each run's and session's Pod through the `files` container, before the notebook starts; the notebook gets it read-only at `/opt/nbsandbox/packages`. The Pod never gets network for it. The copy adds a few seconds for large sets ([perf/runs-and-sessions.md](../perf/runs-and-sessions.md#package-sets)).
 
 **Security.** The build container is the only container nbsandbox starts with network access. Pip is the only program that runs in it:
 - **Wheels only:** installing a wheel unpacks it; no package code runs.

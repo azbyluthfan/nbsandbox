@@ -43,7 +43,7 @@ type Config struct {
 	WorkerID     string
 	Platform     string // e.g. linux/amd64: part of the key
 	// Gateway, on Kubernetes, gives a build the egress gateway's address
-	// and a token for the index's hosts until exp (docs/plan-v0.6.md, V10);
+	// and a token for the index's hosts until exp (docs/project/plan-v0.6.md, V10);
 	// nil on Docker, whose builds use Network.
 	Gateway func(buildID string, exp time.Time) (address, token string)
 }

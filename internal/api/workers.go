@@ -10,7 +10,7 @@ import (
 )
 
 // listWorkers is GET /v1/workers: the workers, what each runs on and how
-// many runs and sessions it holds (docs/plan-compute-view.md). Any signed-in
+// many runs and sessions it holds (docs/project/plan-compute-view.md). Any signed-in
 // user: counts only, no one's runs.
 func (a *API) listWorkers(w http.ResponseWriter, r *http.Request) {
 	list := []compute.Worker{}

@@ -36,7 +36,7 @@ const (
 // An HTTP connection's credential: stored with it, or given per run.
 const (
 	CredentialStored = "stored"  // the connection's secret, for every run (the default)
-	CredentialPerRun = "per_run" // each run, session or call supplies its own (docs/plan-v0.6.md, V4)
+	CredentialPerRun = "per_run" // each run, session or call supplies its own (docs/project/plan-v0.6.md, V4)
 )
 
 // An Azure Blob connection's auth: what its secret is.

@@ -349,14 +349,14 @@ func RenderFor(w io.Writer, runs []Run, generated time.Time, target string) erro
 		for _, id := range ids {
 			p("- **%s**: %s\n", id, r.Facts.NotChecked[id])
 		}
-		p("\nThe integration suite covers these on the reference platforms ([isolation-report.md](https://github.com/azbyluthfan/nbsandbox/blob/main/docs/isolation-report.md)).\n\n")
+		p("\nThe integration suite covers these on the reference platforms ([isolation-report.md](https://github.com/azbyluthfan/nbsandbox/blob/main/docs/isolation/isolation-report.md)).\n\n")
 	}
 
 	p("## Notes\n\n")
 	p("- **cpu-fairness** gates only on the Linux reference host (`NBSANDBOX_CPU_FAIRNESS_GATE=1`); elsewhere the ratio is recorded and the row passes if the test ran.\n")
 	p("- **cancel-at-completion** runs 5 rounds with real containers; the 200-round race with exact timing control is a unit test (`internal/runs` TestCancelCompletionRace).\n")
 	p("- **Retention** is a unit test with a fake clock (the minimum retention is one hour), so it has no row here.\n")
-	p("- Known limitations are in [security/threat-model.md](security/threat-model.md).\n")
+	p("- Known limitations are in [security/threat-model.md](../security/threat-model.md).\n")
 
 	_, err := io.WriteString(w, b.String())
 	return err

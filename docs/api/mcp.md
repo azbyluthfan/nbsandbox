@@ -2,22 +2,22 @@
 
 `nbsandbox-mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server. With it, an AI agent (Claude Code, Claude Desktop, an IDE assistant, your own agent) can write a notebook into a space, run it in the sandbox and read the result: an agent gets somewhere safe to run the Python it writes, with no network and fixed limits, and every run is kept with its log, outputs and artifacts like any other.
 
-It's a thin layer over the [REST API](api.md): every tool is one or two API calls, made **as the agent's user**. It holds no data and grants nothing; nbsandbox checks every call as usual.
+It's a thin layer over the [REST API](overview.md): every tool is one or two API calls, made **as the agent's user**. It holds no data and grants nothing; nbsandbox checks every call as usual.
 
 ## Tools
 
 | Tool | What it does |
 |---|---|
-| `nbsandbox_runtime` | Python version, installed packages and per-run limits (runs have no network: a package not listed can't be installed in a run; with custom packages on, the space's `requirements.txt` adds packages: [packages.md](packages.md)) |
+| `nbsandbox_runtime` | Python version, installed packages and per-run limits (runs have no network: a package not listed can't be installed in a run; with custom packages on, the space's `requirements.txt` adds packages: [use/packages.md](../use/packages.md)) |
 | `list_spaces`, `create_space` | the user's spaces, and those shared with them (with their role) |
 | `list_files`, `read_file`, `write_file` | the space's files; `write_file` writes text (a notebook as nbformat 4 JSON, a CSV), creating folders |
-| `run_notebook` | run a notebook with parameters (optionally `read_only`, and in a space `environment` whose connections it reads: [connections.md](connections.md)) and wait for its result, up to `wait_seconds` (default 120, at most 600) |
+| `run_notebook` | run a notebook with parameters (optionally `read_only`, and in a space `environment` whose connections it reads: [connect/overview.md](../connect/overview.md)) and wait for its result, up to `wait_seconds` (default 120, at most 600) |
 | `get_run_result`, `get_run`, `list_runs` | keep waiting for a result; a run's details; the space's runs |
 | `get_run_log` | the end of a run's log (up to 64 KiB) |
 | `cancel_run` | stop a run; its partial output is kept |
 | `list_artifacts`, `read_artifact` | the files a run wrote to its artifacts folder; text ones are returned (up to 64 KiB) |
 | `list_functions`, `get_function`, `invoke_function` | published functions: their contracts, and calls with parameters (and an `environment`) |
-| `open_session`, `list_sessions` | a notebook's live kernel, an **interactive session** ([sessions.md](sessions.md)), optionally `read_only` and in an `environment`; the space's open sessions |
+| `open_session`, `list_sessions` | a notebook's live kernel, an **interactive session** ([use/sessions.md](../use/sessions.md)), optionally `read_only` and in an `environment`; the space's open sessions |
 | `run_cell` | run code in a session and return what it printed, its result, the error with its traceback, and charts as images (at most 4 a cell); variables stay for the next cell. Waits up to `wait_seconds` (default 120); a longer cell goes on in the session |
 | `complete_code` | completions from the session's live objects (a DataFrame's columns after `df["`) |
 | `interrupt_session`, `end_session` | stop the running cell; end the session (its kernel stops; a read-write session's files are written to the space first) |
@@ -80,4 +80,4 @@ A token with only `nbsandbox.read` and `nbsandbox.functions.invoke` gives an age
 ## Notes
 
 - **The sandbox applies to what the agent runs.** Notebooks run with the same isolation as any run: no network, the run's limits, its own copy of the space. Files a run or a read-write session writes are written back to the space (unless `read_only`), so an agent can change a space's files through them as well as through `write_file`; give it its own space.
-- **gRPC:** the MCP server uses the REST API. The gRPC services offer the same operations for programs that prefer them ([api.md](api.md)).
+- **gRPC:** the MCP server uses the REST API. The gRPC services offer the same operations for programs that prefer them ([overview.md](overview.md)).

@@ -1,7 +1,7 @@
 // Copyright 2026 The nbsandbox Authors
 // SPDX-License-Identifier: Apache-2.0
 //
-// Connections (docs/connections.md): the user's data sources, a space's
+// Connections (docs/connect/overview.md): the user's data sources, a space's
 // names for them per environment, and the environment a run, session or
 // function call reads in. A secret is write-only: typed in, never shown.
 
@@ -237,7 +237,7 @@ function editDialog(api, c, done) {
 /**
  * The space's names per environment: a table with a row per name and a
  * column per environment. Owners declare the names, their types and the
- * environments (docs/plan-shared-spaces.md); every member, owners too,
+ * environments (docs/project/plan-shared-spaces.md); every member, owners too,
  * chooses which of their own connections each name means, and sees what
  * their runs still need.
  */

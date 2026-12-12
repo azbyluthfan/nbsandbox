@@ -33,7 +33,7 @@ func workers(t *testing.T, user string) []workerJSON {
 	return list.Items
 }
 
-// The compute view (docs/plan-compute-view.md): every worker is listed, a
+// The compute view (docs/project/plan-compute-view.md): every worker is listed, a
 // run counts on the worker that holds it and names it, and only
 // administrators see whose runs are where.
 func TestComputeWorkers(t *testing.T) {

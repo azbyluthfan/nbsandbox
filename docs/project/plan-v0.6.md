@@ -22,7 +22,7 @@ v0.6 makes nbsandbox fit a **backend that runs notebooks on its users' behalf**:
   - gRPC's `SessionService`;
   - MCP's session tools;
   - the Keycloak test realm (`deploy/keycloak/realm.json`);
-  - `docs/auth.md`, and the Entra ID setup.
+  - `docs/auth/overview.md`, and the Entra ID setup.
 
 ## V2. Creating spaces for automation
 
@@ -140,7 +140,7 @@ connections:
 
 - **Limits of its own:** a run whose names are all `http` connections gets a fetcher with `connections.fetcher_http_memory` and `connections.fetcher_http_cpus`. Other fetchers keep `fetcher_memory` and `fetcher_cpus`.
 - **Nothing else loaded:** such a fetcher loads neither DuckDB nor Arrow Flight, and serves only the HTTP port (8816). Its NetworkPolicy and the run's environment leave out the Flight port.
-- **Defaults from measurement.** Before the defaults are set, `docs/perf.md` records an HTTP-only fetcher's memory and its throughput at 0.25, 0.5 and 1 CPU, proxying a large Arrow stream over TLS.
+- **Defaults from measurement.** Before the defaults are set, `docs/perf/runs-and-sessions.md` records an HTTP-only fetcher's memory and its throughput at 0.25, 0.5 and 1 CPU, proxying a large Arrow stream over TLS.
 
 ## V8. Usage for sessions
 
@@ -167,7 +167,7 @@ limits:
   - An unknown size is refused (`400`).
 - **Sessions** always use the default size.
 - **Recorded:** the run records its size, shown in its result, its usage and the compute view.
-- **Worker capacity counts runs, not resources:** `runs.concurrency` stays a number of runs, whatever their size. On Docker, a worker must be sized for `runs.concurrency` runs of the largest size (`docs/scaling.md` says so); on Kubernetes, the scheduler places each pod by its size's requests. Capacity by resources comes later.
+- **Worker capacity counts runs, not resources:** `runs.concurrency` stays a number of runs, whatever their size. On Docker, a worker must be sized for `runs.concurrency` runs of the largest size (`docs/deploy/scaling.md` says so); on Kubernetes, the scheduler places each pod by its size's requests. Capacity by resources comes later.
 
 ## V10. Custom packages on Kubernetes
 

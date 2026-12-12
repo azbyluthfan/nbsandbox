@@ -668,7 +668,7 @@ table.bindings th.env code { font-size: 13px; color: var(--text); }
 .space-connections .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 table.connections td { vertical-align: middle; }
 
-/* A shared space's members (docs/plan-shared-spaces.md). */
+/* A shared space's members (docs/project/plan-shared-spaces.md). */
 .members .scroll-x { overflow-x: auto; }
 .badge-role { font-size: 12px; font-weight: 600; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 1px 8px; }
 .members .grant { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; padding: 0 12px 12px; }

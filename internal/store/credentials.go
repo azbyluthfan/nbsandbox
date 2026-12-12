@@ -9,7 +9,7 @@ import (
 )
 
 // RunCredential is a credential a run or session supplied for one of its
-// names (docs/plan-v0.6.md, V4), sealed by the connections service.
+// names (docs/project/plan-v0.6.md, V4), sealed by the connections service.
 type RunCredential struct {
 	Name      string
 	Sealed    []byte

@@ -1,6 +1,6 @@
 # Copyright 2026 The nbsandbox Authors
 # SPDX-License-Identifier: Apache-2.0
-"""HTTP APIs through the fetcher (docs/plan-data-access.md, "HTTP APIs
+"""HTTP APIs through the fetcher (docs/project/plan-data-access.md, "HTTP APIs
 through the fetcher").
 
 The notebook's code calls http://<fetcher>:8816/<name>/<path> with the run's

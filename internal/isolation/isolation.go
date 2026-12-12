@@ -57,7 +57,7 @@ type RunSpec struct {
 	Fetcher *Fetcher
 }
 
-// Fetcher is a run's fetcher (docs/plan-data-access.md): it holds the
+// Fetcher is a run's fetcher (docs/project/plan-data-access.md): it holds the
 // run's credentials, which the runner never sees, and reaches the run's
 // sources only through the egress gateway.
 type Fetcher struct {
@@ -89,7 +89,7 @@ type Fetcher struct {
 	VaultLogin     bool
 	ServiceAccount string
 	// Credentials are the run's or session's own credentials for its
-	// per-run connections, by name (docs/plan-v0.6.md, V4), kept apart from
+	// per-run connections, by name (docs/project/plan-v0.6.md, V4), kept apart from
 	// Config so they can be replaced while a session is open
 	// (FetcherCredentialsUpdater): on Docker NBSANDBOX_FETCHER_CREDENTIALS_JSON,
 	// on Kubernetes a file the fetcher rereads when it changes.
@@ -154,12 +154,12 @@ type BuildSpec struct {
 	Limits  Limits
 	// Gateway is how a Kubernetes build reaches the package index: the
 	// egress gateway's address and a token for the index's hosts only
-	// (docs/plan-v0.6.md, V10). Docker builds use Network instead.
+	// (docs/project/plan-v0.6.md, V10). Docker builds use Network instead.
 	Gateway, GatewayToken string
 }
 
 // Usage is a run's or session's container at one moment
-// (docs/plan-compute-view.md).
+// (docs/project/plan-compute-view.md).
 type Usage struct {
 	MemoryBytes  int64  // its working set: in use, less file pages it could give back
 	CPUNanos     uint64 // CPU time used since it started

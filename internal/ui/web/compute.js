@@ -1,7 +1,7 @@
 // Copyright 2026 The nbsandbox Authors
 // SPDX-License-Identifier: Apache-2.0
 //
-// The compute view (docs/plan-compute-view.md): the workers, what each runs
+// The compute view (docs/project/plan-compute-view.md): the workers, what each runs
 // on and how many runs and sessions it holds. Every signed-in user sees the
 // counts; administrators also see which runs and sessions are on each.
 

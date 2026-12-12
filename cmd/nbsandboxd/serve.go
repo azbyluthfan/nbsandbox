@@ -271,7 +271,7 @@ func run(ctx context.Context, args []string, opt serveOptions) error {
 	}
 	go pkgs.Run(ctx) // builds only on a worker with package sets on
 	// The compute view's samples: what this worker's runs and sessions use
-	// (backends that can say; docs/plan-compute-view.md).
+	// (backends that can say; docs/project/plan-compute-view.md).
 	usage := func() compute.Totals { return compute.Totals{} }
 	if r, ok := backend.(isolation.UsageReader); ok && cfg.Executes() {
 		sampler := &compute.Sampler{Reader: r, Runs: mgr.Holding, RunLimits: mgr.HeldLimits, Sessions: sess.HeldIDs, Store: db, Limits: limits, Log: logger,

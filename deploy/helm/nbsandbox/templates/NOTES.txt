@@ -4,4 +4,4 @@ Check the workers are ready to run notebooks (the network probe must pass):
 
   kubectl -n {{ .Release.Namespace }} get pods -l app.kubernetes.io/instance={{ .Release.Name }}
 
-A worker that isn't ready says why at /readyz (port 8080). See docs/kubernetes.md.
+A worker that isn't ready says why at /readyz (port 8080). See docs/deploy/kubernetes.md.

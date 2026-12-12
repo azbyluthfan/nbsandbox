@@ -22,7 +22,7 @@ import (
 //   - a run reading a database and object storage, and streaming, and
 //     calling an HTTP API through its fetcher (JSON and server-sent events);
 //     every other one started by bob, a member of the space with write, who
-//     reads with his own connections (docs/sharing.md);
+//     reads with his own connections (docs/use/sharing.md);
 //   - a run whose environment has a wrong password (refused at start);
 //   - a call of a published function that reads;
 //   - a session that reads, then ends.

@@ -149,7 +149,7 @@ func (db *DB) ConnectionUses(ctx context.Context, id string) ([]ConnectionUse, e
 }
 
 // SpaceNames is what a space's owners declare: its environments, the
-// default one, and its names with their types (docs/plan-shared-spaces.md).
+// default one, and its names with their types (docs/project/plan-shared-spaces.md).
 type SpaceNames struct {
 	Default      string
 	Environments []string          // sorted

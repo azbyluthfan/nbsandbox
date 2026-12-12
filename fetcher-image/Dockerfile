@@ -3,7 +3,7 @@
 #
 # nbsandbox fetcher image: holds a run's credentials and reads its sources
 # with DuckDB, serving the results to the run over Arrow Flight
-# (docs/plan-data-access.md). Build: make fetcher-image
+# (docs/project/plan-data-access.md). Build: make fetcher-image
 #
 # python:3.13-slim, pinned by multi-arch index digest (amd64 + arm64).
 FROM python:3.13-slim@sha256:09a17cad02668ae61ece136b4fd36ac3849e14f670ebedb637ea3e15580525bc

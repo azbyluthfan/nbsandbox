@@ -448,7 +448,7 @@ func TestPublicDevKey(t *testing.T) {
 	}
 }
 
-// Run sizes (docs/plan-v0.6.md, V9): each sets what differs from limits;
+// Run sizes (docs/project/plan-v0.6.md, V9): each sets what differs from limits;
 // the default must be one of them.
 func TestRunSizes(t *testing.T) {
 	s := Default()
@@ -529,7 +529,7 @@ func TestWorkerMemory(t *testing.T) {
 	}
 }
 
-// Packages on Kubernetes (docs/plan-v0.6.md, V10): builds need the gateway,
+// Packages on Kubernetes (docs/project/plan-v0.6.md, V10): builds need the gateway,
 // and reach the index's hosts only.
 func TestPackagesOnKubernetes(t *testing.T) {
 	p := Packages{IndexURL: "https://pypi.org/simple"}

@@ -374,7 +374,7 @@ func contains(xs []string, x string) bool {
 	return false
 }
 
-// A session's usage (docs/plan-v0.6.md, V8): sampled by its worker, summed,
+// A session's usage (docs/project/plan-v0.6.md, V8): sampled by its worker, summed,
 // and listed once it ends, with a cursor.
 func TestSessionUsageEnded(t *testing.T) {
 	sp := space(t, "alice")

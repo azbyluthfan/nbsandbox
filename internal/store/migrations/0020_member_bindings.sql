@@ -1,7 +1,7 @@
 -- Copyright 2026 The nbsandbox Authors
 -- SPDX-License-Identifier: Apache-2.0
 
--- Names per member (docs/plan-shared-spaces.md): a space's owners declare
+-- Names per member (docs/project/plan-shared-spaces.md): a space's owners declare
 -- its names and their types; each member binds their own connections.
 -- Today's bindings become the declarations (a name's type is its
 -- connection's, in the default environment first) and the creator's own

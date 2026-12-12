@@ -250,7 +250,7 @@ export class Api {
     return this.request("PUT", `/spaces/${enc(space)}/connections`, body);
   }
 
-  // A space's declared names (docs/plan-shared-spaces.md).
+  // A space's declared names (docs/project/plan-shared-spaces.md).
   spaceNames(space) {
     return this.request("GET", `/spaces/${enc(space)}/names`);
   }

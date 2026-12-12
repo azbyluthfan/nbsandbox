@@ -18,7 +18,7 @@ import (
 	"github.com/azbyluthfan/nbsandbox/internal/apiclient"
 )
 
-// Interactive sessions (docs/sessions.md): a notebook's live kernel, kept
+// Interactive sessions (docs/use/sessions.md): a notebook's live kernel, kept
 // between tool calls by nbsandbox. Each tool call connects to the
 // session's channel, does its one thing and disconnects; the session and
 // its variables go on until end_session or until it is left idle.

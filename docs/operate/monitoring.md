@@ -1,6 +1,6 @@
 # Operating nbsandbox
 
-Monitoring, backups, upgrades, capacity and runbooks. The commands assume the production Compose stack from [deployment.md](deployment.md), run from the repository folder, with this shell function defined (it works in bash and zsh):
+Monitoring, backups, upgrades, capacity and runbooks. The commands assume the production Compose stack from [deploy/docker.md](../deploy/docker.md), run from the repository folder, with this shell function defined (it works in bash and zsh):
 
 ```bash
 compose() { sudo docker compose -f deploy/docker-compose.yml --env-file deploy/.env "$@"; }
@@ -87,9 +87,9 @@ Runs that were active when the backup was taken end as `interrupted` when nbsand
 
 Each release is tested as an upgrade from the one before it, with sessions open and runs active: data, results, published functions and open sessions survive, as described in step 5 (`make test-upgrade`, also in the weekly run).
 
-1. Read the release notes and [CHANGELOG.md](../CHANGELOG.md).
+1. Read the release notes and [CHANGELOG.md](../../CHANGELOG.md).
 2. **Back up first** (see above).
-3. **Optional: drain**, so no run is interrupted: no queued run starts, running ones finish, and new runs still queue. No interactive session starts either; open ones keep running through the upgrade and are re-attached ([sessions.md](sessions.md#for-operators)). Wait until `running_runs` is 0. The drain is stored in the database, so it holds across the restart; resume afterwards (step 7). A long drain may set off the queue-backlog alert.
+3. **Optional: drain**, so no run is interrupted: no queued run starts, running ones finish, and new runs still queue. No interactive session starts either; open ones keep running through the upgrade and are re-attached ([use/sessions.md](../use/sessions.md#for-operators)). Wait until `running_runs` is 0. The drain is stored in the database, so it holds across the restart; resume afterwards (step 7). A long drain may set off the queue-backlog alert.
    ```bash
    curl -su root -X PUT "https://$HOST/v1/admin/drain" -H 'Content-Type: application/json' -d '{"draining":true,"reason":"upgrade to 0.5.0"}'
    curl -su root "https://$HOST/v1/admin/drain"     # {"draining":true, ..., "queued_runs":3,"running_runs":0}
@@ -108,14 +108,14 @@ Each release is tested as an upgrade from the one before it, with sessions open 
 
 ## Connections
 
-With connections on ([connections.md](connections.md#for-operators)):
+With connections on ([connect/overview.md](../connect/overview.md#for-operators)):
 - **Back up the master key** (`connections.secrets.master_key`, built-in store) with the backups above, but apart from them: the stored secrets are encrypted with it, so a backup without the key can't restore them, and anyone with both can read them. With the `kubernetes` or `vault` provider, the secrets live in Secrets or Vault: back those up as you do the rest of the cluster's.
 - **The keys can't be rotated in place yet.** A new gateway key must go to nbsandboxd and the gateway together; runs and sessions reading at the time lose their fetcher's access (drain first). A new master key makes the stored secrets unreadable: users enter their connections' secrets again (or move to the `kubernetes` or `vault` provider, which keeps no key here).
 - **The fetcher image** (`connections.fetcher_image`) is updated like the runner image: pin the release's, and new reading runs use it.
 - **The gateway** keeps no state: restarting it is safe (fetchers' queries work again once it's back). Its log records each tunnel and request it allows or refuses (run, endpoint, bytes, duration); a refusal says why. It has no metrics of its own yet.
 - **HTTP APIs:** each fetcher logs the requests it forwards (name, method, path without the query string, status, bytes, time) to its run's log, never bodies or credentials. An `oauth2` connection's token URL must be allowed (`connections.allowed`) as well as its API.
 - **nbsandboxd warns** at startup when given the repository's development keys, which are public.
-- **On Kubernetes,** the usage charts need metrics-server ([kubernetes.md](kubernetes.md#usage-while-runs-run)).
+- **On Kubernetes,** the usage charts need metrics-server ([deploy/kubernetes.md](../deploy/kubernetes.md#usage-while-runs-run)).
 
 ## Runner image
 
@@ -124,7 +124,7 @@ The runner image is the only environment notebooks run in. It is rebuilt monthly
 - **minor:** packages added;
 - **major:** status format or Python major version.
 
-To add packages for every space of your deployment (for one space's own, see [packages.md](packages.md)):
+To add packages for every space of your deployment (for one space's own, see [use/packages.md](../use/packages.md)):
 1. Edit `runner-image/requirements.in`.
 2. Lock it with `make runner-lock`, which pins exact versions with hashes.
 3. Build with `make runner-image RUNNER_IMAGE=nbsandbox-runner:custom BUILDER_IMAGE=nbsandbox-runner-builder:custom`. This also writes the package manifest label nbsandboxd needs, and builds the matching builder image. With custom packages on, set `packages.builder_image` to it: package sets must be built against the runner's exact packages.
@@ -135,11 +135,11 @@ To add packages for every space of your deployment (for one space's own, see [pa
 | Resource | Rule of thumb | Basis |
 |---|---|---|
 | Memory | `runs.worker_memory` (by default `runs.concurrency × limits.memory`) + 1 GB for the host and nbsandboxd; add sessions and fetchers if they are on | default 2 × 2 GB → 5 GB, so 8 GB hosts |
-| CPU | `runs.concurrency × limits.cpus` + 1 | each run is capped; a neighbour spinning every core slowed a run by at most 1.22× on Docker, 1.11× on Linux ([perf.md](perf.md)) |
+| CPU | `runs.concurrency × limits.cpus` + 1 | each run is capped; a neighbour spinning every core slowed a run by at most 1.22× on Docker, 1.11× on Linux ([perf/runs-and-sessions.md](../perf/runs-and-sessions.md)) |
 | Disk: object store | `number of spaces × uploads.max_space` (500 MB default; includes run outputs and published function versions) at most; identical files are stored once | quota checked at upload, publish and submit, and every few seconds while a run writes (a run over quota is stopped) |
 | Disk: host | `runs.concurrency × uploads.max_space` for the working copies of active runs, + images (~1.5 GB) | a run's copy is removed when it ends |
 | Log volume | ≤ `limits.log_cap` (10 MB) per run in `log.txt`, plus at most 5 MB of output stored in `output.ipynb` | `endless-output` test |
-| Live viewers | thousands of lines per second per viewer; 100 viewers on one run were measured at about 60 k lines/s | [perf.md](perf.md) |
+| Live viewers | thousands of lines per second per viewer; 100 viewers on one run were measured at about 60 k lines/s | [perf/runs-and-sessions.md](../perf/runs-and-sessions.md) |
 
 Retention (`runs.retention`, 30 days) deletes old runs automatically. Raise `runs.concurrency` only together with memory. With [sizes](#run-sizes), a worker on Docker starts runs by their memory (`runs.worker_memory`).
 
@@ -190,7 +190,7 @@ limits:
 
 ### A session holding resources
 
-An interactive session ([sessions.md](sessions.md)) holds a container (or Pod) and its run limits for as long as it is open: until its user ends it, after `sessions.idle` with no cell running and nobody connected (30 minutes), or `sessions.max` after it started (8 hours).
+An interactive session ([use/sessions.md](../use/sessions.md)) holds a container (or Pod) and its run limits for as long as it is open: until its user ends it, after `sessions.idle` with no cell running and nobody connected (30 minutes), or `sessions.max` after it started (8 hours).
 - **Find it:** `GET /v1/admin/sessions` lists every open session: owner, worker, notebook, mode, since when.
 - **End it:** `POST /v1/admin/sessions/{session_id}/end`, optionally with `{"reason": "..."}`. A read-write session's changes are written to the space first; its user sees who ended it. In the audit log.
 
@@ -212,7 +212,7 @@ sudo docker ps -a --filter label=nbsandbox.run
 Restarting nbsandboxd reconciles them. Never remove containers of runs that are still active.
 
 ### Users
-With basic auth, edit `/etc/nbsandbox/users.yaml` to add a user or change a password (hashes from `nbsandboxd hash-password`) and restart nbsandboxd: `compose restart nbsandboxd`. With an identity provider there is nothing to do here: access follows the provider ([auth.md](auth.md)). Either way, removing someone doesn't delete their spaces: an administrator can give them to someone else or delete them (`/v1/admin/spaces`). Their roles in spaces others share stay until an owner revokes them; their bindings there go with the role. Owners of a shared space can hand it over themselves before they leave ([sharing.md](sharing.md)).
+With basic auth, edit `/etc/nbsandbox/users.yaml` to add a user or change a password (hashes from `nbsandboxd hash-password`) and restart nbsandboxd: `compose restart nbsandboxd`. With an identity provider there is nothing to do here: access follows the provider ([auth/overview.md](../auth/overview.md)). Either way, removing someone doesn't delete their spaces: an administrator can give them to someone else or delete them (`/v1/admin/spaces`). Their roles in spaces others share stay until an owner revokes them; their bindings there go with the role. Owners of a shared space can hand it over themselves before they leave ([use/sharing.md](../use/sharing.md)).
 
 ### TLS
 With Let's Encrypt, Caddy renews certificates automatically; its state lives in the `caddy-data` volume. To change the host name, edit `NBSANDBOX_DOMAIN` and `compose up -d caddy`.

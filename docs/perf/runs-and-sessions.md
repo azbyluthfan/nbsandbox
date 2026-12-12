@@ -1,6 +1,6 @@
 # Performance
 
-Measured numbers behind the capacity guidance in [operations.md](operations.md#capacity) and the tolerances of the tests. Most come from the integration suite, so `make report`, `make report-linux` and `make report-k8s` measure them again; the isolation reports have each run's figures. gVisor's costs are in [gvisor.md](gvisor.md#results).
+Measured numbers behind the capacity guidance in [operate/monitoring.md](../operate/monitoring.md#capacity) and the tolerances of the tests. Most come from the integration suite, so `make report`, `make report-linux` and `make report-k8s` measure them again; the isolation reports have each run's figures. gVisor's costs are in [isolation/gvisor.md](../isolation/gvisor.md#results).
 
 ## Starting a run
 
@@ -13,7 +13,7 @@ A small function call, timed from the request to the result (`start-latency` in 
 | Linux with Docker Engine, gVisor (same runner) | 3.4 s |
 | Kubernetes in kind, one node (Cilium) | 5–6 s: the Pod is scheduled and the files are copied in through the Kubernetes API; not representative of a real cluster |
 
-Almost all of it is starting a fresh container and Python kernel; the notebook itself takes milliseconds. The "Fast starts" item on the [roadmap](../ROADMAP.md) works against this (target: under 1 s).
+Almost all of it is starting a fresh container and Python kernel; the notebook itself takes milliseconds. The "Fast starts" item on the [roadmap](../../ROADMAP.md) works against this (target: under 1 s).
 
 **Where the time goes.** Every run records its phases (`usage.phases_seconds` in its result, the `nbsandbox_run_phase_seconds` metric). The same small call, median of three (2026-11-15), before and after rendering moved into the runner (it used to start a new Python for `nbconvert`):
 
@@ -27,7 +27,7 @@ Almost all of it is starting a fresh container and Python kernel; the notebook i
 | Teardown (outputs copied out, container removed) | 0.04 s | 0.04 s | 2.0 s |
 | Request → result | 2.9 s | 2.5 s | 5.1–5.8 s |
 
-The renderer now warms up in the background while the kernel starts; a run has one CPU, so the kernel's start takes a little longer, and the call is 0.4 s faster overall. What remains is mostly CPU work on the run's one CPU: the Jupyter client libraries (about 0.6 s) and the kernel's own imports (about 0.6 s). Starting the kernel earlier doesn't help on one CPU (measured: it made calls slower), and dropping papermill would save at most 0.13 s; going well below this takes pre-started containers (the [roadmap](../ROADMAP.md)'s "fast starts" item). On Kubernetes, copying files through the API adds about 4 s.
+The renderer now warms up in the background while the kernel starts; a run has one CPU, so the kernel's start takes a little longer, and the call is 0.4 s faster overall. What remains is mostly CPU work on the run's one CPU: the Jupyter client libraries (about 0.6 s) and the kernel's own imports (about 0.6 s). Starting the kernel earlier doesn't help on one CPU (measured: it made calls slower), and dropping papermill would save at most 0.13 s; going well below this takes pre-started containers (the [roadmap](../../ROADMAP.md)'s "fast starts" item). On Kubernetes, copying files through the API adds about 4 s.
 
 ## Several runs at once
 
@@ -41,7 +41,7 @@ The renderer now warms up in the background while the kernel starts; a run has o
 
 ## Package sets
 
-A space's own packages ([packages.md](packages.md)), measured on Docker Desktop (macOS, Apple silicon) on 2026-11-15. Polling every 50 ms, from the request to the result, against PyPI:
+A space's own packages ([use/packages.md](../use/packages.md)), measured on Docker Desktop (macOS, Apple silicon) on 2026-11-15. Polling every 50 ms, from the request to the result, against PyPI:
 
 | | Time |
 |---|---|
@@ -114,11 +114,11 @@ The default stays 1 GiB, for queries like the last one. Where notebooks only str
 
 ## A run's footprint
 
-The smoke notebook on Docker Desktop: about 3.7 s of container time, about 300 MB peak memory, 3 s of CPU. The tour's sales report (pandas, 4 months of data): 4.7 s, 124 MB peak, 4.3 s CPU ([tour.md](tour.md)).
+The smoke notebook on Docker Desktop: about 3.7 s of container time, about 300 MB peak memory, 3 s of CPU. The tour's sales report (pandas, 4 months of data): 4.7 s, 124 MB peak, 4.3 s CPU ([start/tour.md](../start/tour.md)).
 
 ## Soak tests
 
-A soak runs a mix of notebooks for a long time (succeeding, failing, crashing the kernel, streaming, cancelled), with interactive sessions one after another beside them (cells, completion, reattaching, interrupting, restarting, files written back), and fails on steady growth of goroutines, open files, memory, disk or leftover run or session containers; cleanup timers are shortened so every cleanup path runs many times. `make soak` (45 minutes, weekly; a 12 h soak before a minor or major release, [releasing.md](releasing.md)), `make soak-cluster` and `make soak-k8s` sample every process. `make soak-connections` adds a space that reads (a reading run, a run refused at start, a function call, a reading session, in turn) and fails if a fetcher is left or the gateway's memory grows more than 20 MiB an hour.
+A soak runs a mix of notebooks for a long time (succeeding, failing, crashing the kernel, streaming, cancelled), with interactive sessions one after another beside them (cells, completion, reattaching, interrupting, restarting, files written back), and fails on steady growth of goroutines, open files, memory, disk or leftover run or session containers; cleanup timers are shortened so every cleanup path runs many times. `make soak` (45 minutes, weekly; a 12 h soak before a minor or major release, [project/releasing.md](../project/releasing.md)), `make soak-cluster` and `make soak-k8s` sample every process. `make soak-connections` adds a space that reads (a reading run, a run refused at start, a function call, a reading session, in turn) and fails if a fetcher is left or the gateway's memory grows more than 20 MiB an hour.
 
 | Date | Stack | Duration | Runs | Result |
 |---|---|---|---|---|

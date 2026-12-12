@@ -13,7 +13,7 @@
 #   4. creates /srv/nbsandbox (owned by uid 1000, mode 700) and /etc/nbsandbox
 #   5. copies the example settings and creates an empty users file
 # Afterwards: add users (nbsandboxd hash-password), build or pull the runner
-# image, and follow docs/deployment.md.
+# image, and follow docs/deploy/docker.md.
 
 set -eu
 
@@ -48,7 +48,7 @@ if [ ! -f /etc/docker/daemon.json ]; then
 JSON
 	systemctl restart docker
 else
-	echo "/etc/docker/daemon.json exists; leaving it unchanged (gVisor adds a runtime there, see docs/gvisor.md)"
+	echo "/etc/docker/daemon.json exists; leaving it unchanged (gVisor adds a runtime there, see docs/isolation/gvisor.md)"
 fi
 
 echo "== 3. uid 1000"
@@ -74,4 +74,4 @@ echo
 echo "Done. Next:"
 echo "  - add users to /etc/nbsandbox/users.yaml (nbsandboxd refuses an empty list)"
 echo "  - DOCKER_GID=$(getent group docker | cut -d: -f3) goes into deploy/.env"
-echo "  - continue with docs/deployment.md"
+echo "  - continue with docs/deploy/docker.md"

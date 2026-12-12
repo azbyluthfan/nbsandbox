@@ -30,7 +30,7 @@
 # Unknown keys are an error, so a typo can't be silently ignored.
 
 listen: ":8080"
-role: all                           # all | api | worker (docs/scaling.md); all = one process does everything
+role: all                           # all | api | worker (docs/deploy/scaling.md); all = one process does everything
 worker_id: ""                       # names this worker in run leases; "" = the host name. Must be unique.
 data_dir: /srv/nbsandbox              # must be the same absolute path on the host and in the nbsandboxd container
 users_file: /etc/nbsandbox/users.yaml # must not be readable by other users (chmod 600); needed for basic auth and the web UI
@@ -64,10 +64,10 @@ backend: docker                     # docker | kubernetes: what runs start as (c
 
 docker:
   host: ""                          # "" = DOCKER_HOST, then /var/run/docker.sock; Docker Desktop: unix://<home>/.docker/run/docker.sock
-  runtime: ""                       # "" = runc; "runsc" = gVisor (never falls back to runc; docs/gvisor.md)
+  runtime: ""                       # "" = runc; "runsc" = gVisor (never falls back to runc; docs/isolation/gvisor.md)
   image: nbsandbox-runner:dev
 
-# With backend: kubernetes (docs/kubernetes.md; the Helm chart writes this part).
+# With backend: kubernetes (docs/deploy/kubernetes.md; the Helm chart writes this part).
 # kubernetes:
 #   namespace: nbsandbox-runs       # where run Pods go: must exist, with a deny-all NetworkPolicy
 #   runtime_class: ""               # e.g. gvisor or kata; must exist, never replaced by the default
@@ -85,7 +85,7 @@ limits:
   shm_size: 64MiB
   log_cap: 10MiB
   timeout: 10m
-  # Run sizes (docs/operations.md#run-sizes): a run or call names one; another than the
+  # Run sizes (docs/operate/monitoring.md#run-sizes): a run or call names one; another than the
   # default needs the scope nbsandbox.size.<name>. Sessions use the default.
   # Each size sets what differs from the limits above.
   sizes: {}
@@ -115,7 +115,7 @@ runs:
   concurrency: 2
   worker_memory: 0                  # NBSANDBOX_RUN_WORKER_MEMORY: memory a Docker worker's runs have together, by
                                     # their sizes; a run starts when its size fits. 0: concurrency × the default
-                                    # size's memory, at least the largest size (docs/operations.md#run-sizes)
+                                    # size's memory, at least the largest size (docs/operate/monitoring.md#run-sizes)
   retention: 720h                   # 30 days
   stop_grace: 5s                    # SIGTERM → SIGKILL
   dependency_check: warn            # warn | reject
@@ -126,11 +126,11 @@ runs:
   cleanup_every: 1h                 # how often finished runs, events and keys past retention are removed
   lease: 30s                        # a worker's hold on a run; a run whose worker went away is taken over after this
 
-# Publishing notebooks as functions (docs/functions.md).
+# Publishing notebooks as functions (docs/api/functions.md).
 functions:
   require_schemas: false            # NBSANDBOX_REQUIRE_SCHEMAS; true: refuse a function without input and output schemas
 
-# Who did what, and when (docs/operations.md#audit-log): every change, every
+# Who did what, and when (docs/operate/monitoring.md#audit-log): every change, every
 # download and every administrative operation, refused ones included. Read
 # with GET /v1/admin/audit; each row also goes to the log (msg=audit).
 audit:
@@ -138,7 +138,7 @@ audit:
   retention: 2160h                  # NBSANDBOX_AUDIT_RETENTION: 90 days; 24h to 87600h
   downloads: true                   # NBSANDBOX_AUDIT_DOWNLOADS: also record downloads of files and run outputs
 
-sessions:                           # interactive sessions: a notebook's live kernel (docs/sessions.md)
+sessions:                           # interactive sessions: a notebook's live kernel (docs/use/sessions.md)
   enabled: true                     # NBSANDBOX_SESSIONS_ENABLED
   idle: 30m                         # NBSANDBOX_SESSIONS_IDLE: ends after no cell ran and no browser was connected this long
   max: 8h                           # NBSANDBOX_SESSIONS_MAX: ends this long after it started, in any case
@@ -154,7 +154,7 @@ sessions:                           # interactive sessions: a notebook's live ke
   address: ""                       # NBSANDBOX_SESSIONS_ADDRESS: how API nodes reach it (default: host name and listen's port)
   secret: ""                        # NBSANDBOX_SESSIONS_SECRET: the same long random value on every process
 
-# A space's own packages (docs/packages.md): its requirements.txt is built,
+# A space's own packages (docs/use/packages.md): its requirements.txt is built,
 # once, into a package set its runs import. Build containers are the only
 # containers with network; they install wheels only.
 packages:
@@ -177,7 +177,7 @@ shutdown_grace: 60s                 # wait for active runs on SIGTERM
 ui:
   enabled: false                    # NBSANDBOX_UI_ENABLED
   listen: 127.0.0.1:8090            # NBSANDBOX_UI_LISTEN; must differ from listen
-  auth: none                        # NBSANDBOX_UI_AUTH: how people sign in (docs/auth.md#signing-in-to-the-web-ui):
+  auth: none                        # NBSANDBOX_UI_AUTH: how people sign in (docs/auth/overview.md#signing-in-to-the-web-ui):
                                     #   none:  pick any users.yaml user, no password (development; loopback only)
                                     #   basic: a sign-in form against users.yaml
                                     #   oidc:  the identity provider in auth.oidc
@@ -203,7 +203,7 @@ ui:
       - nbsandbox.functions.publish
       - nbsandbox.connections
 
-# Connections (docs/plan-data-access.md): a user's data sources, named in
+# Connections (docs/project/plan-data-access.md): a user's data sources, named in
 # their spaces per environment. Being built: they can be created and bound
 # now; notebooks read them in a later release. Off by default.
 connections:
@@ -217,7 +217,7 @@ connections:
                                     # Losing it loses every stored secret.
     namespace: ""                   # NBSANDBOX_CONNECTIONS_NAMESPACE: kubernetes only; default: the runs
                                     # namespace (a Pod mounts only its own namespace's Secrets)
-    vault:                          # provider vault (Kubernetes backend; docs/connections.md#vault-or-openbao)
+    vault:                          # provider vault (Kubernetes backend; docs/connect/overview.md#vault-or-openbao)
       address: ""                   # NBSANDBOX_VAULT_ADDRESS, e.g. https://vault.vault.svc:8200
       mount: secret                 # the KV v2 mount
       prefix: nbsandbox/connections # where nbsandbox writes managed secrets
@@ -228,17 +228,17 @@ connections:
       references: []                # path prefixes connections may reference
       ca_file: ""                   # Vault's CA, if not publicly trusted
       token: ""                     # NBSANDBOX_VAULT_TOKEN: instead of Kubernetes auth (testing)
-  gateway:                          # the egress gateway, runs' fetchers' only way out (docs/connections.md)
+  gateway:                          # the egress gateway, runs' fetchers' only way out (docs/connect/overview.md)
     address: nbsandbox-gateway:3128 # NBSANDBOX_GATEWAY_ADDRESS: host:port; on Docker, host is its container
     key: ""                         # NBSANDBOX_GATEWAY_KEY: signs run tokens, the gateway's key too;
                                     # openssl rand -base64 32
   fetcher_image: nbsandbox-fetcher:dev  # NBSANDBOX_FETCHER_IMAGE: reads a run's sources (make fetcher-image)
-  fetcher_memory: 1GiB              # each fetcher's limits, beside its run's; about 120 MiB idle, 600 MiB for a large GROUP BY (docs/perf.md);
+  fetcher_memory: 1GiB              # each fetcher's limits, beside its run's; about 120 MiB idle, 600 MiB for a large GROUP BY (docs/perf/runs-and-sessions.md);
                                     # DuckDB spills past 3/4 of it into /tmp, which is in memory too
   fetcher_cpus: 1
   fetcher_http_memory: 128MiB       # a fetcher whose run reads only HTTP APIs: no DuckDB, no Arrow Flight;
-  fetcher_http_cpus: 0.25           # about 15-25 MiB used, 67 MiB/s over TLS at 0.25 CPU (docs/perf.md)
-  # Connections the operator defines for every space (docs/connections.md):
+  fetcher_http_cpus: 0.25           # about 15-25 MiB used, 67 MiB/s over TLS at 0.25 CPU (docs/perf/runs-and-sessions.md)
+  # Connections the operator defines for every space (docs/connect/overview.md):
   # http with credential per_run only. They hold no secret: each run,
   # session or call supplies its own; their URL is pinned here. An owner
   # declares a space's name as one with the type defined:<name>.
@@ -247,7 +247,7 @@ connections:
   #     type: http
   #     settings: {url: "https://api.internal/v1/", credential: per_run}
 
-# Who may call the API (docs/auth.md). Basic auth uses users_file; bearer
+# Who may call the API (docs/auth/overview.md). Basic auth uses users_file; bearer
 # tokens come from an OpenID Connect provider. Spaces belong to the caller's ID.
 auth:
   basic: true                       # set false in production once tokens work

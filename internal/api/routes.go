@@ -63,7 +63,7 @@ func (a *API) routes() []Route {
 		{Method: "POST", Pattern: "/v1/spaces/{id}/folders", Handler: a.createFolder, Auth: true, Op: auth.OpCreateFolder, SpaceScoped: true},
 
 		// Connections: the caller's data sources, and what names mean in a
-		// space (docs/plan-data-access.md).
+		// space (docs/project/plan-data-access.md).
 		{Method: "POST", Pattern: "/v1/connections", Handler: a.createConnection, Auth: true, Op: auth.OpCreateConnection},
 		{Method: "GET", Pattern: "/v1/connections", Handler: a.listConnections, Auth: true, Op: auth.OpListConnections},
 		{Method: "GET", Pattern: "/v1/connections/defined", Handler: a.listDefinedConnections, Auth: true, Op: auth.OpListDefinedConnections},

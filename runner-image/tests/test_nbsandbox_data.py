@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """nbsandbox.sql, stream and connections against a stand-in fetcher (make runner-test).
 
-The stand-in speaks the fetcher contract (docs/plan-data-access.md): plain
+The stand-in speaks the fetcher contract (docs/project/plan-data-access.md): plain
 Arrow Flight, a bearer token on every call, a DoGet ticket that is the SQL,
 and a "connections" action."""
 

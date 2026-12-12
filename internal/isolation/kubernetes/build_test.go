@@ -17,7 +17,7 @@ import (
 	"github.com/azbyluthfan/nbsandbox/internal/isolation"
 )
 
-// A package build's Pod (docs/plan-v0.6.md, V10): a run's restrictions, no
+// A package build's Pod (docs/project/plan-v0.6.md, V10): a run's restrictions, no
 // API credentials or DNS, and the gateway as its only way to the index.
 func TestBuildPackagesPod(t *testing.T) {
 	spec := isolation.BuildSpec{ID: "abc", Worker: "w1", Image: "builder:dev", Gateway: "nbsandbox-gateway:3128", GatewayToken: "tok",

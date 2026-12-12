@@ -1,7 +1,7 @@
 // Copyright 2026 The nbsandbox Authors
 // SPDX-License-Identifier: Apache-2.0
 //
-// A space's members (docs/plan-shared-spaces.md): everyone sees who has
+// A space's members (docs/project/plan-shared-spaces.md): everyone sees who has
 // which role; owners grant, change and revoke; anyone can leave; the
 // space's creator can hand it over to another owner.
 

@@ -13,7 +13,7 @@ import (
 	"github.com/azbyluthfan/nbsandbox/internal/store"
 )
 
-// Connections the operator defines (docs/plan-v0.6.md, V5): checked at
+// Connections the operator defines (docs/project/plan-v0.6.md, V5): checked at
 // start; declared by a space's owner, bound by nobody; every member's runs
 // use the pinned URL with their own credential.
 func TestDefinedConnections(t *testing.T) {

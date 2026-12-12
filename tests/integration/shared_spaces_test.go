@@ -15,7 +15,7 @@ import (
 
 // A shared space, end to end (make test-connections): alice declares crm
 // and binds her connection; bob, a member with write, reads with his own
-// (docs/plan-shared-spaces.md).
+// (docs/project/plan-shared-spaces.md).
 func TestConnectionsSharedSpace(t *testing.T) {
 	needConnections(t)
 	sp := readerSpace(t, codeNotebook(`import nbsandbox
@@ -84,7 +84,7 @@ nbsandbox.output({"n": n})`))
 }
 
 // What a member of a shared space can't do, whatever their role, for the
-// isolation report (docs/sharing.md).
+// isolation report (docs/use/sharing.md).
 func TestSharedSpaceAccess(t *testing.T) {
 	sp := space(t, "alice")
 	upload(t, "alice", sp, "", map[string]string{"nb.ipynb": codeNotebook("import time; time.sleep(30)")})

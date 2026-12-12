@@ -17,7 +17,7 @@ import (
 
 // Shared spaces: owners declare names, each member binds their own
 // connections, and a run resolves with its caller's
-// (docs/plan-shared-spaces.md).
+// (docs/project/plan-shared-spaces.md).
 func TestNamesPerMember(t *testing.T) {
 	ctx := context.Background()
 	s, db, _ := newService(t)

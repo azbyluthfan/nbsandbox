@@ -1,7 +1,7 @@
 // Copyright 2026 The nbsandbox Authors
 // SPDX-License-Identifier: Apache-2.0
 
-// Package compute is the compute view (docs/plan-compute-view.md): the
+// Package compute is the compute view (docs/project/plan-compute-view.md): the
 // workers, what each runs on and what it holds now. Every signed-in user
 // sees it: counts and totals, no one's runs or names.
 package compute
@@ -36,7 +36,7 @@ type Worker struct {
 	Runs      Slots     `json:"runs"`
 	Sessions  Slots     `json:"sessions"`
 	// Usage sums what its runs and sessions use now; absent when it's gone
-	// or its backend can't say (docs/plan-compute-view.md).
+	// or its backend can't say (docs/project/plan-compute-view.md).
 	Usage *Totals `json:"usage,omitempty"`
 }
 

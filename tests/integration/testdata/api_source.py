@@ -80,7 +80,7 @@ class API(BaseHTTPRequestHandler):
             return self.send(401, {"error": "unauthorized", "path": self.path})
         if self.path.startswith("/user-api/big"):
             # ?mb=N: N MiB of a fixed pattern, as a stream (the HTTP-only
-            # fetcher's throughput, docs/perf.md).
+            # fetcher's throughput, docs/perf/runs-and-sessions.md).
             mb = int(urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("mb", ["1"])[0])
             self.send_response(200)
             self.send_header("Content-Type", "application/vnd.apache.arrow.stream")

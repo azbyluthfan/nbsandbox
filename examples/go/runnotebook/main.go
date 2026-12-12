@@ -14,7 +14,7 @@
 //
 // A backend acting for a signed-in user exchanges the user's token for one
 // issued to nbsandbox first (Entra ID On-Behalf-Of, or RFC 8693 token
-// exchange); see examples/python/run_notebook.py and docs/auth.md.
+// exchange); see examples/python/run_notebook.py and docs/auth/overview.md.
 package main
 
 import (

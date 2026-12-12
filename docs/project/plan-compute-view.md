@@ -59,4 +59,4 @@ Not in this plan: charts for sessions (their usage counts in their worker's tota
 2. **Samples:** Docker sampling, `run_samples`, `GET …/usage` and `GetRunUsage`, the run page's charts, the workers' totals.
 3. **Kubernetes:** sampling from the metrics API, the Role, metrics-server in the kind stack.
 
-Each with unit tests, integration tests on the Compose cluster stack (two workers) and on kind, the docs (`docs/scaling.md`, `docs/kubernetes.md`, the API reference) and the tour's screenshots.
+Each with unit tests, integration tests on the Compose cluster stack (two workers) and on kind, the docs (`docs/deploy/scaling.md`, `docs/deploy/kubernetes.md`, the API reference) and the tour's screenshots.

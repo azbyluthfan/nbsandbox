@@ -216,7 +216,7 @@ func labelValue(s string) string {
 	return string(b)
 }
 
-// withPackages gives a Pod its space's package set (docs/plan-v0.6.md,
+// withPackages gives a Pod its space's package set (docs/project/plan-v0.6.md,
 // V10): a volume of its own, which the worker fills through the files
 // container (copyIn) before the runner starts, mounted read-only for the
 // notebook at PackagesPath. No network: the worker brings the set.

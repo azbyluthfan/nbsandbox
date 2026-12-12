@@ -177,4 +177,4 @@ Generated 2026-11-29 14:44 UTC by `make report-k8s in the weekly CI run (kind wi
 - **cpu-fairness** gates only on the Linux reference host (`NBSANDBOX_CPU_FAIRNESS_GATE=1`); elsewhere the ratio is recorded and the row passes if the test ran.
 - **cancel-at-completion** runs 5 rounds with real containers; the 200-round race with exact timing control is a unit test (`internal/runs` TestCancelCompletionRace).
 - **Retention** is a unit test with a fake clock (the minimum retention is one hour), so it has no row here.
-- Known limitations are in [security/threat-model.md](security/threat-model.md).
+- Known limitations are in [security/threat-model.md](../security/threat-model.md).

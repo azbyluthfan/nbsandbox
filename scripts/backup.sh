@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Backs up a running nbsandbox that uses the bundled PostgreSQL and RustFS
-# (deploy/docker-compose.yml). Restore: docs/operations.md#restore.
+# (deploy/docker-compose.yml). Restore: docs/operate/monitoring.md#restore.
 #
 #   1. the database (pg_dump: a consistent snapshot while nbsandboxd runs);
 #   2. the object store's volume: every file's contents, run outputs and

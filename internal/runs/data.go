@@ -18,12 +18,12 @@ import (
 	"github.com/azbyluthfan/nbsandbox/internal/store"
 )
 
-// DataAccess gives runs their external data (docs/plan-data-access.md):
+// DataAccess gives runs their external data (docs/project/plan-data-access.md):
 // it settles which connection each of a space's names means when a run is
 // submitted, and makes the run's fetcher when it starts
 // (internal/connections).
 type DataAccess interface {
-	// Resolve settles the caller's own bindings (docs/plan-shared-spaces.md):
+	// Resolve settles the caller's own bindings (docs/project/plan-shared-spaces.md):
 	// every declared name, or only those in only, must be bound.
 	Resolve(ctx context.Context, caller, spaceID, environment string, only []string) (string, map[string]string, error)
 	// Declared is the space's declared names and their types.
@@ -31,7 +31,7 @@ type DataAccess interface {
 	Types(ctx context.Context, owner string, names map[string]string) (map[string]string, error)
 	Fetcher(ctx context.Context, runID, owner string, names map[string]string, expires time.Time) (*isolation.Fetcher, error)
 	// SealCredentials checks the credentials a run supplies for its names
-	// (docs/plan-v0.6.md, V4) and seals them for the run.
+	// (docs/project/plan-v0.6.md, V4) and seals them for the run.
 	SealCredentials(ctx context.Context, subject, owner string, names map[string]string,
 		given map[string]connections.Credential, now time.Time) ([]store.RunCredential, error)
 }

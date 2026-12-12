@@ -1,7 +1,7 @@
 -- Copyright 2026 The nbsandbox Authors
 -- SPDX-License-Identifier: Apache-2.0
 
--- A session's resource use over its life (docs/plan-v0.6.md, V8), sampled by
+-- A session's resource use over its life (docs/project/plan-v0.6.md, V8), sampled by
 -- its worker like a run's, and kept with its record.
 CREATE TABLE session_samples (
   session_id     TEXT    NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,

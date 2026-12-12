@@ -18,7 +18,7 @@ type RunSample struct {
 }
 
 // MaxRunSamples bounds what RunSamples returns: a run sampled every 5 s for
-// an hour, then every minute (docs/plan-compute-view.md), keeps about 1,300
+// an hour, then every minute (docs/project/plan-compute-view.md), keeps about 1,300
 // samples in ten hours.
 const MaxRunSamples = 5000
 

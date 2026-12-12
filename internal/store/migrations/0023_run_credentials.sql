@@ -2,7 +2,7 @@
 -- SPDX-License-Identifier: Apache-2.0
 
 -- Credentials supplied per run or per session for connections with
--- credential per_run (docs/plan-v0.6.md, V4): sealed (AES-GCM, a key derived
+-- credential per_run (docs/project/plan-v0.6.md, V4): sealed (AES-GCM, a key derived
 -- from connections.gateway.key), kept until the run or session ends.
 CREATE TABLE run_credentials (
   subject    TEXT NOT NULL,   -- a run's or a session's ID

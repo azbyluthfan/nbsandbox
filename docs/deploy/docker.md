@@ -2,7 +2,7 @@
 
 From a fresh Linux server to a working nbsandbox behind HTTPS, with Docker Compose. For Kubernetes, see [kubernetes.md](kubernetes.md); for several machines without it, [scaling.md](scaling.md). Every command is meant to be copied as is. If a step doesn't work as written, that's a documentation bug: please open an issue.
 
-**Reference host:** Ubuntu 24.04 LTS, x86_64 or arm64, cgroup v2 (the default). Sizing is in [operations.md](operations.md#capacity); a start is 4 CPUs, 8 GB RAM and 50 GB disk for the default two concurrent runs of 2 GB each.
+**Reference host:** Ubuntu 24.04 LTS, x86_64 or arm64, cgroup v2 (the default). Sizing is in [operate/monitoring.md](../operate/monitoring.md#capacity); a start is 4 CPUs, 8 GB RAM and 50 GB disk for the default two concurrent runs of 2 GB each.
 
 **What runs:** Caddy (TLS) → nbsandboxd → a Docker socket proxy → Docker, which starts one locked-down container per run. nbsandboxd keeps its records in PostgreSQL and file contents in an S3-compatible object store (RustFS), both bundled. Only Caddy is reachable from outside.
 
@@ -25,7 +25,7 @@ It installs Docker Engine, sets Docker's log defaults, makes sure uid 1000 exist
 
 ## 3. Add users
 
-In production, sign people in with your identity provider (Entra ID, Keycloak, Okta and so on): see [auth.md](auth.md), then turn basic auth off. For a first check, or a small private host, basic-auth users are enough. Each user needs a bcrypt hash. Run this once per user and type the password (at least 8 characters) twice:
+In production, sign people in with your identity provider (Entra ID, Keycloak, Okta and so on): see [auth/overview.md](../auth/overview.md), then turn basic auth off. For a first check, or a small private host, basic-auth users are enough. Each user needs a bcrypt hash. Run this once per user and type the password (at least 8 characters) twice:
 
 ```bash
 sudo docker run --rm -it ghcr.io/azbyluthfan/nbsandboxd:0.6.0 hash-password
@@ -45,7 +45,7 @@ users:
 
 nbsandboxd refuses a users file that other accounts can read. The provisioning script already set it to `600`, owned by uid 1000.
 
-After 5 wrong passwords, a username (and the address they came from, as Caddy reports it) gets `429 Too Many Requests` for a while; one more attempt is allowed each minute ([auth.md](auth.md#failed-sign-ins)).
+After 5 wrong passwords, a username (and the address they came from, as Caddy reports it) gets `429 Too Many Requests` for a while; one more attempt is allowed each minute ([auth/overview.md](../auth/overview.md#failed-sign-ins)).
 
 ## 4. Configure
 
@@ -64,9 +64,9 @@ Set at least the following:
 
 Per-run limits, concurrency, retention and the rest are in `/etc/nbsandbox/settings.yaml`, which documents each setting.
 
-**Reading external data** ([connections.md](connections.md)) is off by default. To let notebooks read your databases and object storage, set the connections lines at the end of `.env.example`: both keys, where connections may point (`NBSANDBOX_CONNECTIONS_ALLOWED`), and `COMPOSE_PROFILES=connections`, which starts the egress gateway beside nbsandboxd. Pull the fetcher image with the runner image (step 5). The gateway must be able to reach your sources; nothing else of nbsandbox's can.
+**Reading external data** ([connect/overview.md](../connect/overview.md)) is off by default. To let notebooks read your databases and object storage, set the connections lines at the end of `.env.example`: both keys, where connections may point (`NBSANDBOX_CONNECTIONS_ALLOWED`), and `COMPOSE_PROFILES=connections`, which starts the egress gateway beside nbsandboxd. Pull the fetcher image with the runner image (step 5). The gateway must be able to reach your sources; nothing else of nbsandbox's can.
 
-**Interactive sessions** ([sessions.md](sessions.md)) are on by default (`sessions:` in `settings.yaml`; 2 per user, 4 per process). Their channel is a WebSocket (`/v1/spaces/{id}/sessions/{session_id}/channel`): Caddy passes it as is. If you put another proxy or load balancer in front, it must allow WebSocket upgrades on that path and keep an idle connection open for at least a minute.
+**Interactive sessions** ([use/sessions.md](../use/sessions.md)) are on by default (`sessions:` in `settings.yaml`; 2 per user, 4 per process). Their channel is a WebSocket (`/v1/spaces/{id}/sessions/{session_id}/channel`): Caddy passes it as is. If you put another proxy or load balancer in front, it must allow WebSocket upgrades on that path and keep an idle connection open for at least a minute.
 
 ## 5. Runner image
 
@@ -82,7 +82,7 @@ With connections on, the fetcher image too:
 sudo docker pull ghcr.io/azbyluthfan/nbsandbox-fetcher:0.6.0
 ```
 
-To build it yourself instead (for example, to change the packages), use `make runner-image RUNNER_IMAGE=nbsandbox-runner:custom`, set `NBSANDBOX_RUNNER_IMAGE=nbsandbox-runner:custom` in `deploy/.env`, and see [operations.md](operations.md#runner-image).
+To build it yourself instead (for example, to change the packages), use `make runner-image RUNNER_IMAGE=nbsandbox-runner:custom`, set `NBSANDBOX_RUNNER_IMAGE=nbsandbox-runner:custom` in `deploy/.env`, and see [operate/monitoring.md](../operate/monitoring.md#runner-image).
 
 ## 6. Preflight
 
@@ -132,7 +132,7 @@ sudo NBSANDBOX_DATA_DIR=/srv/nbsandbox-test NBSANDBOX_PORT=18080 NBSANDBOX_UI_PO
   NBSANDBOX_UI_URL=http://127.0.0.1:18090 DOCKER_GID=$(getent group docker | cut -d: -f3) NBSANDBOX_CPU_FAIRNESS_GATE=1 make report
 ```
 
-`docs/isolation-report.md` is then the reference-platform report for this host. Stop the test stack afterwards:
+`docs/isolation/isolation-report.md` is then the reference-platform report for this host. Stop the test stack afterwards:
 
 ```bash
 sudo NBSANDBOX_DATA_DIR=/srv/nbsandbox-test make down
@@ -142,12 +142,12 @@ To check the running production deployment itself, through its API and without a
 
 ## Next
 
-- **Operations:** monitoring, backups, upgrades and runbooks are in [operations.md](operations.md).
-- **Using nbsandbox:** see [user-guide.md](user-guide.md).
-- **gVisor**, for stronger isolation: install `runsc` and set `docker.runtime: runsc` ([gvisor.md](gvisor.md)). It costs about a second more per run and slower small-file work, and passes the same isolation report.
+- **Operations:** monitoring, backups, upgrades and runbooks are in [operate/monitoring.md](../operate/monitoring.md).
+- **Using nbsandbox:** see [use/spaces-and-files.md](../use/spaces-and-files.md).
+- **gVisor**, for stronger isolation: install `runsc` and set `docker.runtime: runsc` ([isolation/gvisor.md](../isolation/gvisor.md)). It costs about a second more per run and slower small-file work, and passes the same isolation report.
 
 ## Not for production
 
-To let spaces bring their own Python packages (`requirements.txt`), set `NBSANDBOX_PACKAGES_ENABLED=true` in `.env` and read [packages.md](packages.md#for-operators) first: build containers are the only ones with network.
+To let spaces bring their own Python packages (`requirements.txt`), set `NBSANDBOX_PACKAGES_ENABLED=true` in `.env` and read [use/packages.md](../use/packages.md#for-operators) first: build containers are the only ones with network.
 
-`make up` and `make run-native` are development tools. So is the web UI without sign-in (`ui.auth: none`): it acts as any user without a password, and listens on loopback only. To give your users the web UI, turn it on with sign-in ([auth.md](auth.md#signing-in-to-the-web-ui)): set `NBSANDBOX_UI_ENABLED=true`, `NBSANDBOX_UI_OIDC_CLIENT_ID` and `NBSANDBOX_UI_OIDC_CLIENT_SECRET` in `.env` (or `NBSANDBOX_UI_AUTH=basic` for `users.yaml`), and Caddy serves it at `https://<NBSANDBOX_DOMAIN>/`.
+`make up` and `make run-native` are development tools. So is the web UI without sign-in (`ui.auth: none`): it acts as any user without a password, and listens on loopback only. To give your users the web UI, turn it on with sign-in ([auth/overview.md](../auth/overview.md#signing-in-to-the-web-ui)): set `NBSANDBOX_UI_ENABLED=true`, `NBSANDBOX_UI_OIDC_CLIENT_ID` and `NBSANDBOX_UI_OIDC_CLIENT_SECRET` in `.env` (or `NBSANDBOX_UI_AUTH=basic` for `users.yaml`), and Caddy serves it at `https://<NBSANDBOX_DOMAIN>/`.

@@ -1,7 +1,7 @@
 // Copyright 2026 The nbsandbox Authors
 // SPDX-License-Identifier: Apache-2.0
 
-// Package gateway is the egress gateway (docs/plan-data-access.md): the only
+// Package gateway is the egress gateway (docs/project/plan-data-access.md): the only
 // way out for a run's fetcher. A run's token, signed by nbsandboxd, names
 // the endpoints it may reach; the gateway checks the signature, resolves
 // the name itself, refuses internal addresses, and tunnels. It keeps no

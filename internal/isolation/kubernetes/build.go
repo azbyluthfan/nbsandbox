@@ -19,7 +19,7 @@ import (
 	"github.com/azbyluthfan/nbsandbox/internal/isolation"
 )
 
-// Package set builds on Kubernetes (docs/plan-v0.6.md, V10): a Pod in the
+// Package set builds on Kubernetes (docs/project/plan-v0.6.md, V10): a Pod in the
 // runs namespace with the builder image and a run's restrictions. Its only
 // way out is the egress gateway, with a token for the package index's hosts
 // alone (no DNS: the gateway resolves them). The request goes in and the

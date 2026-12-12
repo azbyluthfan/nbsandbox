@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// A connection with credential per_run (docs/plan-v0.6.md, V4): no stored
+// A connection with credential per_run (docs/project/plan-v0.6.md, V4): no stored
 // secret, a credential sealed per run, opened only into that run's fetcher.
 func TestPerRunCredentials(t *testing.T) {
 	ctx := context.Background()

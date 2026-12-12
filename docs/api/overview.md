@@ -1,6 +1,6 @@
 # nbsandbox API
 
-This guide shows how to use the HTTP API, task by task: which endpoints to call, in what order, and what to do with each answer. The full reference, with every field and status code, is the OpenAPI 3.1 spec: [api/openapi.yaml](../api/openapi.yaml). A test keeps that file in step with the routes nbsandboxd serves, and every response in the tests is checked against it.
+This guide shows how to use the HTTP API, task by task: which endpoints to call, in what order, and what to do with each answer. The full reference, with every field and status code, is the OpenAPI 3.1 spec: [api/openapi.yaml](../../api/openapi.yaml). A test keeps that file in step with the routes nbsandboxd serves, and every response in the tests is checked against it.
 
 - [Basics](#basics): authentication, IDs, errors, lists
 - [1. Set up a space and its files](#1-set-up-a-space-and-its-files)
@@ -24,10 +24,10 @@ export NBSANDBOX_URL=https://nbsandbox.example.com NBSANDBOX_USER=alice NBSANDBO
 nb() { curl -sS -u "$NBSANDBOX_USER:$NBSANDBOX_PASSWORD" "$@"; }
 ```
 
-[scripts/nbsandbox.sh](../scripts/nbsandbox.sh) wraps the same calls as commands (`nbsandbox.sh files upload …`); the [user guide](user-guide.md) uses it.
+[scripts/nbsandbox.sh](../../scripts/nbsandbox.sh) wraps the same calls as commands (`nbsandbox.sh files upload …`); the [user guide](../use/spaces-and-files.md) uses it.
 
-- **Authentication:** every `/v1` endpoint needs a bearer access token from the configured identity provider, or HTTP basic auth (users from `users.yaml`, for development). `/healthz` and `/readyz` need none. Missing, wrong or expired credentials get `401`; a token without the endpoint's scope gets `403`. Spaces belong to the caller's ID. See [auth.md](auth.md).
-- **Access:** you see your own spaces and those shared with you ([sharing.md](sharing.md)). A space where you have no role answers `404`, exactly like one that doesn't exist, whatever the request contains; one where your role is too low answers `403`.
+- **Authentication:** every `/v1` endpoint needs a bearer access token from the configured identity provider, or HTTP basic auth (users from `users.yaml`, for development). `/healthz` and `/readyz` need none. Missing, wrong or expired credentials get `401`; a token without the endpoint's scope gets `403`. Spaces belong to the caller's ID. See [auth/overview.md](../auth/overview.md).
+- **Access:** you see your own spaces and those shared with you ([use/sharing.md](../use/sharing.md)). A space where you have no role answers `404`, exactly like one that doesn't exist, whatever the request contains; one where your role is too low answers `403`.
 - **IDs:** spaces and runs are lowercase UUIDs; anything else in their place is `400`. File paths are relative to the space and may contain `/`; `..`, absolute paths and names starting with `.nbsandbox` are refused.
 - **Request bodies:** JSON with `Content-Type: application/json`, except uploads (`multipart/form-data`) and file saves (the raw file). Unknown fields are refused with `400`, so typos don't pass silently.
 - **Errors:** always `{"error": {"code": "…", "message": "…"}}`. Act on `code` and the status; `message` is for people. Some errors add fields: `problems` (where parameters broke the contract), `current_version` (on file saves), `status` (asking for the result of a run that hasn't finished). See [9. Errors and retries](#9-errors-and-retries).
@@ -49,7 +49,7 @@ nb -H 'Content-Type: application/json' -d '{"name": "forecast"}' "$NBSANDBOX_URL
 
 Keep the `id`: every other call uses it (`SPACE=6f1c…` below).
 
-**For automation:** `members` grants roles in the same call (`[{"principal": "bob", "role": "write"}]`), so the space never exists without them ([sharing.md](sharing.md)). An `Idempotency-Key` header makes a retry safe: the same key and body within `runs.idempotency_window` (24 hours) return the space the first request created, with `200`; another body with that key is `422`.
+**For automation:** `members` grants roles in the same call (`[{"principal": "bob", "role": "write"}]`), so the space never exists without them ([use/sharing.md](../use/sharing.md)). An `Idempotency-Key` header makes a retry safe: the same key and body within `runs.idempotency_window` (24 hours) return the space the first request created, with `200`; another body with that key is `422`.
 
 **Upload files:** one request takes any number of parts named `file`. It is all or nothing: if one part is refused, nothing is stored. `?folder=` puts them in a folder (created if missing).
 
@@ -97,7 +97,7 @@ nb -H 'Content-Type: application/json' \
 - **`parameters`** is a JSON object. Each top-level key becomes a Python variable after the cell tagged `parameters`, so keys must be valid Python names. Values can be any JSON (nested objects and arrays, `null`), up to 32 levels deep and 1 MiB in total by default.
 - **The notebook is snapshotted** when you submit: editing it afterwards doesn't change this run. `notebook_sha256` says which version ran.
 - **`"space": "read-only"`** mounts the space's files read-only. Such runs can't change the space, so they may run alongside others.
-- **`"environment": "prod"`** reads the space's connection names in that environment (the space's default otherwise); the run shows it as `environment` ([connections.md](connections.md)).
+- **`"environment": "prod"`** reads the space's connection names in that environment (the space's default otherwise); the run shows it as `environment` ([connect/overview.md](../connect/overview.md)).
 - **One writing run per space:** while a run that can write the space is queued or running, starting another one is `409`. Wait for it, or cancel it.
 - **`Idempotency-Key` header:** send one when you may retry the request (for example after a timeout). The same key and body within 24 hours return the original run with `200` instead of starting another; the same key with a different body is `422`.
 - **`dependency_warnings`** on the run lists imports the runner image doesn't have. With the server's `dependency_check: reject`, such a run is refused with `422` instead.
@@ -213,7 +213,7 @@ nb -H 'Content-Type: application/json' -d '{"parameters": {"region": "bandung"}}
 ```
 
 - **Pin a version** with `…/functions/forecast/versions/2/invoke`.
-- **`"environment"`** in the body picks the space environment a function that reads connections uses; it must bind the names the version declares (`connections` on the version), or the call is `400` ([connections.md](connections.md#6-in-a-published-function)).
+- **`"environment"`** in the body picks the space environment a function that reads connections uses; it must bind the names the version declares (`connections` on the version), or the call is `400` ([connect/overview.md](../connect/overview.md#6-in-a-published-function)).
 - **The answer is the same result** as `GET …/runs/{run_id}/result` in [2](#2-run-a-notebook-and-collect-its-outputs). A call is an ordinary run, so its log, outputs and events work the same way.
 - **A contract** (JSON Schemas in the notebook's metadata) checks parameters before anything runs (`400 invalid_parameters` with `problems`) and checks the output afterwards (`failed`, `output_invalid`). `GET …/functions/{name}/contract` returns it.
 - **Calls run side by side**, see the bundle read-only, and don't block the space's other runs.
@@ -269,7 +269,7 @@ Without SSE, poll with `GET …/runs/{run_id}/result?wait=30s`: one request per 
 
 ## 7. Work interactively: a session
 
-A **session** is one notebook's live kernel, with a run's isolation (no network, the run limits, the space's files and package set). Run a cell, see its output, keep the variables, run the next; completion and docs come from the real objects (`df.` lists a DataFrame's columns). The web editor uses it; any client can ([sessions.md](sessions.md)).
+A **session** is one notebook's live kernel, with a run's isolation (no network, the run limits, the space's files and package set). Run a cell, see its output, keep the variables, run the next; completion and docs come from the real objects (`df.` lists a DataFrame's columns). The web editor uses it; any client can ([use/sessions.md](../use/sessions.md)).
 
 ```bash
 # Open the notebook's session (or get its open one): 201, "starting", then "ready".
@@ -297,11 +297,11 @@ Then open the WebSocket `GET …/sessions/{session_id}/channel` and exchange **J
 | `POST …/sessions/{session_id}/sync` | write a read-write session's file changes to the space now (also every 5 minutes, and at the end) |
 | `DELETE …/sessions/{session_id}` | end it |
 
-**Read-write and read-only.** A read-write session (the default) holds the space's write lock, like a writing run: no writing run starts while it's open (`409`), and what the kernel writes in `/space` is written back. While something else writes the space, a new session is read-only instead (`mode` says which). A session **ends by itself** after 30 minutes with no cell running and nobody connected, or 8 hours after it started. Open it with `"environment"` to read the space's connections in that environment ([connections.md](connections.md#5-in-an-interactive-session)), and `"connection_credentials"` for names whose connection takes a credential per run; replace one while it is open with `PUT …/sessions/{session_id}/credentials/{name}` (Kubernetes; [connections.md](connections.md#8-a-users-own-credential-per-run)).
+**Read-write and read-only.** A read-write session (the default) holds the space's write lock, like a writing run: no writing run starts while it's open (`409`), and what the kernel writes in `/space` is written back. While something else writes the space, a new session is read-only instead (`mode` says which). A session **ends by itself** after 30 minutes with no cell running and nobody connected, or 8 hours after it started. Open it with `"environment"` to read the space's connections in that environment ([connect/overview.md](../connect/overview.md#5-in-an-interactive-session)), and `"connection_credentials"` for names whose connection takes a credential per run; replace one while it is open with `PUT …/sessions/{session_id}/credentials/{name}` (Kubernetes; [connect/overview.md](../connect/overview.md#8-a-users-own-credential-per-run)).
 
 ## 8. Connections: your data sources
 
-Notebooks, sessions and functions read them with `nbsandbox.sql(...)`, or call an API through `nbsandbox.http(...)` ([connections.md](connections.md)). Off unless the operator turns them on (`connections.enabled`); while off, these routes answer `404`.
+Notebooks, sessions and functions read them with `nbsandbox.sql(...)`, or call an API through `nbsandbox.http(...)` ([connect/overview.md](../connect/overview.md)). Off unless the operator turns them on (`connections.enabled`); while off, these routes answer `404`.
 
 A **connection** is one of your data sources: PostgreSQL, MySQL, SQL Server, object storage (S3-compatible, Azure Blob) or an HTTP API; Azure Blob connections can be created and bound, but nothing reads them yet. Its secret goes to the deployment's secret provider and **never comes back** in any response.
 
@@ -325,7 +325,7 @@ curl -su alice:… -X PUT "$URL/v1/spaces/$SPACE/connections" -H 'Content-Type: 
   "environments": {"dev": {"crm": "crm-dev"}, "prod": {"crm": "crm-prod"}}}'
 ```
 
-With `default_environment`, an owner declares the space's names from these bindings: every environment binds the same names. Without it, you bind your own connections to the names already declared, partly if you like; the answer's `missing` lists, per environment, the names you haven't bound. `GET/PUT …/names` reads and sets the declarations alone (owners set them; [sharing.md](sharing.md)). Notebooks then read them with `nbsandbox.sql("SELECT … FROM crm.orders")`, in the environment the run names: [connections.md](connections.md).
+With `default_environment`, an owner declares the space's names from these bindings: every environment binds the same names. Without it, you bind your own connections to the names already declared, partly if you like; the answer's `missing` lists, per environment, the names you haven't bound. `GET/PUT …/names` reads and sets the declarations alone (owners set them; [use/sharing.md](../use/sharing.md)). Notebooks then read them with `nbsandbox.sql("SELECT … FROM crm.orders")`, in the environment the run names: [connect/overview.md](../connect/overview.md).
 
 ## 9. Errors and retries
 
@@ -341,9 +341,9 @@ With `default_environment`, an owner declares the space's names from these bindi
 | `412` / `428` | `version_mismatch` / `version_required` | A file save with a stale or missing version. | See [3](#3-edit-a-file-without-overwriting-someone-elses-changes). |
 | `413` | `payload_too_large` | A file, the request, or the space's quota is too large. Nothing was stored. | Make it smaller or free space. |
 | `422` | `unprocessable` | `Idempotency-Key` reused with another body (a run or a space's creation), or missing packages with `dependency_check: reject`. | Use a new key, or fix the imports. |
-| `422` | `packages_failed` | The space's `requirements.txt` couldn't be built ([packages.md](packages.md)); `build_log` says why. | Fix `requirements.txt`; a failed build is retried after a few minutes. |
-| `429` | `too_many_requests` | Too many failed sign-ins for the username or address ([auth.md](auth.md#failed-sign-ins)). | Wait for `Retry-After`. |
-| `429` | `quota_exceeded` | A run limit is reached: the space's creator has `quotas.max_runs` runs queued or running, or you have `quotas.max_calls` function calls ([auth.md](auth.md#quotas-per-owner)). Nothing was queued. | Retry after `Retry-After`, or when a run finishes. |
+| `422` | `packages_failed` | The space's `requirements.txt` couldn't be built ([use/packages.md](../use/packages.md)); `build_log` says why. | Fix `requirements.txt`; a failed build is retried after a few minutes. |
+| `429` | `too_many_requests` | Too many failed sign-ins for the username or address ([auth/overview.md](../auth/overview.md#failed-sign-ins)). | Wait for `Retry-After`. |
+| `429` | `quota_exceeded` | A run limit is reached: the space's creator has `quotas.max_runs` runs queued or running, or you have `quotas.max_calls` function calls ([auth/overview.md](../auth/overview.md#quotas-per-owner)). Nothing was queued. | Retry after `Retry-After`, or when a run finishes. |
 | `503` | `docker_unavailable` | Docker isn't reachable. | Retry after `Retry-After`. |
 | `503` | `sessions_unavailable` | No worker can hold a session now: the workers are drained, or none runs sessions. | Retry after `Retry-After`. |
 | `500` | `internal` | A bug. | Report it with the time and request. |
@@ -352,7 +352,7 @@ With `default_environment`, an owner declares the space's names from these bindi
 
 ## 10. Share a space
 
-A space's creator grants other callers (users or apps, by caller ID) a role: `read`, `write` or `owner`. Each member reads data with their own connections under the space's names. The guide is [sharing.md](sharing.md).
+A space's creator grants other callers (users or apps, by caller ID) a role: `read`, `write` or `owner`. Each member reads data with their own connections under the space's names. The guide is [use/sharing.md](../use/sharing.md).
 
 ```bash
 curl -su alice:… -X PUT "$URL/v1/spaces/$SPACE/members/bob" -H 'Content-Type: application/json' -d '{"role": "write"}'
@@ -371,21 +371,21 @@ curl -su bob:… "$URL/v1/spaces/$SPACE/members"
 | Runtime | `GET /v1/runtime`: runner image, Python, packages, limits |
 | Workers | `GET /v1/workers`: each worker's state, runtime, and runs and sessions held of its capacity (counts only; the run's `worker` names the one that holds it) |
 | Spaces | `POST/GET /v1/spaces` (`?role=`), `GET/PATCH/DELETE /v1/spaces/{id}` |
-| Members | `GET /v1/spaces/{id}/members`, `PUT/DELETE /v1/spaces/{id}/members/{principal}`, `POST /v1/spaces/{id}/transfer` ([sharing.md](sharing.md)) |
+| Members | `GET /v1/spaces/{id}/members`, `PUT/DELETE /v1/spaces/{id}/members/{principal}`, `POST /v1/spaces/{id}/transfer` ([use/sharing.md](../use/sharing.md)) |
 | Files | `POST/GET /v1/spaces/{id}/files` (upload with `?folder=`, list), `GET/PUT/PATCH/DELETE /v1/spaces/{id}/files/{path}` (download, save with `If-Match`, move, delete), `POST …/folders` |
 | Runs | `POST/GET …/runs`, `GET/DELETE …/runs/{run_id}`, `POST …/cancel`, `GET …/result` (`?wait=`) |
 | Run usage | `GET …/runs/{run_id}/usage`: memory, CPU and disk written over the run's life, sampled by its worker every few seconds |
 | Run outputs | `…/output.ipynb`, `…/output.html`, `…/artifacts`, `…/artifacts/{path}`, `POST …/promote`, `…/log`, `…/log/stream` (SSE) |
 | Status streams (SSE) | `GET …/runs/{run_id}/events`, `GET /v1/spaces/{id}/events` |
 | Functions | `GET …/functions`, `GET/DELETE …/functions/{name}`, `POST …/functions/{name}/versions` (publish), `GET …/versions/{version}`, `GET …/contract`, `POST …/invoke`, `POST …/versions/{version}/invoke` |
-| Packages | `GET/POST /v1/spaces/{id}/packages`: the space's package set, and building it now ([packages.md](packages.md)) |
+| Packages | `GET/POST /v1/spaces/{id}/packages`: the space's package set, and building it now ([use/packages.md](../use/packages.md)) |
 | Connections | `POST/GET /v1/connections`, `GET/PATCH/DELETE /v1/connections/{connection_id}`, `GET/PUT /v1/spaces/{id}/connections` (your bindings), `GET/PUT /v1/spaces/{id}/names` (the declarations) |
-| Sessions | `POST/GET …/sessions`, `GET/DELETE …/sessions/{session_id}`, `POST …/interrupt`, `…/restart`, `…/sync`, `GET …/channel` (WebSocket) ([sessions.md](sessions.md)) |
-| Administration (`nbsandbox.admin`) | `GET /v1/admin/spaces`, `PATCH/DELETE /v1/admin/spaces/{id}`, `GET /v1/admin/runs` (`?worker=` among others), `POST /v1/admin/runs/{run_id}/cancel`, `GET/PUT /v1/admin/drain`, `GET /v1/admin/audit`, `GET /v1/admin/sessions` (`?worker=`), `POST /v1/admin/sessions/{session_id}/end` ([auth.md](auth.md#administration)) |
+| Sessions | `POST/GET …/sessions`, `GET/DELETE …/sessions/{session_id}`, `POST …/interrupt`, `…/restart`, `…/sync`, `GET …/channel` (WebSocket) ([use/sessions.md](../use/sessions.md)) |
+| Administration (`nbsandbox.admin`) | `GET /v1/admin/spaces`, `PATCH/DELETE /v1/admin/spaces/{id}`, `GET /v1/admin/runs` (`?worker=` among others), `POST /v1/admin/runs/{run_id}/cancel`, `GET/PUT /v1/admin/drain`, `GET /v1/admin/audit`, `GET /v1/admin/sessions` (`?worker=`), `POST /v1/admin/sessions/{session_id}/end` ([auth/overview.md](../auth/overview.md#administration)) |
 
 ## gRPC
 
-The same API is served over gRPC, gRPC-Web and the Connect protocol, on the same port as REST: [api/proto/nbsandbox/v1/nbsandbox.proto](../api/proto/nbsandbox/v1/nbsandbox.proto). Six services, one RPC per REST operation, with the same names as the scopes table uses:
+The same API is served over gRPC, gRPC-Web and the Connect protocol, on the same port as REST: [api/proto/nbsandbox/v1/nbsandbox.proto](../../api/proto/nbsandbox/v1/nbsandbox.proto). Six services, one RPC per REST operation, with the same names as the scopes table uses:
 
 | Service | RPCs |
 |---|---|
@@ -414,7 +414,7 @@ The same API is served over gRPC, gRPC-Web and the Connect protocol, on the same
 - **Streams resume** like their SSE twins: `after` takes the last line number or event `seq` you received.
 - **Plain gRPC needs HTTP/2.** nbsandboxd accepts it without TLS (h2c), for a proxy in front that terminates TLS. Caddy forwards it with `transport http { versions h2c }`.
 
-Go clients can import the generated package `github.com/azbyluthfan/nbsandbox/gen/nbsandbox/v1/nbsandboxv1connect`; [examples/go/grpcclient](../examples/go/grpcclient/main.go) runs a notebook with it. For other languages, generate from the `.proto` file. `make proto` regenerates the Go code.
+Go clients can import the generated package `github.com/azbyluthfan/nbsandbox/gen/nbsandbox/v1/nbsandboxv1connect`; [examples/go/grpcclient](../../examples/go/grpcclient/main.go) runs a notebook with it. For other languages, generate from the `.proto` file. `make proto` regenerates the Go code.
 
 ## Viewing the spec
 
@@ -430,7 +430,7 @@ Then open http://127.0.0.1:8088.
 
 **Before v1.0:**
 - `/v1` can still change in a minor release (0.x).
-- Every change is listed in [CHANGELOG.md](../CHANGELOG.md), with breaking ones marked.
+- Every change is listed in [CHANGELOG.md](../../CHANGELOG.md), with breaking ones marked.
 
 **From v1.0:**
 - **Changes to `/v1` are additive only.** New endpoints, new optional request fields, new response fields, new enum values in fields that the spec marks as open (`error_kind`).
@@ -441,4 +441,4 @@ Then open http://127.0.0.1:8088.
 **Not part of the API, and free to change:**
 - `/metrics` names and labels follow the changelog but aren't covered by this policy.
 - The web UI's `/ui/api/...` routes.
-- The status file between the runner image and nbsandboxd, which has its own version ([releasing.md](releasing.md)).
+- The status file between the runner image and nbsandboxd, which has its own version ([project/releasing.md](../project/releasing.md)).

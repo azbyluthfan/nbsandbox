@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Binaries, checksums and SBOMs for a release. Container images
-# are built by .github/workflows/release.yml. See docs/releasing.md.
+# are built by .github/workflows/release.yml. See docs/project/releasing.md.
 version: 2
 
 project_name: nbsandbox

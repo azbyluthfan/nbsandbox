@@ -48,7 +48,7 @@ send more than 10 a second.
 progress() never affects the result.
 
 A notebook reads external data by the names its space binds (crm, lake...),
-never a host or a password (docs/connections.md):
+never a host or a password (docs/connect/overview.md):
 
     df = nbsandbox.sql("SELECT region, sum(amount) FROM crm.orders GROUP BY 1")  # a DataFrame
     for batch in nbsandbox.stream("SELECT * FROM lake.parquet('events/*.parquet')"):
