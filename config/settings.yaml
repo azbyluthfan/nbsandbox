@@ -217,7 +217,7 @@ connections:
                                     # Losing it loses every stored secret.
     namespace: ""                   # NBSANDBOX_CONNECTIONS_NAMESPACE: kubernetes only; default: the runs
                                     # namespace (a Pod mounts only its own namespace's Secrets)
-    vault:                          # provider vault (Kubernetes backend; docs/connect/overview.md#vault-or-openbao)
+    vault:                          # provider vault (Kubernetes backend; docs/connect/vault.md)
       address: ""                   # NBSANDBOX_VAULT_ADDRESS, e.g. https://vault.vault.svc:8200
       mount: secret                 # the KV v2 mount
       prefix: nbsandbox/connections # where nbsandbox writes managed secrets

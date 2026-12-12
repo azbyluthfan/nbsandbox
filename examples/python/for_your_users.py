@@ -1,6 +1,6 @@
 # Copyright 2026 The nbsandbox Authors
 # SPDX-License-Identifier: Apache-2.0
-"""A backend that runs notebooks for its users (docs/connect/overview.md, 8), end to end.
+"""A backend that runs notebooks for its users (docs/connect/per-run-credentials.md), end to end.
 
 1. With the user's token, the backend creates the user's space with its own
    app as a member (write), in one call that a retry can't repeat

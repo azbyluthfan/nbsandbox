@@ -68,7 +68,7 @@ Data outside nbsandbox, the first phase of [project/plan-data-access.md](docs/pr
 
 The second phase of reading data where it lives, and shared spaces. The [CHANGELOG](CHANGELOG.md) has the details and upgrade notes:
 
-- **HTTP APIs in notebooks:** a notebook's own code calls the user's APIs (JSON, uploads, streaming SSE) with any HTTP client, through its run's fetcher, which adds the credential (a header token, basic auth, or OAuth 2.0 client credentials): the secret never enters the run ([connect/overview.md](docs/connect/overview.md#7-call-an-http-api)).
+- **HTTP APIs in notebooks:** a notebook's own code calls the user's APIs (JSON, uploads, streaming SSE) with any HTTP client, through its run's fetcher, which adds the credential (a header token, basic auth, or OAuth 2.0 client credentials): the secret never enters the run ([connect/http-apis.md](docs/connect/http-apis.md)).
 - **Shared spaces:** a space's creator grants others `read`, `write` or `owner` by caller ID; every member sees the space's runs, and each reads data with their own connections under the names the space's owners declare, functions included ([use/sharing.md](docs/use/sharing.md)).
 - **Checked:** the isolation report's new rows for both, the soak with a second member, and the upgrade from 0.4.0 turning existing bindings into declarations.
 
@@ -76,7 +76,7 @@ The second phase of reading data where it lives, and shared spaces. The [CHANGEL
 
 For a backend that runs notebooks on its users' behalf: it creates its users' spaces, starts runs with its own identity, and opens sessions with its users' tokens ([project/plan-v0.6.md](docs/project/plan-v0.6.md)). The [CHANGELOG](CHANGELOG.md) has the details and upgrade notes:
 
-- **A user's credential for one run:** an `http` connection can take its credential per run or session (a user's short-lived token): sealed until the run ends, never in the run; a run whose credential would expire before its time limit fails before any code runs; an open session's credential can be replaced on Kubernetes ([connect/overview.md](docs/connect/overview.md#8-a-users-own-credential-per-run)).
+- **A user's credential for one run:** an `http` connection can take its credential per run or session (a user's short-lived token): sealed until the run ends, never in the run; a run whose credential would expire before its time limit fails before any code runs; an open session's credential can be replaced on Kubernetes ([connect/per-run-credentials.md](docs/connect/per-run-credentials.md)).
 - **The operator's connections:** defined once in settings, URL pinned, no stored secret; spaces declare a name as one.
 - **Run limits:** runs queued or running per space creator, and function calls per caller, refused with `429` over them ([auth/overview.md](docs/auth/overview.md#quotas-per-owner)).
 - **A scope for sessions:** `nbsandbox.sessions`, apart from `nbsandbox.runs` (a breaking change).
