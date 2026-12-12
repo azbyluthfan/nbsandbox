@@ -1,6 +1,6 @@
 # Contributing to nbsandbox
 
-Thanks for your interest. nbsandbox is young (v0.x: expect changes between minor versions); what's next is in [ROADMAP.md](ROADMAP.md). Users and operators start with the [README](README.md), [docs/use/spaces-and-files.md](docs/use/spaces-and-files.md), [docs/deploy/docker.md](docs/deploy/docker.md) and [docs/operate/README.md](docs/operate/README.md). Before starting anything large, open an issue so we can agree on the approach.
+Thanks for your interest. nbsandbox is young (v0.x: expect changes between minor versions); what's next is in [ROADMAP.md](ROADMAP.md). Users and operators start with the [README](README.md), [docs/use/README.md](docs/use/README.md), [docs/deploy/docker.md](docs/deploy/docker.md) and [docs/operate/README.md](docs/operate/README.md). Before starting anything large, open an issue so we can agree on the approach.
 
 ## Sign your commits (DCO)
 

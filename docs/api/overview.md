@@ -25,7 +25,7 @@ export NBSANDBOX_URL=https://nbsandbox.example.com NBSANDBOX_USER=alice NBSANDBO
 nb() { curl -sS -u "$NBSANDBOX_USER:$NBSANDBOX_PASSWORD" "$@"; }
 ```
 
-[scripts/nbsandbox.sh](../../scripts/nbsandbox.sh) wraps the same calls as commands (`nbsandbox.sh files upload …`); the [user guide](../use/spaces-and-files.md) uses it.
+[scripts/nbsandbox.sh](../../scripts/nbsandbox.sh) wraps the same calls as commands (`nbsandbox.sh files upload …`); the [user guide](../use/README.md) uses it.
 
 - **Authentication:** every `/v1` endpoint needs a bearer access token from the configured identity provider, or HTTP basic auth (users from `users.yaml`, for development). `/healthz` and `/readyz` need none. Missing, wrong or expired credentials get `401`; a token without the endpoint's scope gets `403`. Spaces belong to the caller's ID. See [auth/overview.md](../auth/overview.md).
 - **Access:** you see your own spaces and those shared with you ([use/sharing.md](../use/sharing.md)). A space where you have no role answers `404`, exactly like one that doesn't exist, whatever the request contains; one where your role is too low answers `403`.

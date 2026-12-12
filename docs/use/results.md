@@ -1,0 +1,48 @@
+# Results and live logs
+
+The examples use `scripts/nbsandbox.sh`, set up as in [Using nbsandbox](README.md).
+
+| Status | Meaning | Whose fault |
+|---|---|---|
+| `queued`, `running` | not finished | |
+| `succeeded` | every cell ran | |
+| `failed` | a cell raised an exception (see `result.error`), a resource limit was hit, or the returned value was invalid (`output_invalid`, `output_too_large`) | notebook |
+| `oom` | memory limit reached | notebook |
+| `kernel_died` | the kernel crashed | notebook |
+| `timeout` | time limit reached | notebook |
+| `cancelled` | you cancelled it | caller |
+| `interrupted` | nbsandboxd or Docker stopped mid-run | platform: try again |
+| `platform_error` | the run couldn't be started or finished (e.g. a missing runner image) | platform: ask the operator |
+
+```bash
+scripts/nbsandbox.sh runs get "$ID" "$RUN"        # status, result, usage, error
+```
+
+`result.error.cell_index` is **0-based and counts the cells of your notebook** as you uploaded it (the parameters cell papermill adds isn't counted). `result.usage` has duration, peak memory and CPU time, and `phases_seconds`: where the run's time went (waiting in the queue, starting the container and the kernel, your cells, rendering), for when a run seems slow to start.
+
+Outputs, for any run that got as far as running:
+- **`output.ipynb`:** the executed notebook. For a failed, `oom` or `timeout` run it holds the cells that completed (`result.partial: true`). Stored cell output is capped at 5 MiB in total; beyond that a note replaces further output. The full console output is in the log.
+- **`output.html`:** the rendered notebook (`result.rendered`). It opens in the browser under a sandbox policy: no scripts run and it can't reach anything else.
+- **Artifacts:** files the notebook wrote into the folder named by the `NBSANDBOX_OUTPUT_DIR` environment variable (the run's own `artifacts/` folder). They're listed under `/artifacts` and kept with the run. Files written anywhere else in the space (when it is writable) become ordinary space files. `POST .../runs/{id}/promote` with `{"artifact": "model.pkl", "to": "models/model.pkl"}` copies an artifact into the space's files.
+- **Result:** `GET .../runs/{id}/result` gives the value returned with `nbsandbox.output` for a succeeded run, or an error object with the reasons (kind, fault, `retryable`, failing cell, who cancelled) for any other status.
+- **Log:** `GET …/log`, the console output (stdout and stderr), capped at 10 MiB (`result.log_truncated`).
+
+Runs are deleted automatically after 30 days by default (`runs.retention`), or by you with `DELETE …/runs/{run_id}`.
+
+## Live logs
+
+`GET …/log/stream` is a Server-Sent Events stream:
+- **Event `line`:** one per line of console output. Its `id` is the line number.
+- **Order:** lines already written come first, then live lines.
+- **Event `done`:** carries the final status, and the stream ends.
+
+```bash
+curl -N -u "$NBSANDBOX_USER:$NBSANDBOX_PASSWORD" "$NBSANDBOX_URL/v1/spaces/$ID/runs/$RUN/log/stream"
+```
+
+- **Reconnect:** send `Last-Event-ID: <last id you got>` (browsers do this on their own) and the stream continues with no gap and no duplicates.
+- **Slow viewers:** a viewer reads at its own pace and is not disconnected; it gets every line once it reads again. (Clients should still handle the older `dropped` event by reconnecting.)
+- **Event `shutdown`:** the server is restarting. Reconnect later.
+- **Effect on the run:** none. A slow or disconnected viewer never slows it down.
+
+A notebook's output appears when Python writes it. Use `print(..., flush=True)` for progress lines that should show up immediately.
