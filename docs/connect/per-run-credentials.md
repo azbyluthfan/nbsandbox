@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Connect data](README.md) › Per-run credentials
+
 # A user's own credential, per run
 
 Some APIs must see the user a run acts for, to apply that user's own rights: a backend that runs notebooks for its users passes each user's (short-lived) token with each run. An `http` connection with `auth: header` can take its credential **per run** instead of storing one:
@@ -36,4 +38,4 @@ connections:
 
 ---
 
-Connections: [Overview](overview.md) · [Create](create.md) · [Use](use.md) · [HTTP APIs](http-apis.md) · **Per-run credentials** · [Turning them on](setup.md) · [Vault](vault.md)
+Connections: [Overview](overview.md) · [Create a connection](create.md) · [Use a connection](use.md) · [Call an HTTP API](http-apis.md) · **Per-run credentials** · [Turning connections on](setup.md) · [Vault or OpenBao](vault.md)

@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Use](README.md) › Spaces and files
+
 # Spaces and files
 
 The examples use `scripts/nbsandbox.sh`, set up as in [Using nbsandbox](README.md).
@@ -47,3 +49,7 @@ scripts/nbsandbox.sh files delete-folder "$ID" data/2026       # a folder and ev
 - **Saving:** `PUT .../files/{path}` saves a file. Replacing one needs `If-Match` with the version you are replacing. If someone saved it since, you get `412` with the current version: reload, then save again (or save as a new file). Without `If-Match` you get `428`. `If-None-Match: *` creates a file only if it doesn't exist.
 - **Rename or move:** `PATCH .../files/{path}` with `{"path": "new/place"}` renames or moves a file or folder. The target must not exist (`409`).
 - **Folders:** `POST .../folders` with `{"path": "..."}` creates an empty one. `DELETE .../files/{path}` deletes a file or an empty folder; add `?recursive=true` for a folder with files in it.
+
+---
+
+Using nbsandbox: **Spaces and files** · [Runs](runs.md) · [Results and live logs](results.md) · [The web UI](web-ui.md)

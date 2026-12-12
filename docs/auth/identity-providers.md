@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Sign-in and access](README.md) › Identity providers
+
 # Configuring an identity provider
 
 In `settings.yaml`:
@@ -65,3 +67,7 @@ nbsandboxd logs each refused token with the reason (`bearer token refused`); the
 | `introspection failed` | The provider is unreachable, or rejects nbsandboxd's client ID or secret |
 
 `403 forbidden` names the missing scope in `WWW-Authenticate`: add it to the token's scopes or app roles.
+
+---
+
+Authentication: [Authentication](overview.md) · [Scopes](scopes.md) · **Identity providers** · [Revocation, sign-in limits and quotas](limits.md) · [Administration](admin.md) · [Web UI sign-in](web-ui-sign-in.md)

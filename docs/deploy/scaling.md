@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Deploy](README.md) › Scaling out
+
 # Scaling out: API and worker roles
 
 One nbsandboxd process can do everything (`role: all`, the default). To run more notebooks at once than one machine allows, or to keep the API up while workers come and go, run several processes with different roles. They share one PostgreSQL database and one object store and need nothing else in common: no shared filesystem, no sticky sessions.

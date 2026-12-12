@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Deploy](README.md) › nbsandbox on Kubernetes
+
 # nbsandbox on Kubernetes
 
 Workers can start each run as a **Pod** instead of a Docker container (`backend: kubernetes`). Everything else is the same as in [cluster mode](scaling.md): API processes behind a Service, workers claiming runs from PostgreSQL, file contents in object storage. Docker stays the default backend; local development and Docker Compose deployments don't change.
@@ -89,3 +91,7 @@ With `packages.enabled` (and connections on: builds use the egress gateway), a s
 ## Usage while runs run
 
 The web UI's run page charts a run's memory and CPU as it runs, and its **Compute** page sums them by worker ([scaling.md](scaling.md)). On Kubernetes the workers read them from the metrics API, every 15 seconds: the cluster needs **metrics-server** (GKE and AKS have it; on EKS, add it). Without it, runs keep their usage at the end (peak memory, CPU seconds) and the charts stay empty. Disk writes aren't in the metrics API, so they're charted on Docker only.
+
+---
+
+Kubernetes: **nbsandbox on Kubernetes** · [Installing on Kubernetes](kubernetes-install.md)

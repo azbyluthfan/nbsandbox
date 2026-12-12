@@ -116,7 +116,7 @@ headers: ## Check licence headers on source files
 	@scripts/check-license-headers.sh .
 
 .PHONY: docs-check
-docs-check: ## Check that the docs' links and anchors resolve, and docs/ paths named in code
+docs-check: ## Check the docs: links and anchors resolve (docs/ paths named in code too), and every page is in the tree
 	@python3 scripts/check-doc-links.py
 
 .PHONY: check

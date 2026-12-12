@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Project](README.md) › Design: audit log and admin operations
+
 # Plan: audit log and admin operations
 
 **Status (2026-11-15):** built as below.

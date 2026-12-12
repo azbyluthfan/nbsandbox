@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Operate](README.md) › Capacity and run sizes
+
 # Capacity and run sizes
 
 | Resource | Rule of thumb | Basis |
@@ -33,3 +35,7 @@ limits:
 - **Runs start in queue order:** when the next run doesn't fit, the worker waits for room instead of starting smaller runs queued behind it. A large run waits only for the runs ahead of it to end, never for ever; small runs queued behind it wait with it.
 - **Not counted:** sessions (`sessions.per_worker` of them, each the default size) and fetchers (`connections.fetcher_memory` per reading run) have their own memory beside the runs': add it to the host's. CPUs aren't counted: a run's CPUs are a cap, and runs that share cores run slower but aren't killed.
 - **Kubernetes** doesn't use `runs.worker_memory` (setting it is refused): the scheduler places each run's Pod by its size's requests, and `runs.concurrency` counts runs. Helm: `runs.sizes` and `runs.defaultSize`.
+
+---
+
+Operating nbsandbox: [Monitoring](monitoring.md) · [The audit log](audit-log.md) · [Backup and restore](backup.md) · [Upgrading](upgrade.md) · **Capacity and run sizes** · [Operating connections](connections.md) · [Operating sessions](sessions.md) · [Runbooks](runbooks.md)

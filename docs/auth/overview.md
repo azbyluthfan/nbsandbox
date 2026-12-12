@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Sign-in and access](README.md) › Authentication
+
 # Authentication
 
 nbsandbox accepts two kinds of credentials on every `/v1` endpoint:
@@ -34,3 +36,7 @@ Cache the exchanged token until shortly before it expires; don't exchange on eve
 ## Not yet
 
 - Sharing a space with another caller (grants keyed by caller ID).
+
+---
+
+Authentication: **Authentication** · [Scopes](scopes.md) · [Identity providers](identity-providers.md) · [Revocation, sign-in limits and quotas](limits.md) · [Administration](admin.md) · [Web UI sign-in](web-ui-sign-in.md)

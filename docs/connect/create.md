@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Connect data](README.md) › Create a connection
+
 # Create a connection
 
 A connection is yours: no one else can see or use it. Its secret is stored by nbsandbox's secret provider and never returned.
@@ -63,4 +65,4 @@ In a notebook it is like any object store: `lake.csv('exports/latest.csv')`, `la
 
 ---
 
-Connections: [Overview](overview.md) · **Create** · [Use](use.md) · [HTTP APIs](http-apis.md) · [Per-run credentials](per-run-credentials.md) · [Turning them on](setup.md) · [Vault](vault.md)
+Connections: [Overview](overview.md) · **Create a connection** · [Use a connection](use.md) · [Call an HTTP API](http-apis.md) · [Per-run credentials](per-run-credentials.md) · [Turning connections on](setup.md) · [Vault or OpenBao](vault.md)

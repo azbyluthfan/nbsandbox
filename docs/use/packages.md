@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Use](README.md) › A space's own packages
+
 # A space's own packages
 
 Every run uses the runner image: Python 3.13 and a fixed set of packages (`GET /v1/runtime` lists them). A space that needs more lists them in a `requirements.txt` at its top level. nbsandbox installs them once into a **package set**, and that space's runs import them as if they were in the image.

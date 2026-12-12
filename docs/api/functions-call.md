@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Call it from code](README.md) › Calling a function
+
 # Calling a published function
 
 Once a notebook is [published](functions.md#3-publish), another service calls it with JSON and gets JSON back, or follows it as it runs.
@@ -146,3 +148,7 @@ scripts/nbsandbox.sh functions invoke "$SPACE" forecast '{"region": "bandung"}' 
 ```
 
 Complete, runnable clients are in [examples/](../../examples/). The full API is in [overview.md](overview.md) and [api/openapi.yaml](../../api/openapi.yaml).
+
+---
+
+Functions: [Publishing a function](functions.md) · **Calling a function**

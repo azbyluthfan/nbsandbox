@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Isolation](README.md) › Isolation report
+
 # nbsandbox Isolation Report
 
 Generated 2026-11-22 03:49 UTC by `make report` from the integration tests' findings. Each row is a test that **ran**; the observed column is what the test saw, not what it assumed.

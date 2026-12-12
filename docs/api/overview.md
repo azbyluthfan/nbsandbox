@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Call it from code](README.md) › The HTTP API
+
 # nbsandbox API
 
 This guide shows how to use the HTTP API, task by task: which endpoints to call, in what order, and what to do with each answer. The full reference, with every field and status code, is the OpenAPI 3.1 spec: [api/openapi.yaml](../../api/openapi.yaml). A test keeps that file in step with the routes nbsandboxd serves, and every response in the tests is checked against it.
@@ -81,3 +83,7 @@ Then open http://127.0.0.1:8088.
 - `/metrics` names and labels follow the changelog but aren't covered by this policy.
 - The web UI's `/ui/api/...` routes.
 - The status file between the runner image and nbsandboxd, which has its own version ([project/releasing.md](../project/releasing.md)).
+
+---
+
+The API guide: **The HTTP API** · [Spaces and files](spaces-and-files.md) · [Runs](runs.md) · [Sessions and connections](sessions-and-connections.md) · [Errors and retries](errors.md) · [gRPC](grpc.md)

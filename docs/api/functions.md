@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Call it from code](README.md) › Publishing a function
+
 # Calling a notebook from your service
 
 Build a model in a notebook, publish it, and let another app call it with JSON and get JSON back. Each call runs in its own fresh, isolated container, with the same limits, logs and statuses as any run. This guide covers the notebook side, publishing, calling, following status, and handling errors.
@@ -83,3 +85,7 @@ curl -u alice:… -H 'Content-Type: application/json' \
 - **Names:** function names are lowercase letters, digits, `-` and `_`.
 
 **Credentials:** a calling service sends a bearer token from your identity provider. Calling on behalf of a signed-in user, it exchanges the user's token for one issued to nbsandbox (On-Behalf-Of or token exchange) and needs the scopes `nbsandbox.functions.invoke nbsandbox.read`; the function's space must belong to that user. See [auth/overview.md](../auth/overview.md). In development, basic auth with a `users.yaml` user works the same way.
+
+---
+
+Functions: **Publishing a function** · [Calling a function](functions-call.md)

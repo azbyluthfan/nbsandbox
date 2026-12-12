@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Deploy](README.md) › One server with Docker
+
 # Deploying nbsandbox
 
 From a fresh Linux server to a working nbsandbox behind HTTPS, with Docker Compose. For Kubernetes, see [kubernetes.md](kubernetes.md); for several machines without it, [scaling.md](scaling.md). Every command is meant to be copied as is. If a step doesn't work as written, that's a documentation bug: please open an issue.

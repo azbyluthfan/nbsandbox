@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Call it from code](README.md) › Spaces and files
+
 # Spaces and files through the API
 
 Creating a space, uploading and editing its files, and sharing it. The examples use the `nb` helper from [Basics](overview.md#basics).
@@ -102,3 +104,7 @@ curl -su bob:… "$URL/v1/spaces/$SPACE/members"
 
 - Every member sees every run in the space; each run's `owner` is who started it (`?owner=` lists one caller's).
 - `DELETE …/members/{principal}` revokes (owners), or leaves (anyone, for themselves); `POST …/transfer` hands the space over to another owner.
+
+---
+
+The API guide: [The HTTP API](overview.md) · **Spaces and files** · [Runs](runs.md) · [Sessions and connections](sessions-and-connections.md) · [Errors and retries](errors.md) · [gRPC](grpc.md)

@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Operate](README.md) › Runbooks
+
 # Runbooks
 
 What to do when an alert fires or something breaks. The commands use the `compose` function from [Operating nbsandbox](README.md).
@@ -58,3 +60,7 @@ With basic auth, edit `/etc/nbsandbox/users.yaml` to add a user or change a pass
 ## TLS
 
 With Let's Encrypt, Caddy renews certificates automatically; its state lives in the `caddy-data` volume. To change the host name, edit `NBSANDBOX_DOMAIN` and `compose up -d caddy`.
+
+---
+
+Operating nbsandbox: [Monitoring](monitoring.md) · [The audit log](audit-log.md) · [Backup and restore](backup.md) · [Upgrading](upgrade.md) · [Capacity and run sizes](capacity.md) · [Operating connections](connections.md) · [Operating sessions](sessions.md) · **Runbooks**

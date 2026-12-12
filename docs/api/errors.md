@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Call it from code](README.md) › Errors and retries
+
 # Errors and retries
 
 Which errors to retry, and how to retry safely. The examples use the `nb` helper from [Basics](overview.md#basics).
@@ -22,3 +24,7 @@ Which errors to retry, and how to retry safely. The examples use the `nb` helper
 | `500` | `internal` | A bug. | Report it with the time and request. |
 
 **A run that fails is not an HTTP error.** Submitting succeeded (`201`); the run's own outcome is in its `status` and its result's `error`. Retry a run only when `error.retryable` is true (`interrupted`, `platform_error`); any other failure will fail the same way with the same input. Send the same `Idempotency-Key` when retrying a request whose answer you didn't get, so you don't start the run twice.
+
+---
+
+The API guide: [The HTTP API](overview.md) · [Spaces and files](spaces-and-files.md) · [Runs](runs.md) · [Sessions and connections](sessions-and-connections.md) · **Errors and retries** · [gRPC](grpc.md)

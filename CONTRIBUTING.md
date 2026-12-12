@@ -1,6 +1,6 @@
 # Contributing to nbsandbox
 
-Thanks for your interest. nbsandbox is young (v0.x: expect changes between minor versions); what's next is in [ROADMAP.md](ROADMAP.md). Users and operators start with the [README](README.md), [docs/use/README.md](docs/use/README.md), [docs/deploy/docker.md](docs/deploy/docker.md) and [docs/operate/README.md](docs/operate/README.md). Before starting anything large, open an issue so we can agree on the approach.
+Thanks for your interest. nbsandbox is young (v0.x: expect changes between minor versions); what's next is in [ROADMAP.md](ROADMAP.md). Users and operators start with the [README](README.md), the docs' index [docs/README.md](docs/README.md), [docs/use/README.md](docs/use/README.md), [docs/deploy/docker.md](docs/deploy/docker.md) and [docs/operate/README.md](docs/operate/README.md). Before starting anything large, open an issue so we can agree on the approach.
 
 ## Sign your commits (DCO)
 
@@ -175,6 +175,7 @@ Packages talk to each other through small interfaces so each one can be unit-tes
 - **Tests** come with the change, at the level that fits it (unit first; integration when Docker behaviour matters).
 - **API spec:** every response in the API and integration tests is checked against `api/openapi.yaml` (status, content type, JSON schema), so change the spec in the same PR as the handler.
 - **Docs** are updated in the same PR: the API spec if an endpoint changes, the user guide or operations guide if behaviour or a setting changes, and `CHANGELOG.md` under Unreleased.
+- **Docs are a tree:** a page lives in the folder for its reader's task (`docs/use/`, `docs/api/`, `docs/operate/`, ...), starts with the breadcrumb line back up to `docs/README.md`, and answers one kind of question (split a page that grows past about 1500 words). A new page goes in its folder's `README.md`, in `docs/README.md` and in `llms.txt`, each with one line on what it answers. `make docs-check` checks every link and anchor, and the `docs/` paths named in code.
 
 ## Pull requests
 

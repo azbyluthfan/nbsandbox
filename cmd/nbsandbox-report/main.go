@@ -13,10 +13,16 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/azbyluthfan/nbsandbox/internal/report"
 )
+
+// docsBreadcrumb starts the reports kept in docs/isolation/ (docs/README.md
+// is the docs' index).
+const docsBreadcrumb = "[Docs](../README.md) › [Isolation](README.md) › Isolation report\n\n"
 
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "check" {
@@ -41,6 +47,11 @@ func main() {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "nbsandbox-report:", err)
 		os.Exit(1)
+	}
+	// A report in docs/isolation/ is a page of the docs: it starts with the
+	// path back up their tree, as every page there does.
+	if strings.HasSuffix(filepath.ToSlash(filepath.Dir(filepath.Clean(*out))), "docs/isolation") {
+		_, _ = fmt.Fprint(f, docsBreadcrumb)
 	}
 	if err := report.RenderFor(f, runs, time.Now(), *target); err != nil {
 		fmt.Fprintln(os.Stderr, "nbsandbox-report:", err)

@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Connect data](README.md) › Use a connection
+
 # Use a connection: names, queries and runs
 
 Once you have [created a connection](create.md), a space gives it a name, and notebooks query the name in runs, sessions and function calls.
@@ -71,4 +73,4 @@ Anyone with a role in the space can call its functions ([use/sharing.md](../use/
 
 ---
 
-Connections: [Overview](overview.md) · [Create](create.md) · **Use** · [HTTP APIs](http-apis.md) · [Per-run credentials](per-run-credentials.md) · [Turning them on](setup.md) · [Vault](vault.md)
+Connections: [Overview](overview.md) · [Create a connection](create.md) · **Use a connection** · [Call an HTTP API](http-apis.md) · [Per-run credentials](per-run-credentials.md) · [Turning connections on](setup.md) · [Vault or OpenBao](vault.md)

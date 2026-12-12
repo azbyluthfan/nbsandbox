@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Deploy](README.md) › Installing on Kubernetes
+
 # Installing on Kubernetes
 
 With the Helm chart, from Terraform, or locally on kind. What the chart sets up, and how runs work on a cluster, is in [nbsandbox on Kubernetes](kubernetes.md).
@@ -51,3 +53,7 @@ The API is on http://127.0.0.1:8080 (the demo users, as with `make up`).
 | `make report-k8s` | the same, writing [isolation/isolation-report-kubernetes.md](../isolation/isolation-report-kubernetes.md): every isolation, resource and failure check, observed on run Pods. With `K8S_RUNTIME_CLASS=gvisor` it adds gVisor's results beside the default runtime's |
 
 On kind, runs get 1 GiB (run Pods reserve their whole limit, and the node has what Docker Desktop gives it; with Docker under 4 GB, `K8S_RUN_MEMORY=512MiB` lets two runs fit at once). Starting a run takes longer than with Docker (5–6 s on a laptop, [perf/runs-and-sessions.md](../perf/runs-and-sessions.md#starting-a-run)): the Pod is scheduled, and the files are copied in through the API. Cancelling takes a second or two longer for the same reason.
+
+---
+
+Kubernetes: [nbsandbox on Kubernetes](kubernetes.md) · **Installing on Kubernetes**

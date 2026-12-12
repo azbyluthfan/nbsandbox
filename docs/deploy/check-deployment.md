@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Deploy](README.md) › Check your deployment
+
 # Check your deployment
 
 `nbsandbox-report check` runs the isolation, resource and failure checks against **your** running deployment, through its public API, and writes the isolation report for it. The reports in this repository show the controls work on the reference platforms; this one shows they work where you run nbsandbox: your cluster's network plugin, RuntimeClass, node settings and limits.

@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Security](README.md) › Security review
+
 # Security Review
 
 **2026-11-08, before the first v0.x release.** What was checked, what was found, and what was done about each finding. Repeat it before each release (the commands are at the end). The [threat model](threat-model.md) describes what nbsandbox protects against; this page is the evidence that it was checked.

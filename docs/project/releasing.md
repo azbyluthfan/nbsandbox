@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Project](README.md) › Releasing
+
 # Releasing nbsandbox
 
 How a version gets from `main` to a GitHub release with signed images and a signed Helm chart.

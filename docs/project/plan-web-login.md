@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Project](README.md) › Design: signing in to the web UI
+
 # Plan: signing in to the web UI
 
 **Status (2026-11-15):** built (the open questions answered as proposed). Differences from the design below:
