@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Configures the development OpenBao (openbao.yaml) as an operator would
-# for nbsandbox (docs/connect/overview.md#vault-or-openbao): Kubernetes auth, a role for
+# for nbsandbox (docs/connect/vault.md): Kubernetes auth, a role for
 # nbsandboxd's API processes and one for the fetchers, each with a policy,
 # and a secret under teams/ for references. Usage: openbao-setup.sh "<kubectl>"
 set -eu

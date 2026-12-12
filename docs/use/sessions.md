@@ -67,7 +67,7 @@ AI agents get sessions as MCP tools (`open_session`, `run_cell`, `complete_code`
 
 ### Reading connections
 
-A session reads its space's connections like a run ([connect/overview.md](../connect/overview.md#5-in-an-interactive-session)): `nbsandbox.sql("SELECT … FROM crm.orders")` in a cell. Open it with `"environment"` to choose dev or prod (the space's default otherwise); its fetcher lives as long as the session.
+A session reads its space's connections like a run ([connect/use.md](../connect/use.md#5-in-an-interactive-session)): `nbsandbox.sql("SELECT … FROM crm.orders")` in a cell. Open it with `"environment"` to choose dev or prod (the space's default otherwise); its fetcher lives as long as the session.
 
 ## Limits
 

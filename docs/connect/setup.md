@@ -1,0 +1,50 @@
+# Turning connections on
+
+Connections are off until an operator turns them on: on Kubernetes with Helm, or on Docker. On Kubernetes, secrets can also live in [Vault or OpenBao](vault.md). Running them (keys, the gateway, the fetcher image) is in [operating connections](../operate/monitoring.md#connections).
+
+## On Kubernetes (Helm)
+
+```yaml
+connections:
+  enabled: true
+  allowed: ["*.db.internal", "10.20.0.0/16", "s3.eu-west-1.amazonaws.com"]
+  secretsProvider: kubernetes       # Secrets in the runs namespace
+  gateway:
+    keySecret: nbsandbox-gateway    # a Secret with key "key": openssl rand -base64 32
+    replicas: 2
+  fetcherImage: ghcr.io/azbyluthfan/nbsandbox-fetcher:<version>
+  defined: []                       # the operator's connections (per-run-credentials.md)
+```
+
+- **Secrets:** a connection's secret is a Secret in the runs namespace: one nbsandbox writes (`nbsandbox-conn-<id>`, labelled), or one you manage and reference as `name#key` (GitOps, Sealed Secrets, External Secrets Operator). The fetcher Pod **mounts** it: nbsandboxd never reads it. With the `kubernetes` provider, the API processes get a token and a Role limited to Secrets in the runs namespace; otherwise they still have none.
+- **The gateway** is a Deployment and a Service in the release namespace, with a NetworkPolicy that lets only fetchers in. Allow its egress to your sources in whatever egress controls the cluster has (it needs DNS too).
+- **Each reading run** gets a fetcher Pod in the runs namespace (its own limits, reserved like a run's: `connections.fetcherMemory` and `fetcherCpus`, or `fetcherHttpMemory` and `fetcherHttpCpus` for a run that reads only HTTP APIs; the run's runtime class; no API credentials, no DNS: the worker resolves the gateway's address), a Secret with its configuration, tokens and per-run credentials (mounted as a directory, so a session's replaced credential reaches the Pod within the kubelet's sync period), and two NetworkPolicies: its runner may reach its fetcher, and nothing else may. A chart policy lets fetchers reach the gateway's port. The workers' Role gains Secrets (updating them too, to replace a session's per-run credentials), NetworkPolicies and listing events (a fetcher that can't mount a referenced Secret fails at once) in the runs namespace.
+- The namespace's deny-all and the workers' check that it's enforced are unchanged: the network plugin must enforce NetworkPolicy (Cilium, Calico, Azure's).
+
+## On Docker
+
+1. **Settings** (`settings.yaml`, or the environment):
+   ```yaml
+   connections:
+     enabled: true
+     allowed: ["*.db.internal", "10.20.0.0/16", "s3.eu-west-1.amazonaws.com"]   # where connections may point
+     secrets:
+       provider: builtin
+       master_key: …          # NBSANDBOX_CONNECTIONS_MASTER_KEY: openssl rand -base64 32
+     gateway:
+       address: nbsandbox-gateway:3128
+       key: …                 # NBSANDBOX_GATEWAY_KEY: openssl rand -base64 32, the gateway's too
+     fetcher_image: ghcr.io/azbyluthfan/nbsandbox-fetcher:<version>
+   ```
+   The built-in secret store keeps secrets encrypted in nbsandbox's database with the master key: losing the key loses every stored secret. On Kubernetes, use the `kubernetes` provider (Secrets in the runs namespace).
+2. **The gateway:** `docker compose --profile connections up -d` in `deploy/` starts it (`nbsandboxd gateway`, the nbsandboxd image) with the same key, alone on its own network. Its container name is the host of `connections.gateway.address`. It must reach your sources; nothing else of nbsandbox's is on its network.
+3. **The Docker socket proxy** must allow network calls: `GET /networks`, `POST /networks/create`, `POST /networks/{id}/connect` and `/disconnect`, `DELETE /networks/{id}`. The Compose files in `deploy/` do.
+4. **The fetcher image** must be on the Docker host, like the runner image.
+
+**What each reading run costs:** a second container or Pod (the fetcher, with its own limits: `connections.fetcher_memory`, 1 GiB, and `fetcher_cpus`, 1; DuckDB spills to disk past three quarters of the memory) and a Docker network or two NetworkPolicies and a Secret, all removed when the run ends; leftovers after a crash are removed at the next start. The run starts once the fetcher has attached its sources.
+
+**Audit:** creating, changing and deleting connections and bindings are audited; the gateway logs each tunnel and request it allows or refuses (run, endpoint, bytes, duration).
+
+---
+
+Connections: [Overview](overview.md) · [Create](create.md) · [Use](use.md) · [HTTP APIs](http-apis.md) · [Per-run credentials](per-run-credentials.md) · **Turning them on** · [Vault](vault.md)

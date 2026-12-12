@@ -104,7 +104,7 @@ Releases publish the chart signed, on GHCR ([project/releasing.md](../project/re
 
 What it creates:
 - **API Deployment and Service:** no Kubernetes permissions.
-- **Worker Deployment:** a Role allowing only Pods, Pod logs, `pods/exec` and `pods/attach` (interactive sessions), and reading the Pods' metrics (`metrics.k8s.io`), only in the runs namespace; with connections on, also Secrets (creating, updating and deleting each reading run's fetcher's) and NetworkPolicies, and listing events ([connect/overview.md](../connect/overview.md#on-kubernetes-helm)). Workers serve their sessions to API Pods on port 8091, at their Pod IP, with the shared `sessions.secret`.
+- **Worker Deployment:** a Role allowing only Pods, Pod logs, `pods/exec` and `pods/attach` (interactive sessions), and reading the Pods' metrics (`metrics.k8s.io`), only in the runs namespace; with connections on, also Secrets (creating, updating and deleting each reading run's fetcher's) and NetworkPolicies, and listing events ([connect/setup.md](../connect/setup.md#on-kubernetes-helm)). Workers serve their sessions to API Pods on port 8091, at their Pod IP, with the shared `sessions.secret`.
 - **The runs namespace:** the `restricted` Pod Security Standard and the deny-all NetworkPolicy.
 - **PodDisruptionBudgets**, and an optional Ingress (only `/v1/` and the gRPC services; health and metrics stay internal).
 
