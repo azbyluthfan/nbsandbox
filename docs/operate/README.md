@@ -12,4 +12,5 @@ compose() { sudo docker compose -f deploy/docker-compose.yml --env-file deploy/.
 - [Upgrading](upgrade.md): an upgrade step by step, draining first, and a new runner image.
 - [Capacity and run sizes](capacity.md): how big a host or worker must be, and the sizes runs can choose.
 - [Operating connections](connections.md): keys, the egress gateway and the fetcher image.
+- [Operating sessions](sessions.md): what interactive sessions need, and how they behave across restarts and drains.
 - [Runbooks](runbooks.md): what to do when an alert fires or something breaks.
