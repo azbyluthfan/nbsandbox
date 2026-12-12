@@ -2,7 +2,7 @@
 
 From a fresh Linux server to a working nbsandbox behind HTTPS, with Docker Compose. For Kubernetes, see [kubernetes.md](kubernetes.md); for several machines without it, [scaling.md](scaling.md). Every command is meant to be copied as is. If a step doesn't work as written, that's a documentation bug: please open an issue.
 
-**Reference host:** Ubuntu 24.04 LTS, x86_64 or arm64, cgroup v2 (the default). Sizing is in [operate/monitoring.md](../operate/monitoring.md#capacity); a start is 4 CPUs, 8 GB RAM and 50 GB disk for the default two concurrent runs of 2 GB each.
+**Reference host:** Ubuntu 24.04 LTS, x86_64 or arm64, cgroup v2 (the default). Sizing is in [operate/capacity.md](../operate/capacity.md); a start is 4 CPUs, 8 GB RAM and 50 GB disk for the default two concurrent runs of 2 GB each.
 
 **What runs:** Caddy (TLS) → nbsandboxd → a Docker socket proxy → Docker, which starts one locked-down container per run. nbsandboxd keeps its records in PostgreSQL and file contents in an S3-compatible object store (RustFS), both bundled. Only Caddy is reachable from outside.
 
@@ -82,7 +82,7 @@ With connections on, the fetcher image too:
 sudo docker pull ghcr.io/azbyluthfan/nbsandbox-fetcher:0.6.0
 ```
 
-To build it yourself instead (for example, to change the packages), use `make runner-image RUNNER_IMAGE=nbsandbox-runner:custom`, set `NBSANDBOX_RUNNER_IMAGE=nbsandbox-runner:custom` in `deploy/.env`, and see [operate/monitoring.md](../operate/monitoring.md#runner-image).
+To build it yourself instead (for example, to change the packages), use `make runner-image RUNNER_IMAGE=nbsandbox-runner:custom`, set `NBSANDBOX_RUNNER_IMAGE=nbsandbox-runner:custom` in `deploy/.env`, and see [operate/upgrade.md](../operate/upgrade.md#runner-image).
 
 ## 6. Preflight
 
@@ -142,7 +142,7 @@ To check the running production deployment itself, through its API and without a
 
 ## Next
 
-- **Operations:** monitoring, backups, upgrades and runbooks are in [operate/monitoring.md](../operate/monitoring.md).
+- **Operations:** monitoring, backups, upgrades and runbooks are in [operate/README.md](../operate/README.md).
 - **Using nbsandbox:** see [use/spaces-and-files.md](../use/spaces-and-files.md).
 - **gVisor**, for stronger isolation: install `runsc` and set `docker.runtime: runsc` ([isolation/gvisor.md](../isolation/gvisor.md)). It costs about a second more per run and slower small-file work, and passes the same isolation report.
 

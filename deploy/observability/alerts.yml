@@ -10,36 +10,36 @@ groups:
         labels: {severity: page}
         annotations:
           summary: nbsandboxd is not answering /metrics
-          runbook: docs/operate/monitoring.md#nbsandboxd-down
+          runbook: docs/operate/runbooks.md#nbsandboxd-down
       - alert: NbsandboxDockerDown
         expr: nbsandbox_docker_up == 0
         for: 2m
         labels: {severity: page}
         annotations:
           summary: nbsandboxd cannot reach Docker; no runs can start
-          runbook: docs/operate/monitoring.md#docker-down
+          runbook: docs/operate/runbooks.md#docker-down
       - alert: NbsandboxQueueBacklog
         expr: nbsandbox_queue_length > 10
         for: 15m
         labels: {severity: ticket}
         annotations:
           summary: "{{ $value }} runs waiting for 15 minutes; consider raising runs.concurrency or the host size"
-          runbook: docs/operate/monitoring.md#queue-backlog
+          runbook: docs/operate/runbooks.md#queue-backlog
       - alert: NbsandboxPlatformErrors
         expr: sum(increase(nbsandbox_runs_total{status=~"platform_error|interrupted"}[30m])) > 3
         labels: {severity: ticket}
         annotations:
           summary: Runs are failing for platform reasons (not the notebooks)
-          runbook: docs/operate/monitoring.md#platform-errors
+          runbook: docs/operate/runbooks.md#platform-errors
       - alert: NbsandboxOOMWave
         expr: sum(increase(nbsandbox_runs_total{status="oom"}[1h])) > 10
         labels: {severity: info}
         annotations:
           summary: Many runs hit the memory limit; check limits.memory and the notebooks
-          runbook: docs/operate/monitoring.md#capacity
+          runbook: docs/operate/capacity.md
       - alert: NbsandboxAuditFailures
         expr: increase(nbsandbox_audit_failures_total[15m]) > 0
         labels: {severity: ticket}
         annotations:
           summary: Audit log rows could not be written (the database?); they are in the service log as errors
-          runbook: docs/operate/monitoring.md#audit-log
+          runbook: docs/operate/audit-log.md

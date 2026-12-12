@@ -52,7 +52,7 @@ runs:
   timeout: 10m
   memory: 2GiB
   cpus: 1
-  # Run sizes a run may choose (docs/operate/monitoring.md#run-sizes): each sets what differs from
+  # Run sizes a run may choose (docs/operate/capacity.md#run-sizes): each sets what differs from
   # the three above; another than defaultSize needs the scope
   # nbsandbox.size.<name>. Sessions use the default. Pod requests follow
   # each run's size; a worker's concurrency still counts runs.
@@ -207,7 +207,7 @@ connections:
       limits: { memory: 256Mi }
     podLabels: {}
 
-# The audit log (docs/operate/monitoring.md#audit-log).
+# The audit log (docs/operate/audit-log.md).
 audit:
   enabled: true
   retention: 2160h          # 90 days

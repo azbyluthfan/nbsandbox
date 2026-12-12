@@ -61,7 +61,7 @@ type Settings struct {
 	ShutdownGrace time.Duration `yaml:"shutdown_grace"`
 
 	UI UI `yaml:"ui"`
-	// Audit records who did what (docs/operate/monitoring.md#audit-log).
+	// Audit records who did what (docs/operate/audit-log.md).
 	Audit Audit `yaml:"audit"`
 	// Packages builds a space's requirements.txt into a package set its
 	// runs import (docs/use/packages.md).

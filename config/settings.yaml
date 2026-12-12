@@ -85,7 +85,7 @@ limits:
   shm_size: 64MiB
   log_cap: 10MiB
   timeout: 10m
-  # Run sizes (docs/operate/monitoring.md#run-sizes): a run or call names one; another than the
+  # Run sizes (docs/operate/capacity.md#run-sizes): a run or call names one; another than the
   # default needs the scope nbsandbox.size.<name>. Sessions use the default.
   # Each size sets what differs from the limits above.
   sizes: {}
@@ -115,7 +115,7 @@ runs:
   concurrency: 2
   worker_memory: 0                  # NBSANDBOX_RUN_WORKER_MEMORY: memory a Docker worker's runs have together, by
                                     # their sizes; a run starts when its size fits. 0: concurrency × the default
-                                    # size's memory, at least the largest size (docs/operate/monitoring.md#run-sizes)
+                                    # size's memory, at least the largest size (docs/operate/capacity.md#run-sizes)
   retention: 720h                   # 30 days
   stop_grace: 5s                    # SIGTERM → SIGKILL
   dependency_check: warn            # warn | reject
@@ -130,7 +130,7 @@ runs:
 functions:
   require_schemas: false            # NBSANDBOX_REQUIRE_SCHEMAS; true: refuse a function without input and output schemas
 
-# Who did what, and when (docs/operate/monitoring.md#audit-log): every change, every
+# Who did what, and when (docs/operate/audit-log.md): every change, every
 # download and every administrative operation, refused ones included. Read
 # with GET /v1/admin/audit; each row also goes to the log (msg=audit).
 audit:

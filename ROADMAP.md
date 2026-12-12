@@ -36,7 +36,7 @@ Security and operations for real deployments, and a space's own packages. The [C
 
 - **Token revocation and login rate limiting:** introspection (RFC 7662) for tokens revoked at the provider, and a limit on failed basic-auth sign-ins per username and per client address ([auth/overview.md](docs/auth/overview.md#revoked-tokens)).
 - **Custom packages per space (Docker):** a space's `requirements.txt` is built once into a package set its runs import; runs keep no network; published functions keep their exact versions ([use/packages.md](docs/use/packages.md)). Kubernetes is next.
-- **Audit log and admin operations:** who did what, when and from where, for every change, download and administrative operation; administrators list and stop any run, and drain the workers before maintenance ([operate/monitoring.md](docs/operate/monitoring.md#audit-log)).
+- **Audit log and admin operations:** who did what, when and from where, for every change, download and administrative operation; administrators list and stop any run, and drain the workers before maintenance ([operate/audit-log.md](docs/operate/audit-log.md)).
 - **Web UI login:** the editor is usable beyond one's own machine. Users sign in with the identity provider (or `users.yaml`) and are the same caller as through the API; server-side sessions; served at the domain's root by Caddy or the Ingress ([auth/overview.md](docs/auth/overview.md#signing-in-to-the-web-ui)).
 
 ## Released in v0.2.1
@@ -83,7 +83,7 @@ For a backend that runs notebooks on its users' behalf: it creates its users' sp
 - **Creating spaces for automation:** an `Idempotency-Key`, and members granted in the same call.
 - **Usage for sessions:** CPU seconds and peak memory, and a list of ended sessions to collect ([use/sessions.md](docs/use/sessions.md#usage)).
 - **A fetcher for HTTP APIs only:** no DuckDB or Arrow Flight, limits of its own (128 MiB, 0.25 CPU by default, measured).
-- **Run sizes:** chosen per run from an operator's list, each allowed by a scope ([operate/monitoring.md](docs/operate/monitoring.md#run-sizes)).
+- **Run sizes:** chosen per run from an operator's list, each allowed by a scope ([operate/capacity.md](docs/operate/capacity.md#run-sizes)).
 - **Custom packages on Kubernetes:** builds through the egress gateway, sets copied into each Pod ([use/packages.md](docs/use/packages.md#on-kubernetes)).
 
 ## Next

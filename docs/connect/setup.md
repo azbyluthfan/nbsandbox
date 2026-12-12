@@ -1,6 +1,6 @@
 # Turning connections on
 
-Connections are off until an operator turns them on: on Kubernetes with Helm, or on Docker. On Kubernetes, secrets can also live in [Vault or OpenBao](vault.md). Running them (keys, the gateway, the fetcher image) is in [operating connections](../operate/monitoring.md#connections).
+Connections are off until an operator turns them on: on Kubernetes with Helm, or on Docker. On Kubernetes, secrets can also live in [Vault or OpenBao](vault.md). Running them (keys, the gateway, the fetcher image) is in [operating connections](../operate/connections.md).
 
 ## On Kubernetes (Helm)
 
