@@ -562,6 +562,17 @@ UPGRADE_FROM ?= v0.6.0
 test-upgrade: fetcher-image ## Upgrade from UPGRADE_FROM (the newest release, its published image) on the same volumes; checks the data survives (stops the dev stack, keeps its data)
 	FROM=$(UPGRADE_FROM) GO=$(GO) TESTFLAGS="$(TESTFLAGS)" scripts/upgrade-test.sh
 
+.PHONY: test-worker-memory
+test-worker-memory: dev-data runner-image ## A Docker worker starts runs by their sizes' memory (runs.worker_memory; restarts the dev stack)
+	@$(STOP_KIND)
+	-@$(CLUSTER) stop >/dev/null 2>&1
+	@mkdir -p bin/test-worker-memory
+	@sed -e 's/^  sizes: {}/  sizes: {small: {memory: 512MiB}, large: {memory: 1536MiB}}/' -e 's/^  default_size: ""/  default_size: small/' \
+		-e 's/^  worker_memory: 0 /  worker_memory: 1536MiB /' config/settings.yaml > bin/test-worker-memory/settings.yaml
+	NBSANDBOX_SETTINGS=$(CURDIR)/bin/test-worker-memory/settings.yaml NBSANDBOX_RUN_CONCURRENCY=4 $(COMPOSE) up -d --build --force-recreate nbsandboxd
+	NBSANDBOX_TEST_WORKER_MEMORY=1 $(GO) test -tags integration -count=1 -timeout 10m -run '^TestWorkerMemory$$' $(TESTFLAGS) ./tests/integration/; \
+		status=$$?; $(COMPOSE) up -d --force-recreate nbsandboxd >/dev/null; exit $$status
+
 KEYCLOAK_COMPOSE := $(COMPOSE) -f deploy/docker-compose.keycloak.yml
 
 .PHONY: test-keycloak

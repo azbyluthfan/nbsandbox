@@ -5,7 +5,7 @@ One nbsandboxd process can do everything (`role: all`, the default). To run more
 | Role | Serves | Needs | Scale by |
 |---|---|---|---|
 | `api` | REST API, SSE streams, web UI (if enabled), health, metrics | PostgreSQL, object storage | adding replicas behind a load balancer |
-| `worker` | health and metrics only | PostgreSQL, object storage, and Docker or the Kubernetes API | adding replicas; each runs `runs.concurrency` notebooks |
+| `worker` | health and metrics only | PostgreSQL, object storage, and Docker or the Kubernetes API | adding replicas; each runs up to `runs.concurrency` notebooks (on Docker, within `runs.worker_memory`: [run sizes](operations.md#run-sizes)) |
 | `all` | everything | all of the above | not at all: one process |
 
 Set it with `role` in `settings.yaml` or `NBSANDBOX_ROLE`.

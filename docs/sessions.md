@@ -98,4 +98,4 @@ A session's worker samples it as it does a run: memory and CPU every 5 seconds (
 - **Drain** ([operations.md](operations.md#upgrade)): while the workers are drained, no session starts (`503`). Open sessions go on until they end or an administrator ends them. An upgrade doesn't end them: the new nbsandboxd re-attaches. A runner image upgrade applies to sessions started afterwards.
 - **Administration:** `GET /v1/admin/sessions` lists every open session (owner, worker, notebook, mode); `POST /v1/admin/sessions/{session_id}/end` ends one. Deleting a space ends its sessions.
 - **Audit log:** opening, ending, interrupting, restarting and saving a session's files are recorded, never the code a cell runs.
-- **Metrics:** sessions are counted with runs in the containers on a worker; size workers for `runs.concurrency` plus `sessions.per_worker` containers at the run limits.
+- **Metrics:** sessions are counted with runs in the containers on a worker; size workers for their runs' memory (`runs.worker_memory`, [run sizes](operations.md#run-sizes)) plus `sessions.per_worker` sessions at the default size's limits.

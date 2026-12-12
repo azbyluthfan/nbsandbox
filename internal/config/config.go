@@ -518,7 +518,13 @@ type OwnerQuota struct {
 
 // Runs configures the run queue and lifecycle.
 type Runs struct {
-	Concurrency     int           `yaml:"concurrency"`
+	Concurrency int `yaml:"concurrency"`
+	// WorkerMemory is the memory a Docker worker's runs may have together,
+	// by their sizes' limits: a run starts only if its size fits in what is
+	// left (default 0: runs.concurrency runs of the default size, and at
+	// least the largest size). Not used on Kubernetes, where the scheduler
+	// reserves each Pod's memory.
+	WorkerMemory    Size          `yaml:"worker_memory"`
 	Retention       time.Duration `yaml:"retention"`
 	StopGrace       time.Duration `yaml:"stop_grace"`
 	DependencyCheck string        `yaml:"dependency_check"` // warn | reject
@@ -854,6 +860,13 @@ func applyEnv(s *Settings, getenv func(string) string) error {
 			*p = n
 		}
 	}
+	if v := getenv("NBSANDBOX_RUN_WORKER_MEMORY"); v != "" {
+		z, err := ParseSize(v)
+		if err != nil {
+			return fmt.Errorf("NBSANDBOX_RUN_WORKER_MEMORY: %w", err)
+		}
+		s.Runs.WorkerMemory = z
+	}
 	if v := getenv("NBSANDBOX_RUN_CONCURRENCY"); v != "" {
 		n, err := strconv.Atoi(v)
 		if err != nil {
@@ -1011,6 +1024,14 @@ func (s Settings) Validate() error {
 	}
 	if s.Runs.Concurrency < 1 {
 		add("runs.concurrency: must be at least 1, got %d", s.Runs.Concurrency)
+	}
+	switch largest := s.Limits.Largest(); {
+	case s.Runs.WorkerMemory < 0:
+		add("runs.worker_memory: must not be negative, got %s", s.Runs.WorkerMemory)
+	case s.Runs.WorkerMemory > 0 && s.Backend == "kubernetes":
+		add("runs.worker_memory: not used with backend kubernetes (the scheduler reserves each run's memory)")
+	case s.Runs.WorkerMemory > 0 && s.Runs.WorkerMemory < largest:
+		add("runs.worker_memory: must be at least the largest size's memory (%s), got %s", largest, s.Runs.WorkerMemory)
 	}
 	if s.Runs.Retention < time.Minute {
 		add("runs.retention: must be at least 1m, got %s", s.Runs.Retention)
@@ -1181,6 +1202,34 @@ func ValidAllowedEntry(e string) error {
 
 // sizeName is a run size's name: a scope's suffix (nbsandbox.size.<name>).
 var sizeName = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,31}$`)
+
+// Largest is the largest memory a run can have: of the largest size, or
+// limits.memory without sizes.
+func (l Limits) Largest() Size {
+	m := l.Memory
+	if len(l.Sizes) > 0 {
+		m = 0
+	}
+	for name := range l.Sizes {
+		m = max(m, l.Of(name).Memory)
+	}
+	return m
+}
+
+// WorkerMemory is the memory a worker's runs may have together
+// (runs.worker_memory): the setting, or runs.concurrency runs of the
+// default size and at least the largest size. 0 on Kubernetes, where
+// runs are counted only (the scheduler reserves each Pod's memory).
+func (s Settings) WorkerMemory() int64 {
+	if s.Backend == "kubernetes" {
+		return 0
+	}
+	if s.Runs.WorkerMemory > 0 {
+		return int64(s.Runs.WorkerMemory)
+	}
+	def := s.Limits.Of(s.Limits.DefaultSize).Memory
+	return int64(max(Size(s.Runs.Concurrency)*def, s.Limits.Largest()))
+}
 
 // Of returns the limits of a size: limits, with what the size sets
 // instead. An unknown or empty name returns limits as they are.
