@@ -18,7 +18,7 @@ Run Jupyter notebooks headless, each in its own isolated sandbox, with live logs
 
 Every run executes in a **fresh, locked-down container or Pod**. Code in one space can't see another space's files, processes or memory, can't reach the network, and can't use up another run's resources. An automated test suite checks each of these and writes a report: Docker ([report](docs/isolation/isolation-report.md)), Linux with Docker Engine with `runc` and gVisor side by side ([report](docs/isolation/isolation-report-linux.md)), and Kubernetes ([report](docs/isolation/isolation-report-kubernetes.md)).
 
-> **Status:** v0.5, pre-1.0: the API is versioned (`/v1`) and follows the compatibility policy in [docs/api/overview.md](docs/api/overview.md), but expect changes between minor versions. See [Limitations](#limitations).
+> **Status:** v0.6, pre-1.0: the API is versioned (`/v1`) and follows the compatibility policy in [docs/api/overview.md](docs/api/overview.md#compatibility-policy), but expect changes between minor versions. See [Limitations](#limitations).
 
 **See it working:** [docs/start/tour.md](docs/start/tour.md) walks through the web editor and the API step by step, with a screenshot or the real output of each step.
 
@@ -86,10 +86,10 @@ Stop with `make down`. `make report` runs the isolation suite on your machine an
 | Kubernetes (Helm chart; Terraform example for AKS) | [docs/deploy/kubernetes-install.md](docs/deploy/kubernetes-install.md) |
 | Several machines without Kubernetes | [docs/deploy/scaling.md](docs/deploy/scaling.md) |
 | Stronger isolation with gVisor | [docs/isolation/gvisor.md](docs/isolation/gvisor.md) |
-| Sign-in with your identity provider (OpenID Connect) | [docs/auth/overview.md](docs/auth/overview.md) |
+| Sign-in with your identity provider (OpenID Connect) | [docs/auth/identity-providers.md](docs/auth/identity-providers.md) |
 | Monitoring, backups, upgrades, runbooks | [docs/operate/README.md](docs/operate/README.md) |
 | More Python packages for a space (`requirements.txt`) | [docs/use/packages.md](docs/use/packages.md) |
-| Reading databases and object storage (connections, Vault) | [docs/connect/overview.md](docs/connect/overview.md) |
+| Reading databases and object storage (connections, Vault) | [docs/connect/setup.md](docs/connect/setup.md) |
 
 ## Limitations
 
@@ -103,25 +103,21 @@ Read [docs/security/threat-model.md](docs/security/threat-model.md) before deplo
 
 ## Documentation
 
-| Document | For |
+[docs/README.md](docs/README.md) is the index: every page, grouped by what you want to do, with the question each one answers. Each folder has its own index:
+
+| Folder | For |
 |---|---|
-| [docs/start/tour.md](docs/start/tour.md) | A guided tour, screen by screen |
-| [docs/use/README.md](docs/use/README.md) | People running notebooks: spaces, files, parameters, statuses, logs, the editor |
-| [docs/api/functions.md](docs/api/functions.md) | Calling a notebook from your service: contracts, publishing, invoking, streamed output |
-| [docs/use/sessions.md](docs/use/sessions.md) | Interactive sessions: a notebook's live kernel, in the editor or through the API |
-| [docs/use/packages.md](docs/use/packages.md) | A space's own Python packages (`requirements.txt`) |
-| [docs/connect/overview.md](docs/connect/overview.md) | Reading data where it lives: databases, object storage and HTTP APIs, by names a space gives them |
-| [docs/use/sharing.md](docs/use/sharing.md) | Sharing a space: roles, and each member's own connections |
-| [docs/api/overview.md](docs/api/overview.md) and [api/openapi.yaml](api/openapi.yaml) | The REST and gRPC APIs and their compatibility policy |
-| [docs/api/mcp.md](docs/api/mcp.md) | AI agents: the MCP server, its tools and how to connect Claude |
-| [docs/auth/overview.md](docs/auth/overview.md) | Authentication: tokens from your identity provider, scopes, quotas, administration |
+| [docs/start/](docs/start/README.md) | A guided tour, screen by screen, of the web editor and the API |
+| [docs/use/](docs/use/README.md) | People running notebooks: spaces, files, runs, results, the editor, sessions, sharing, packages |
+| [docs/api/](docs/api/README.md) | Calling nbsandbox from code: the HTTP API and [api/openapi.yaml](api/openapi.yaml), gRPC, functions, MCP for AI agents |
+| [docs/connect/](docs/connect/README.md) | Reading databases, object storage and HTTP APIs where the data lives |
+| [docs/auth/](docs/auth/README.md) | Tokens, scopes, identity providers, quotas, administration, web UI sign-in |
+| [docs/deploy/](docs/deploy/README.md) | Installing it: one server, Kubernetes, several machines, checking a deployment |
+| [docs/operate/](docs/operate/README.md) | Running it: monitoring, the audit log, backups, upgrades, capacity, runbooks |
+| [docs/security/](docs/security/README.md), [docs/isolation/](docs/isolation/README.md) | What nbsandbox protects against, gVisor, and what the isolation tests found |
+| [docs/perf/](docs/perf/README.md) | Performance measurements and soak tests |
+| [docs/project/](docs/project/README.md), [CHANGELOG.md](CHANGELOG.md), [ROADMAP.md](ROADMAP.md) | Releasing, design histories, versions and what's next |
 | [examples/](examples/) | Complete clients (Python, Go) that run a notebook and call a function |
-| [docs/deploy/docker.md](docs/deploy/docker.md), [docs/deploy/kubernetes.md](docs/deploy/kubernetes.md), [docs/deploy/scaling.md](docs/deploy/scaling.md), [docs/isolation/gvisor.md](docs/isolation/gvisor.md) | Installing it |
-| [docs/operate/README.md](docs/operate/README.md) | Running it: monitoring, backups, upgrades, runbooks |
-| [docs/isolation/isolation-report.md](docs/isolation/isolation-report.md), [docs/isolation/isolation-report-linux.md](docs/isolation/isolation-report-linux.md), [docs/isolation/isolation-report-kubernetes.md](docs/isolation/isolation-report-kubernetes.md) | What the isolation tests found; [docs/deploy/check-deployment.md](docs/deploy/check-deployment.md) produces the same report for your own deployment |
-| [docs/security/threat-model.md](docs/security/threat-model.md), [docs/security/review.md](docs/security/review.md) | What nbsandbox protects against, and the latest security review |
-| [docs/perf/runs-and-sessions.md](docs/perf/runs-and-sessions.md) | Performance measurements and soak tests |
-| [docs/project/releasing.md](docs/project/releasing.md), [CHANGELOG.md](CHANGELOG.md), [ROADMAP.md](ROADMAP.md) | Versions and what's next |
 
 ## Contributing
 

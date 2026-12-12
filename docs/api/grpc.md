@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Call it from code](README.md) › gRPC
+
 # gRPC
 
 The same API is served over gRPC, gRPC-Web and the Connect protocol, on the same port as REST: [api/proto/nbsandbox/v1/nbsandbox.proto](../../api/proto/nbsandbox/v1/nbsandbox.proto). Six services, one RPC per REST operation, with the same names as the scopes table uses:
@@ -30,3 +32,7 @@ The same API is served over gRPC, gRPC-Web and the Connect protocol, on the same
 - **Plain gRPC needs HTTP/2.** nbsandboxd accepts it without TLS (h2c), for a proxy in front that terminates TLS. Caddy forwards it with `transport http { versions h2c }`.
 
 Go clients can import the generated package `github.com/azbyluthfan/nbsandbox/gen/nbsandbox/v1/nbsandboxv1connect`; [examples/go/grpcclient](../../examples/go/grpcclient/main.go) runs a notebook with it. For other languages, generate from the `.proto` file. `make proto` regenerates the Go code.
+
+---
+
+The API guide: [The HTTP API](overview.md) · [Spaces and files](spaces-and-files.md) · [Runs](runs.md) · [Sessions and connections](sessions-and-connections.md) · [Errors and retries](errors.md) · **gRPC**

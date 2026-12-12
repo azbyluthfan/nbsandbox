@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Get started](README.md) › Tour: the API
+
 # A Tour of nbsandbox, part 2: the API
 
 Part 2 of [the tour](tour.md), after the web editor.

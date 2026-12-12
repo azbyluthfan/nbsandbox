@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Project](README.md) › Design: the compute view
+
 # Plan: the compute view
 
 **Status (2026-11-26):** built as below: workers, samples on Docker, and samples on Kubernetes from metrics-server.

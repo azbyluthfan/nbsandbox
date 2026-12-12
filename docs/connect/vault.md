@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Connect data](README.md) › Vault or OpenBao
+
 # Secrets in Vault or OpenBao
 
 Secrets can live in Vault or OpenBao (KV version 2) instead of Kubernetes Secrets, on the Kubernetes backend. nbsandboxd writes the secrets users enter under its own path and checks that references exist; it never reads a value. Each fetcher logs in itself and reads only its run's paths.
@@ -30,4 +32,4 @@ In Vault, enable the Kubernetes auth method and create two roles and policies:
 
 ---
 
-Connections: [Overview](overview.md) · [Create](create.md) · [Use](use.md) · [HTTP APIs](http-apis.md) · [Per-run credentials](per-run-credentials.md) · [Turning them on](setup.md) · **Vault**
+Connections: [Overview](overview.md) · [Create a connection](create.md) · [Use a connection](use.md) · [Call an HTTP API](http-apis.md) · [Per-run credentials](per-run-credentials.md) · [Turning connections on](setup.md) · **Vault or OpenBao**

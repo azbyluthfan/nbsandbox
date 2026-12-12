@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Project](README.md) › Design: v0.6
+
 # Plan: v0.6
 
 **Status (2026-11-29):** planned. Built in V1 to V10, in that order, in four pull requests merged in turn: V1 to V3, V4 to V7, V8 and V9, V10.

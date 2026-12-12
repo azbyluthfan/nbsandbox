@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Call it from code](README.md) › MCP for AI agents
+
 # MCP: nbsandbox for AI agents
 
 `nbsandbox-mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server. With it, an AI agent (Claude Code, Claude Desktop, an IDE assistant, your own agent) can write a notebook into a space, run it in the sandbox and read the result: an agent gets somewhere safe to run the Python it writes, with no network and fixed limits, and every run is kept with its log, outputs and artifacts like any other.

@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Operate](README.md) › Upgrading
+
 # Upgrading
 
 The commands use the `compose` function from [Operating nbsandbox](README.md). A new runner image is [below](#runner-image).
@@ -35,3 +37,7 @@ To add packages for every space of your deployment (for one space's own, see [us
 2. Lock it with `make runner-lock`, which pins exact versions with hashes.
 3. Build with `make runner-image RUNNER_IMAGE=nbsandbox-runner:custom BUILDER_IMAGE=nbsandbox-runner-builder:custom`. This also writes the package manifest label nbsandboxd needs, and builds the matching builder image. With custom packages on, set `packages.builder_image` to it: package sets must be built against the runner's exact packages.
 4. Check with `make runner-test RUNNER_IMAGE=nbsandbox-runner:custom`.
+
+---
+
+Operating nbsandbox: [Monitoring](monitoring.md) · [The audit log](audit-log.md) · [Backup and restore](backup.md) · **Upgrading** · [Capacity and run sizes](capacity.md) · [Operating connections](connections.md) · [Operating sessions](sessions.md) · [Runbooks](runbooks.md)

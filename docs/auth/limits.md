@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Sign-in and access](README.md) › Revocation, sign-in limits and quotas
+
 # Revoked tokens, failed sign-ins and quotas
 
 Settings that limit what a credential, or its caller, can do. The identity provider itself is configured as in [Configuring an identity provider](identity-providers.md).
@@ -68,3 +70,7 @@ Creating a space past the cap is `413` with code `payload_too_large` and a messa
 - Sessions have their own limit, `sessions.per_user`.
 
 In a shared space ([use/sharing.md](../use/sharing.md)), the owner here is the space's creator: its files count toward their `max_space`, and it counts toward their `max_spaces`. Runs count toward its `max_runs`, whoever starts them; function calls toward their caller's `max_calls`; sessions toward whoever opens them (`sessions.per_user`). A token's scopes still apply in spaces shared with its caller: a role allows what the scopes do, within the space.
+
+---
+
+Authentication: [Authentication](overview.md) · [Scopes](scopes.md) · [Identity providers](identity-providers.md) · **Revocation, sign-in limits and quotas** · [Administration](admin.md) · [Web UI sign-in](web-ui-sign-in.md)

@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Isolation](README.md) › Isolation report
+
 # nbsandbox Isolation Report: Kubernetes backend
 
 Generated 2026-11-29 14:44 UTC by `make report-k8s in the weekly CI run (kind with Kubernetes 1.37 and Cilium, on GitHub's Linux runner)` from the integration tests' findings. Each row is a test that **ran**; the observed column is what the test saw, not what it assumed.

@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Operate](README.md) › The audit log
+
 # The audit log
 
 nbsandboxd records who did what, when, and how it ended:
@@ -18,3 +20,7 @@ curl -su root "https://$HOST/v1/admin/audit?space=<space id>&action=DeleteFile"
 Filters: `actor`, `space`, `action`, `since`, `until` (RFC 3339); newest first, with `limit` and `cursor`. gRPC: `AdminService.AdminListAudit`. Each row also goes to the service log as a JSON line with `"msg":"audit"`, for a log shipper (Loki, Elasticsearch, a SIEM) that keeps it longer.
 
 Rows are kept for `audit.retention` (90 days by default) and removed by the hourly cleanup. Turn recording off with `audit.enabled: false`; the rows already kept stay readable until they expire. A row that can't be written never fails the request: it is logged as an error and counted (`nbsandbox_audit_failures_total`).
+
+---
+
+Operating nbsandbox: [Monitoring](monitoring.md) · **The audit log** · [Backup and restore](backup.md) · [Upgrading](upgrade.md) · [Capacity and run sizes](capacity.md) · [Operating connections](connections.md) · [Operating sessions](sessions.md) · [Runbooks](runbooks.md)

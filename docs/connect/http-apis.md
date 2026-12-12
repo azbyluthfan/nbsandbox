@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Connect data](README.md) › Call an HTTP API
+
 # Call an HTTP API
 
 The notebook's own code makes the requests, with any HTTP client, through its fetcher: the fetcher checks them, adds the connection's credential, and forwards them through the egress gateway. The credential never enters the run.
@@ -30,4 +32,4 @@ client = SomeSDK(base_url=c.url, api_key=c.token)
 
 ---
 
-Connections: [Overview](overview.md) · [Create](create.md) · [Use](use.md) · **HTTP APIs** · [Per-run credentials](per-run-credentials.md) · [Turning them on](setup.md) · [Vault](vault.md)
+Connections: [Overview](overview.md) · [Create a connection](create.md) · [Use a connection](use.md) · **Call an HTTP API** · [Per-run credentials](per-run-credentials.md) · [Turning connections on](setup.md) · [Vault or OpenBao](vault.md)

@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Connect data](README.md) › Turning connections on
+
 # Turning connections on
 
 Connections are off until an operator turns them on: on Kubernetes with Helm, or on Docker. On Kubernetes, secrets can also live in [Vault or OpenBao](vault.md). Running them (keys, the gateway, the fetcher image) is in [operating connections](../operate/connections.md).
@@ -47,4 +49,4 @@ connections:
 
 ---
 
-Connections: [Overview](overview.md) · [Create](create.md) · [Use](use.md) · [HTTP APIs](http-apis.md) · [Per-run credentials](per-run-credentials.md) · **Turning them on** · [Vault](vault.md)
+Connections: [Overview](overview.md) · [Create a connection](create.md) · [Use a connection](use.md) · [Call an HTTP API](http-apis.md) · [Per-run credentials](per-run-credentials.md) · **Turning connections on** · [Vault or OpenBao](vault.md)

@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Sign-in and access](README.md) › Scopes
+
 # Scopes
 
 Each endpoint needs one scope (listed per operation in [api/openapi.yaml](../../api/openapi.yaml)). Without it: `403`, code `forbidden`, and `WWW-Authenticate: Bearer error="insufficient_scope", scope="..."`. Basic-auth users hold every scope except `nbsandbox.admin`, which a basic user gets only with `admin: true` in users.yaml.
@@ -18,3 +20,7 @@ Each endpoint needs one scope (listed per operation in [api/openapi.yaml](../../
 A backend that only calls functions needs `nbsandbox.functions.invoke nbsandbox.read` (read lets it fetch results and follow status).
 
 Scopes are read from `scp` (Entra ID delegated permissions, space-separated), `scope` (RFC 9068, space-separated) and `roles` (Entra ID app roles, a list). Give scopes exactly these names at your provider.
+
+---
+
+Authentication: [Authentication](overview.md) · **Scopes** · [Identity providers](identity-providers.md) · [Revocation, sign-in limits and quotas](limits.md) · [Administration](admin.md) · [Web UI sign-in](web-ui-sign-in.md)

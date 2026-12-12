@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Isolation](README.md) › Isolation report
+
 # nbsandbox Isolation Report: Linux with Docker Engine
 
 Generated 2026-11-29 14:44 UTC by `make report in the weekly CI run (GitHub's Linux runner, Docker Engine, 2 GiB per run)` from the integration tests' findings. Each row is a test that **ran**; the observed column is what the test saw, not what it assumed.

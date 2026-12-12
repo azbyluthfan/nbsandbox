@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Use](README.md) › Results and live logs
+
 # Results and live logs
 
 The examples use `scripts/nbsandbox.sh`, set up as in [Using nbsandbox](README.md).
@@ -46,3 +48,7 @@ curl -N -u "$NBSANDBOX_USER:$NBSANDBOX_PASSWORD" "$NBSANDBOX_URL/v1/spaces/$ID/r
 - **Effect on the run:** none. A slow or disconnected viewer never slows it down.
 
 A notebook's output appears when Python writes it. Use `print(..., flush=True)` for progress lines that should show up immediately.
+
+---
+
+Using nbsandbox: [Spaces and files](spaces-and-files.md) · [Runs](runs.md) · **Results and live logs** · [The web UI](web-ui.md)

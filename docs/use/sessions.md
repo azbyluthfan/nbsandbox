@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Use](README.md) › Interactive sessions
+
 # Interactive sessions
 
 A **session** is one notebook's live kernel. Run a cell, see its output, keep the variables, run the next cell, as in Jupyter, with nbsandbox's isolation. Completion and docs come from the real objects: `df.` lists a DataFrame's columns, `df["` its column names, `d["` a dict's keys.

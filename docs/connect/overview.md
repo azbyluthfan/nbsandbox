@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Connect data](README.md) › Overview
+
 # Reading data where it lives: connections
 
 A notebook can read a database or an object store, and call an HTTP API, without the data being copied into nbsandbox, and without seeing a host name or a password. The user registers a **connection** once (where the data is, and its credential), and a space gives it a short **name**. The notebook then queries the name:
@@ -49,4 +51,4 @@ The integration tests check each row (`TestConnectionsFetcherDies`, `TestConnect
 
 ---
 
-Connections: **Overview** · [Create](create.md) · [Use](use.md) · [HTTP APIs](http-apis.md) · [Per-run credentials](per-run-credentials.md) · [Turning them on](setup.md) · [Vault](vault.md)
+Connections: **Overview** · [Create a connection](create.md) · [Use a connection](use.md) · [Call an HTTP API](http-apis.md) · [Per-run credentials](per-run-credentials.md) · [Turning connections on](setup.md) · [Vault or OpenBao](vault.md)

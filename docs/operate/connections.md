@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Operate](README.md) › Operating connections
+
 # Operating connections
 
 With connections on ([connect/setup.md](../connect/setup.md)):
@@ -8,3 +10,7 @@ With connections on ([connect/setup.md](../connect/setup.md)):
 - **HTTP APIs:** each fetcher logs the requests it forwards (name, method, path without the query string, status, bytes, time) to its run's log, never bodies or credentials. An `oauth2` connection's token URL must be allowed (`connections.allowed`) as well as its API.
 - **nbsandboxd warns** at startup when given the repository's development keys, which are public.
 - **On Kubernetes,** the usage charts need metrics-server ([deploy/kubernetes.md](../deploy/kubernetes.md#usage-while-runs-run)).
+
+---
+
+Operating nbsandbox: [Monitoring](monitoring.md) · [The audit log](audit-log.md) · [Backup and restore](backup.md) · [Upgrading](upgrade.md) · [Capacity and run sizes](capacity.md) · **Operating connections** · [Operating sessions](sessions.md) · [Runbooks](runbooks.md)

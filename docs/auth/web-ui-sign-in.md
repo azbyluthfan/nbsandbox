@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Sign-in and access](README.md) › Web UI sign-in
+
 # Signing in to the web UI
 
 The web UI can be served to your users: they sign in with the same identity provider, and in the UI they are the **same caller** as through the API (same caller ID, so the same spaces; same scopes).
@@ -45,3 +47,7 @@ ui:
 1. A new app registration (*Web* platform) with the redirect URIs `<public_url>/ui/callback` and `<public_url>/ui/signed-out` (Entra ID checks the address it returns to after sign-out against them), and a client secret.
 2. API permissions: nbsandbox's delegated scopes; grant admin consent.
 3. Scopes in `ui.oidc.scopes`: `openid`, `profile`, `offline_access` (Entra ID gives refresh tokens only with it) and nbsandbox's as `api://<nbsandbox client id>/nbsandbox.read`, ... A token request to Entra ID names one API, which is all the UI needs.
+
+---
+
+Authentication: [Authentication](overview.md) · [Scopes](scopes.md) · [Identity providers](identity-providers.md) · [Revocation, sign-in limits and quotas](limits.md) · [Administration](admin.md) · **Web UI sign-in**

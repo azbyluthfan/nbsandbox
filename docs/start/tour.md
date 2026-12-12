@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Get started](README.md) › Tour: the web editor
+
 # A Tour of nbsandbox
 
 A walk through what nbsandbox does, screen by screen: first the web editor, then the same things through the API, the way another service uses it. Every screenshot and every output below is real, taken from the development stack (`make up`) with the example notebooks in [examples/notebooks](../../examples/notebooks). `make tour` retakes the screenshots (`TOUR_ONLY=sessions` only those of the live session, steps 13 to 15).

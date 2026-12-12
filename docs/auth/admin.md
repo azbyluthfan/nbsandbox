@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Sign-in and access](README.md) › Administration
+
 # Administration
 
 An operator holding `nbsandbox.admin` (an app role on a service account, or a basic user with `admin: true`) can:
@@ -13,3 +15,7 @@ An operator holding `nbsandbox.admin` (an app role on a service account, or a ba
 | `GET /v1/admin/audit?actor=&space=&action=&since=&until=` | the audit log ([operate/audit-log.md](../operate/audit-log.md)) |
 
 The same operations are in gRPC's `AdminService`. Every one of them, reads included, is in the audit log with the administrator's ID.
+
+---
+
+Authentication: [Authentication](overview.md) · [Scopes](scopes.md) · [Identity providers](identity-providers.md) · [Revocation, sign-in limits and quotas](limits.md) · **Administration** · [Web UI sign-in](web-ui-sign-in.md)

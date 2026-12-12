@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Use](README.md) › Sharing a space
+
 # Sharing a space
 
 A space can be shared: its creator grants other callers a **role** in it, and they work in it beside them, each reading data with **their own connections**. The design is in [project/plan-shared-spaces.md](../project/plan-shared-spaces.md).

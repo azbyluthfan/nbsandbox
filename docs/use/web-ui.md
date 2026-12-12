@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Use](README.md) › The web UI
+
 # The web UI
 
 What it can do:
@@ -10,3 +12,7 @@ What it can do:
 
 
 A deployment that turns it on serves it at its own address: you sign in with your organisation's account (or a nbsandbox username and password) and see your own spaces and those shared with you, the same ones the API and your applications use. **Sign out** is at the top right. On a developer's machine (`make up`) it runs without sign-in at `http://127.0.0.1:8090`, where you pick a user. [start/tour.md](../start/tour.md) shows each screen.
+
+---
+
+Using nbsandbox: [Spaces and files](spaces-and-files.md) · [Runs](runs.md) · [Results and live logs](results.md) · **The web UI**

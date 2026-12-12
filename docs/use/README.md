@@ -1,3 +1,5 @@
+[Docs](../README.md) › Use
+
 # Using nbsandbox
 
 For people who run notebooks on an nbsandbox server. The examples use `curl` and the small client `scripts/nbsandbox.sh`. The full API is in [api/overview.md](../api/overview.md).
@@ -7,3 +9,11 @@ export NBSANDBOX_URL=https://nbsandbox.example.com NBSANDBOX_USER=alice NBSANDBO
 ```
 
 The examples use basic auth, as on a development or small private server. Where nbsandbox signs people in with an identity provider, send `Authorization: Bearer <token>` instead of `-u` ([auth/overview.md](../auth/overview.md)). Another user's spaces never show up: they answer `404`, as if they didn't exist.
+
+- [Spaces and files](spaces-and-files.md): creating a space; uploading, editing, moving and deleting its files.
+- [Runs](runs.md): starting a run with parameters; what a run gets (limits, files, no network); its statuses; packages.
+- [Results and live logs](results.md): a finished run's result, outputs and rendered notebook; following the log as it is written.
+- [The web UI](web-ui.md): what the browser editor can do.
+- [Interactive sessions](sessions.md): a notebook's live kernel, in the editor or through the API: read-write or read-only files, limits, usage.
+- [Sharing a space](sharing.md): roles (read, write, owner), what sharing trusts, and each member reading data with their own connections.
+- [A space's own packages](packages.md): adding Python packages with a requirements.txt, how the package set is built, and the operator's settings.

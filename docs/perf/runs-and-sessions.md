@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Performance](README.md) › Runs, logs and sessions
+
 # Performance: runs, logs and sessions
 
 Measured numbers behind the capacity guidance in [operate/capacity.md](../operate/capacity.md) and the tolerances of the tests. Most come from the integration suite, so `make report`, `make report-linux` and `make report-k8s` measure them again; the isolation reports have each run's figures. gVisor's costs are in [isolation/gvisor.md](../isolation/gvisor.md#results).
@@ -71,3 +73,7 @@ In the kernel alone (the spike), completion takes 2–5 ms without Jedi and 36 m
 ## A run's footprint
 
 The smoke notebook on Docker Desktop: about 3.7 s of container time, about 300 MB peak memory, 3 s of CPU. The tour's sales report (pandas, 4 months of data): 4.7 s, 124 MB peak, 4.3 s CPU ([start/tour.md](../start/tour.md)).
+
+---
+
+Performance: **Runs, logs and sessions** · [Reading external data](fetchers.md) · [Soak tests](soak-tests.md)

@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Performance](README.md) › Reading external data
+
 # Performance: reading external data
 
 What a reading run's fetcher costs, and how fast it reads. How fetchers work is in [connections](../connect/overview.md).
@@ -43,3 +45,7 @@ Throughput follows the CPU limit (TLS and the copy are the fetcher's work); memo
 - **Spilling doesn't save memory.** DuckDB spills past 3/4 of the limit into `/tmp`, but a fetcher's `/tmp` is a tmpfs, so what it spills still counts toward the same limit. A query that needs more than the limit is killed, not slowed.
 
 The default stays 1 GiB, for queries like the last one. Where notebooks only stream, filter and join, 512 MiB is enough.
+
+---
+
+Performance: [Runs, logs and sessions](runs-and-sessions.md) · **Reading external data** · [Soak tests](soak-tests.md)

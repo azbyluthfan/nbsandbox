@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Call it from code](README.md) › Runs
+
 # Runs through the API
 
 Starting a run, collecting its outputs, publishing a notebook as a function, and following progress. The examples use the `nb` helper from [Basics](overview.md#basics).
@@ -146,3 +148,7 @@ They come from the notebook, so treat them as information, not as facts about th
 - **`dropped`** (log stream): you fell too far behind. nbsandboxd no longer sends it (a slow reader just reads at its own pace), but a client should still handle it: reconnect with `Last-Event-ID`.
 
 Without SSE, poll with `GET …/runs/{run_id}/result?wait=30s`: one request per 30 s, answered as soon as the run finishes.
+
+---
+
+The API guide: [The HTTP API](overview.md) · [Spaces and files](spaces-and-files.md) · **Runs** · [Sessions and connections](sessions-and-connections.md) · [Errors and retries](errors.md) · [gRPC](grpc.md)

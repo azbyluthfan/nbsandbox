@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Operate](README.md) › Operating sessions
+
 # Operating sessions
 
 What [interactive sessions](../use/sessions.md) need from a deployment, and how they behave in it.
@@ -11,3 +13,7 @@ What [interactive sessions](../use/sessions.md) need from a deployment, and how 
 - **Administration:** `GET /v1/admin/sessions` lists every open session (owner, worker, notebook, mode); `POST /v1/admin/sessions/{session_id}/end` ends one. Deleting a space ends its sessions.
 - **Audit log:** opening, ending, interrupting, restarting and saving a session's files are recorded, never the code a cell runs.
 - **Metrics:** sessions are counted with runs in the containers on a worker; size workers for their runs' memory (`runs.worker_memory`, [run sizes](capacity.md#run-sizes)) plus `sessions.per_worker` sessions at the default size's limits.
+
+---
+
+Operating nbsandbox: [Monitoring](monitoring.md) · [The audit log](audit-log.md) · [Backup and restore](backup.md) · [Upgrading](upgrade.md) · [Capacity and run sizes](capacity.md) · [Operating connections](connections.md) · **Operating sessions** · [Runbooks](runbooks.md)

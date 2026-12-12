@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Call it from code](README.md) › Sessions and connections
+
 # Sessions and connections through the API
 
 A notebook's live kernel, and the data sources runs read. The examples use the `nb` helper from [Basics](overview.md#basics).
@@ -61,3 +63,7 @@ curl -su alice:… -X PUT "$URL/v1/spaces/$SPACE/connections" -H 'Content-Type: 
 ```
 
 With `default_environment`, an owner declares the space's names from these bindings: every environment binds the same names. Without it, you bind your own connections to the names already declared, partly if you like; the answer's `missing` lists, per environment, the names you haven't bound. `GET/PUT …/names` reads and sets the declarations alone (owners set them; [use/sharing.md](../use/sharing.md)). Notebooks then read them with `nbsandbox.sql("SELECT … FROM crm.orders")`, in the environment the run names: [connect/overview.md](../connect/overview.md).
+
+---
+
+The API guide: [The HTTP API](overview.md) · [Spaces and files](spaces-and-files.md) · [Runs](runs.md) · **Sessions and connections** · [Errors and retries](errors.md) · [gRPC](grpc.md)

@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Project](README.md) › Design: shared spaces
+
 # Plan: shared spaces
 
 **Status (2026-11-28):** built as below, in S1 to S4 (user documentation: [use/sharing.md](../use/sharing.md)).

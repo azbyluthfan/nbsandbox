@@ -1,3 +1,5 @@
+[Docs](../README.md) › [Operate](README.md) › Backup and restore
+
 # Backup and restore
 
 The commands use the `compose` function from [Operating nbsandbox](README.md).
@@ -40,3 +42,7 @@ This replaces the current data. Back it up first if you might want it back (the 
 Runs that were active when the backup was taken end as `interrupted` when nbsandbox starts; everything else is as it was.
 
 **Drilled on 2026-11-08** with the production Compose stack (`make prod-local`): a space with files in folders, a finished run with an artifact, a published function and a call; a backup; then a file deleted, another added and a run started; then the restore above. Afterwards every file (version and bytes), run (status, output, artifact, log, rendered notebook) and function version matched the backup exactly, the changes made after it were gone, and new runs, calls and uploads worked. Rehearse it on your own test host before relying on it.
+
+---
+
+Operating nbsandbox: [Monitoring](monitoring.md) · [The audit log](audit-log.md) · **Backup and restore** · [Upgrading](upgrade.md) · [Capacity and run sizes](capacity.md) · [Operating connections](connections.md) · [Operating sessions](sessions.md) · [Runbooks](runbooks.md)
