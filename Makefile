@@ -115,8 +115,12 @@ vuln: ## Check dependencies for known vulnerabilities (govulncheck, installed se
 headers: ## Check licence headers on source files
 	@scripts/check-license-headers.sh .
 
+.PHONY: docs-check
+docs-check: ## Check that the docs' links and anchors resolve, and docs/ paths named in code
+	@python3 scripts/check-doc-links.py
+
 .PHONY: check
-check: headers vet lint cover ## Everything a PR must pass locally
+check: headers docs-check vet lint cover ## Everything a PR must pass locally
 
 .PHONY: tools
 tools: ## Show which developer tools are installed
