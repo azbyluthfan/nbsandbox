@@ -41,6 +41,7 @@ type executor struct {
 	workers    sync.WaitGroup
 	background sync.WaitGroup // reconcile passes, heartbeats
 	reconcileM sync.Mutex
+	claimM     sync.Mutex // one claim at a time within cfg.WorkerMemory
 }
 
 type activeRun struct {
@@ -149,7 +150,7 @@ func (e *executor) worker() {
 		kick := e.kicks
 		e.mu.Unlock()
 
-		r, err := e.d.DB.ClaimRun(e.root, e.cfg.WorkerID, e.cfg.Lease)
+		r, runCtx, cancel, err := e.claim()
 		if err != nil {
 			if !errors.Is(err, store.ErrNotFound) && e.root.Err() == nil {
 				e.d.Log.Warn("claim a queued run", "error", err)
@@ -157,12 +158,6 @@ func (e *executor) worker() {
 			seen = kick // nothing to take until the next kick
 			continue
 		}
-		runCtx, cancel := context.WithCancelCause(e.root)
-		// Registered before the run is marked running, so a cancel always
-		// finds it.
-		e.mu.Lock()
-		e.active[r.ID] = &activeRun{cancel: cancel, spaceID: r.SpaceID, token: r.Token, size: r.Size}
-		e.mu.Unlock()
 		e.updateMetrics()
 
 		e.execute(runCtx, r)
@@ -172,7 +167,50 @@ func (e *executor) worker() {
 		delete(e.active, r.ID)
 		e.mu.Unlock()
 		e.updateMetrics()
+		if e.cfg.WorkerMemory > 0 {
+			e.signal() // its memory is free: a run that didn't fit may now
+		}
 	}
+}
+
+// claim takes the next queued run, within cfg.WorkerMemory if set, and
+// registers it as active (before it is marked running, so a cancel always
+// finds it). With a memory bound, claims are one at a time, so each sees
+// the memory of the runs claimed before it.
+func (e *executor) claim() (store.Run, context.Context, context.CancelCauseFunc, error) {
+	var room *store.Room
+	if e.cfg.WorkerMemory > 0 {
+		e.claimM.Lock()
+		defer e.claimM.Unlock()
+		room = e.room()
+	}
+	r, err := e.d.DB.ClaimRunWithin(e.root, e.cfg.WorkerID, e.cfg.Lease, room)
+	if err != nil {
+		return store.Run{}, nil, nil, err
+	}
+	runCtx, cancel := context.WithCancelCause(e.root)
+	e.mu.Lock()
+	e.active[r.ID] = &activeRun{cancel: cancel, spaceID: r.SpaceID, token: r.Token, size: r.Size}
+	e.mu.Unlock()
+	return r, runCtx, cancel, nil
+}
+
+// room is what is left of cfg.WorkerMemory beside the active runs, and each
+// size's memory.
+func (e *executor) room() *store.Room {
+	def, _ := e.cfg.sizeOf("")
+	room := &store.Room{Free: e.cfg.WorkerMemory, Memory: map[string]int64{}, Default: def.MemoryBytes}
+	for name := range e.cfg.Sizes {
+		l, _ := e.cfg.sizeOf(name)
+		room.Memory[name] = l.MemoryBytes
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for _, a := range e.active {
+		l, _ := e.cfg.sizeOf(a.size)
+		room.Free -= l.MemoryBytes
+	}
+	return room
 }
 
 // heartbeats renews the leases of this worker's runs and stops those it lost;

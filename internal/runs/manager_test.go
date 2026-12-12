@@ -815,3 +815,93 @@ func TestRunSizes(t *testing.T) {
 		t.Fatalf("usage limits: %+v %v", u.Limits, err)
 	}
 }
+
+// A worker with a memory bound starts runs while their sizes fit, in queue
+// order: a large run that doesn't fit yet holds back the small runs queued
+// behind it, so it is never passed over.
+func TestWorkerMemory(t *testing.T) {
+	small := Size{Limits: isolation.Limits{MemoryBytes: 256 << 20, NanoCPUs: 1e9}, Timeout: time.Minute}
+	large := Size{Limits: isolation.Limits{MemoryBytes: 1 << 30, NanoCPUs: 4e9}, Timeout: time.Minute}
+	e := newEnv(t, func(c *Config) {
+		c.Sizes, c.DefaultSize = map[string]Size{"small": small, "large": large}, "small"
+		c.Concurrency, c.WorkerMemory = 4, 1<<30
+	})
+	var relMu sync.Mutex
+	releases := map[string]chan struct{}{}
+	releaseOf := func(id string) chan struct{} {
+		relMu.Lock()
+		defer relMu.Unlock()
+		if releases[id] == nil {
+			releases[id] = make(chan struct{})
+		}
+		return releases[id]
+	}
+	e.be.behave = func(ctx context.Context, spec isolation.RunSpec, out isolation.LineSink) (isolation.RunResult, error) {
+		<-releaseOf(spec.RunID)
+		writeStatus(spec, "succeeded", nil)
+		return isolation.RunResult{}, nil
+	}
+	sid := e.space(t, "alice")
+	submit := func(size string) string {
+		t.Helper()
+		v, _, err := e.m.Submit(context.Background(), "alice", sid, SubmitRequest{Notebook: "nb.ipynb", Size: size, ReadOnlySpace: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v.ID
+	}
+	status := func(id string) string {
+		v, _ := e.m.Get(context.Background(), "alice", sid, id)
+		return v.Status
+	}
+	settle := func() { time.Sleep(100 * time.Millisecond) }
+
+	a := submit("small")
+	e.wait(t, "alice", sid, a, false)
+	b, c, d := submit("large"), submit("small"), submit("")
+	settle()
+	// 768 MiB left: not enough for b, and c and d wait behind it.
+	for _, id := range []string{b, c, d} {
+		if s := status(id); s != StatusQueued {
+			t.Fatalf("%s is %s with a large run waiting for room ahead of it", id, s)
+		}
+	}
+	close(releaseOf(a))
+	e.wait(t, "alice", sid, b, false)
+	settle()
+	if status(c) != StatusQueued || status(d) != StatusQueued {
+		t.Fatalf("small runs started beside a large run that fills the worker: %s %s", status(c), status(d))
+	}
+	close(releaseOf(b))
+	e.wait(t, "alice", sid, c, false)
+	e.wait(t, "alice", sid, d, false) // both small runs fit at once
+	close(releaseOf(c))
+	close(releaseOf(d))
+	for _, id := range []string{a, b, c, d} {
+		if v := e.wait(t, "alice", sid, id, true); v.Status != StatusSucceeded {
+			t.Fatalf("%s: %s", id, v.Status)
+		}
+	}
+	if got, want := e.be.startedRuns(), []string{a, b, c, d}; !slices.Equal(got[:2], want[:2]) || len(got) != 4 {
+		t.Fatalf("started %v, want %v (c and d in any order)", got, want)
+	}
+}
+
+// With every run the default size and the default bound (runs.concurrency
+// runs of it), runs.concurrency runs still start at once.
+func TestWorkerMemoryDefaultKeepsConcurrency(t *testing.T) {
+	e := newEnv(t, func(c *Config) { c.Concurrency, c.WorkerMemory = 3, 3*(2<<30) })
+	e.be.behave = succeed(time.Hour)
+	var ids, sids []string
+	for i := 0; i < 4; i++ {
+		sid := e.space(t, "alice")
+		sids, ids = append(sids, sid), append(ids, e.submit(t, "alice", sid, "").ID)
+	}
+	for i := 0; i < 3; i++ {
+		e.wait(t, "alice", sids[i], ids[i], false)
+	}
+	time.Sleep(100 * time.Millisecond)
+	if v, _ := e.m.Get(context.Background(), "alice", sids[3], ids[3]); v.Status != StatusQueued {
+		t.Fatalf("a fourth run with concurrency 3: %s", v.Status)
+	}
+}
