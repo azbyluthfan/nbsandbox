@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -36,6 +37,20 @@ const (
 const (
 	CredentialStored = "stored"  // the connection's secret, for every run (the default)
 	CredentialPerRun = "per_run" // each run, session or call supplies its own (docs/plan-v0.6.md, V4)
+)
+
+// An Azure Blob connection's auth: what its secret is.
+const (
+	AzureConnectionString = "connection_string" // its key or SAS is used; its endpoint must agree with the settings
+	AzureAccountKey       = "account_key"
+	AzureSAS              = "sas"
+	AzureNone             = "none" // a public container: no credential
+)
+
+// Azure's names for storage accounts and containers.
+var (
+	azureAccount   = regexp.MustCompile(`^[a-z0-9]{3,24}$`)
+	azureContainer = regexp.MustCompile(`^[a-z0-9]([a-z0-9]|-[a-z0-9]){2,62}$`)
 )
 
 // A database connection's tls: how the fetcher talks to it.
@@ -77,9 +92,10 @@ var types = map[string]typeSpec{
 	TypeAzureBlob: {fields: map[string]field{
 		"account":   {kind: "string", required: true},
 		"container": {kind: "string", required: true},
-		"endpoint":  {kind: "string"},                           // default: <account>.blob.core.windows.net
-		"auth":      {kind: "string", def: "connection_string"}, // what the secret is: connection_string, account_key or sas
-	}, secretIs: "the connection string, account key or SAS token"},
+		"endpoint":  {kind: "string"},                             // a URL; default https://<account>.blob.core.windows.net
+		"auth":      {kind: "string", def: AzureConnectionString}, // what the secret is (AzureConnectionString, ...)
+		"ca":        {kind: "pem"},                                // a private CA to trust as well as the system's
+	}, secretNeeded: true, secretIs: "the connection string, account key or SAS token"},
 	TypeHTTP: {fields: map[string]field{ //nolint:gosec // names, prefixes and URLs, not credentials
 		"url":         {kind: "string", required: true},
 		"auth":        {kind: "string", def: HTTPAuthHeader},
@@ -231,17 +247,7 @@ func endpoint(typ string, s map[string]any) (host string, err error) {
 		h, _, _ := strings.Cut(e, ":")
 		return hostOnly(h)
 	case TypeAzureBlob:
-		if a := str(s, "auth"); a != "connection_string" && a != "account_key" && a != "sas" {
-			return "", invalid("auth must be connection_string, account_key or sas, got %q", a)
-		}
-		if e := str(s, "endpoint"); e != "" {
-			u, err := url.Parse(e)
-			if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" {
-				return "", invalid("endpoint must be an http(s) URL, got %q", e)
-			}
-			return hostOnly(u.Hostname())
-		}
-		return hostOnly(str(s, "account") + ".blob.core.windows.net")
+		return azureEndpoint(s)
 	case TypeHTTP:
 		u, err := url.Parse(str(s, "url"))
 		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" || u.User != nil || u.Fragment != "" {
@@ -265,6 +271,49 @@ func endpoint(typ string, s map[string]any) (host string, err error) {
 		return hostOnly(u.Hostname())
 	}
 	return "", invalid("unknown type %q", typ)
+}
+
+// azureEndpoint checks an Azure Blob connection's settings and returns the
+// host of its endpoint: Azure's (the account in the host name), or one given
+// as a URL, which may name the account in its path instead (Azurite:
+// http://host:10000/devstoreaccount1). Plain http only when the URL says so.
+func azureEndpoint(s map[string]any) (string, error) {
+	switch a := str(s, "auth"); a {
+	case AzureConnectionString, AzureAccountKey, AzureSAS, AzureNone:
+	default:
+		return "", invalid("auth must be connection_string, account_key, sas or none, got %q", a)
+	}
+	account := str(s, "account")
+	if !azureAccount.MatchString(account) {
+		return "", invalid("account must be a storage account name (3 to 24 lowercase letters and digits), got %q", account)
+	}
+	if c := str(s, "container"); !azureContainer.MatchString(c) {
+		return "", invalid("container must be a container name (3 to 63 lowercase letters, digits and single hyphens), got %q", c)
+	}
+	e := str(s, "endpoint")
+	if e == "" {
+		return account + ".blob.core.windows.net", nil
+	}
+	u, err := url.Parse(e)
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" || u.User != nil ||
+		u.RawQuery != "" || u.Fragment != "" {
+		return "", invalid("endpoint must be an http(s) URL without credentials, a query or a fragment, got %q", e)
+	}
+	if p := strings.TrimSuffix(u.Path, "/"); p != "" && p != "/"+account {
+		return "", invalid("endpoint's path can only be the account (/%s), got %q", account, u.Path)
+	}
+	if str(s, "ca") != "" && u.Scheme != "https" {
+		return "", invalid("ca is the authority for https: the endpoint must be https")
+	}
+	return hostOnly(u.Hostname())
+}
+
+// azureURL is an Azure Blob connection's endpoint URL.
+func azureURL(s map[string]any) string {
+	if e := str(s, "endpoint"); e != "" {
+		return e
+	}
+	return "https://" + str(s, "account") + ".blob.core.windows.net"
 }
 
 // str is a string setting ("" if missing or not a string).
@@ -388,6 +437,9 @@ func tokenHost(typ string, s map[string]any) string {
 // (and what it is), or takes none.
 func secretRule(typ string, s map[string]any) (needed, forbidden bool, is string) {
 	spec := types[typ]
+	if typ == TypeAzureBlob && str(s, "auth") == AzureNone {
+		return false, true, ""
+	}
 	if typ != TypeHTTP {
 		return spec.secretNeeded, false, spec.secretIs
 	}

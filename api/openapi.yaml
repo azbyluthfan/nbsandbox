@@ -2024,8 +2024,11 @@ components:
         (host[:port]), bucket, region (us-east-1), access_key_id, use_ssl
         (true), url_style (vhost or path), ca (PEM certificates trusted beside
         the system's).
-        azureblob: account, container, endpoint, auth (connection_string,
-        account_key or sas: what the secret is). http: url (notebooks call
+        azureblob: account, container, endpoint (a URL; default
+        https://<account>.blob.core.windows.net; an emulator's may end in
+        /<account>), auth (connection_string, account_key, sas or none: what
+        the secret is; none for a public container, no secret), ca (PEM
+        certificates trusted beside the system's, for https). http: url (notebooks call
         paths under it, through their fetcher), auth (header: header, basic,
         oauth2 or none), auth_header (Authorization) and auth_prefix
         ("Bearer ") for header, user for basic, token_url, client_id, scope
