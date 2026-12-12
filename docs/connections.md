@@ -13,11 +13,11 @@ Runs still have no network. Each reading run gets a **fetcher**: a second contai
 This is off unless the operator turns it on ([below](#for-operators)).
 
 **What works today:**
-- PostgreSQL, MySQL and SQL Server databases, and S3-compatible object storage (AWS S3, MinIO, Ceph, RustFS), with CSV and Parquet files.
+- PostgreSQL, MySQL and SQL Server databases, S3-compatible object storage (AWS S3, MinIO, Ceph, RustFS) and Azure Blob Storage, with CSV and Parquet files.
 - HTTP APIs (JSON, uploads, server-sent events), called by the notebook's own code through the fetcher, which adds the credential: a header token, basic auth, or OAuth 2.0 client credentials ([below](#7-call-an-http-api)).
 - Runs, interactive sessions and published functions, on Docker and on Kubernetes.
 
-**Not yet:** Azure Blob storage (connections of that type can be created and bound, but nothing reads them yet).
+**Not yet:** Azure Blob Storage with Entra ID (a managed identity or workload identity): a connection uses an account key, a SAS token or a connection string.
 
 **In the web UI:** **Connections** on the spaces page lists yours, to add, change or delete (the secret field is write-only); each space's page has a **Connections** section, a name per row and an environment per column; and where a space has several environments, a picker next to **Run** chooses the one runs, sessions and function calls read in.
 
@@ -42,6 +42,7 @@ curl -u alice:… -X POST https://nbsandbox.example/v1/connections -H 'Content-T
 | `mysql` | `host`, `port` (3306), `database`, `user`, `tls` (`prefer`), `ca` | the password |
 | `sqlserver` | `host`, `port` (1433), `database`, `user` (a SQL login), `tls` (`prefer`; not `verify`) | the password |
 | `s3` | `endpoint` (`host[:port]`, no scheme), `bucket`, `region` (us-east-1), `access_key_id`, `use_ssl` (true), `url_style` (`vhost`, or `path` for MinIO, Ceph, RustFS), `ca` | the secret access key |
+| `azureblob` | `account`, `container`, `endpoint` (a URL; `https://<account>.blob.core.windows.net`), `auth` (`connection_string`; or `account_key`, `sas`, `none`), `ca` | by `auth`: the connection string, the account key or the SAS token; none for `none` ([below](#azure-blob-storage)) |
 | `http` | `url` (notebooks call paths under it), `auth` (`header`), and by `auth`: `auth_header` (Authorization) and `auth_prefix` (`"Bearer "`) for `header`; `user` for `basic`; `token_url`, `client_id`, `scope`, `audience` for `oauth2`; `ca` | the token or API key (`header`, optional), the password (`basic`), the client secret (`oauth2`); none for `none` |
 
 **Give nbsandbox a read-only user.** The database's own permissions are what really limits a query: nbsandbox refuses writes and more, but a role that can only `SELECT` the tables a notebook needs is the guarantee.
@@ -62,6 +63,28 @@ Only `verify` stops someone on the network between nbsandbox and the database fr
 - MySQL with `verify` needs `host` to be a name, not an address.
 - SQL Server connections can't be verified yet: DuckDB's SQL Server extension accepts any certificate. Use `require`, and reach SQL Server over a network you trust.
 - Object storage with `use_ssl` (the default) always checks the certificate against the system's authorities. Give `ca` for a store with a private one (an internal MinIO).
+- Azure Blob Storage is always https, certificate checked, unless the `endpoint` is an `http://` URL (an emulator). Give `ca` for a private authority.
+
+#### Azure Blob Storage
+
+A connection reads one container of one storage account, as an `s3` connection reads one bucket:
+
+```sh
+curl -u alice:… -X POST https://nbsandbox.example/v1/connections -H 'Content-Type: application/json' -d '{
+  "name": "lake-azure",
+  "type": "azureblob",
+  "settings": {"account": "contosodata", "container": "exports", "auth": "sas"},
+  "secret": {"value": "sv=2022-11-02&ss=b&srt=co&sp=rl&se=…&sig=…"}
+}'
+```
+
+- **`auth`** says what the secret is: `connection_string` (the default), `account_key`, `sas` (a SAS token, with or without the leading `?`), or `none` for a public container (no secret). Give the least you can: a SAS token for the one container, read and list only (`sp=rl`), expiring.
+- **A connection string** gives its `AccountKey` or `SharedAccessSignature`; nbsandbox doesn't use its endpoints. Its `AccountName` must be `account`, and its `BlobEndpoint`, if it has one, must be the connection's `endpoint`.
+- **`endpoint`** is Azure's by default, with the account in the host name. Set it for another cloud (`https://contosodata.blob.core.chinacloudapi.cn`), a private endpoint's name, or an emulator such as Azurite, which puts the account in the path: `http://azurite.internal:10000/devstoreaccount1`. Its path can only be the account.
+- **The operator allows the account's host** (`connections.allowed`): `contosodata.blob.core.windows.net`, or `*.blob.core.windows.net` for any account.
+- Other containers of the account are out of reach, even with a key that could read them: a query reads only `az://<container>/` (and the gateway, which sees only the account's host, lets the fetcher reach nothing else).
+
+In a notebook it is like any object store: `lake.csv('exports/latest.csv')`, `lake.parquet('2026/*.parquet')`.
 
 ### 2. Bind names in a space
 
@@ -91,7 +114,7 @@ nbsandbox.connections()                                                         
 ```
 
 - **Databases** are ordinary tables: `crm.orders`, or `crm.public.orders` with the schema.
-- **Object storage:** each name has two table functions, with paths inside the bucket (globs allowed):
+- **Object storage:** each name has two table functions, with paths inside the bucket or container (globs allowed):
   ```python
   nbsandbox.sql("SELECT region, sum(amount) FROM lake.parquet('sales/2026/*.parquet') GROUP BY 1")
   nbsandbox.sql("SELECT * FROM lake.csv('exports/latest.csv')")
@@ -100,7 +123,7 @@ nbsandbox.connections()                                                         
 - **Big results:** `stream()` hands over a few MB at a time, so a run can process far more than its memory. Write what you keep to the run's output folder (`NBSANDBOX_OUTPUT_DIR`), as Parquet for example.
 - The SQL is DuckDB's dialect.
 
-**What a query may not do** (it fails with `nbsandbox.QueryError`, saying why): anything but one `SELECT`; send SQL to a source as is (`postgres_query`, …); read files or URLs other than its names' buckets; put a path in `FROM` (`FROM 's3://…'`: use `lake.parquet('…')`); compute a table function's arguments (write paths out: `lake.csv('a.csv')`, not `lake.csv(x || '.csv')`); change settings or load extensions.
+**What a query may not do** (it fails with `nbsandbox.QueryError`, saying why): anything but one `SELECT`; send SQL to a source as is (`postgres_query`, …); read files or URLs other than its names' buckets and containers; put a path in `FROM` (`FROM 's3://…'`: use `lake.parquet('…')`); compute a table function's arguments (write paths out: `lake.csv('a.csv')`, not `lake.csv(x || '.csv')`); change settings or load extensions.
 
 ### 4. Run, in an environment
 
@@ -205,7 +228,7 @@ connections:
 | An API, beyond its connection | Only paths under the connection's `url`, with the run's token, and certificates checked. |
 | Another run's fetcher | No: each reading run has its own network (Docker), or its own network policies (Kubernetes). |
 | The internet | No. |
-| The fetcher's files and settings | No: it reads only its run's buckets, and its configuration is locked after start. |
+| The fetcher's files and settings | No: it reads only its run's buckets and containers, and its configuration is locked after start. |
 | The gateway | Only to the endpoints in the run's token, never loopback or link-local (cloud metadata) addresses, whatever the token says. |
 
 The integration tests check each row (`make test-connections`).
