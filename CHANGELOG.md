@@ -7,6 +7,12 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 ### Upgrading from 0.6.0
 
 - **Workers on Docker with sizes may start fewer large runs at once.** A worker now counts its runs' memory, by default `runs.concurrency` runs of the default size (and at least the largest size). If you sized hosts for `runs.concurrency` runs of the largest size, set `runs.worker_memory` to that to keep the old behaviour. Without sizes, and on Kubernetes, nothing changes.
+- **The fetcher image has DuckDB's `azure` extension.** Use this release's fetcher image; an older one skips Azure Blob connections, and queries of them fail.
+- **Azure Blob connections need a secret** now, unless their new `auth` is `none` (a public container), and their `account` and `container` must be Azure names. One made before that isn't is refused when a run reads it, saying why; change it to fix it.
+
+### Added
+
+- **Azure Blob Storage is read like S3:** an `azureblob` connection reads CSV and Parquet files in one container (`lake.csv('…')`, `lake.parquet('…')`), with an account key, a SAS token or a connection string, or none for a public container. Other containers of the account are out of reach. Its `endpoint` is Azure's by default; another cloud's, or an emulator's such as Azurite (the account in the path, plain http when the URL says so), can be set. `ca` trusts a private authority ([connections.md](docs/connections.md#azure-blob-storage)).
 
 ### Changed
 
@@ -15,6 +21,7 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 ### Not yet
 
 - **CPUs aren't counted** when a worker on Docker starts runs: a run's CPUs are a cap, so runs that share cores run slower.
+- **Azure Blob Storage with Entra ID** (a managed identity or workload identity): connections use an account key, a SAS token or a connection string.
 
 ## [0.6.0] - 2026-11-30
 

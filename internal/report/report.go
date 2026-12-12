@@ -79,6 +79,7 @@ var Sections = []Section{
 		"connections-internet", "connections-gateway_with_runner_token", "connections-cross-run",
 		"connections-pass_through", "connections-write", "connections-two_statements", "connections-local_file",
 		"connections-other_bucket", "connections-dotdot", "connections-settings", "connections-db_role",
+		"connections-azure_credentials", "connections-azure_direct", "connections-azure_other_container", "connections-azure_dotdot",
 		"connections-shop_role", "connections-shop_pass_through", "connections-erp_role", "connections-erp_pass_through", "connections-erp_write",
 		"connections-tls_pg_system", "connections-tls_pg_otherca", "connections-tls_pg_name", "connections-tls_pg_off",
 		"connections-tls_my_name", "connections-tls_my_otherca", "connections-tls_lake_noca",
