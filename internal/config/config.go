@@ -275,7 +275,7 @@ type ConnectionSecrets struct {
 	Vault VaultSettings `yaml:"vault"`
 }
 
-// VaultSettings configure the vault provider (docs/connect/overview.md): where
+// VaultSettings configure the vault provider (docs/connect/vault.md): where
 // secrets live, and how nbsandboxd and fetchers log in (Kubernetes auth).
 type VaultSettings struct {
 	Address     string   `yaml:"address"`      // NBSANDBOX_VAULT_ADDRESS, e.g. https://vault.example:8200

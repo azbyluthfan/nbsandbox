@@ -121,7 +121,7 @@ NBSANDBOX_RUNNER_IMAGE=$REG/nbsandbox-runner:$VERSION
 NBSANDBOX_PACKAGES_ENABLED=true
 EOF
 if $connections; then
-	# Connections on, as docs/connect/overview.md says: both keys, where they may
+	# Connections on, as docs/connect/setup.md says: both keys, where they may
 	# point, the published fetcher, and the gateway's profile.
 	cat >> "$SRC/deploy/.env" <<EOF
 NBSANDBOX_CONNECTIONS_ENABLED=true
