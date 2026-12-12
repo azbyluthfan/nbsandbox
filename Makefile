@@ -539,6 +539,22 @@ perf-fetcher-http: dev-data fetcher-image runner-image ## A fetcher for HTTP API
 	done; docker rm -fv $(TEST_SOURCES) >/dev/null 2>&1; \
 	NBSANDBOX_CONNECTIONS_ENABLED=true NBSANDBOX_CONNECTIONS_ALLOWED=$(TEST_SOURCES_ALLOWED) $(COMPOSE) up -d --force-recreate nbsandboxd >/dev/null
 
+.PHONY: perf-fetcher-sql
+perf-fetcher-sql: dev-data fetcher-image runner-image ## A fetcher that serves SQL: its peak memory and query times at fetcher_memory 1GiB, 512MiB, 384MiB and 256MiB (docs/perf.md; restarts the dev stack)
+	@$(STOP_KIND)
+	-@$(CLUSTER) stop >/dev/null 2>&1
+	@mkdir -p bin/perf-fetcher-sql
+	@set -e; for mem in 1GiB 512MiB 384MiB 256MiB; do \
+		f=bin/perf-fetcher-sql/settings-$$mem.yaml; \
+		sed -e "s/^  fetcher_memory: [^ ]*/  fetcher_memory: $$mem/" config/settings.yaml > $$f; \
+		NBSANDBOX_SETTINGS=$(CURDIR)/$$f NBSANDBOX_CONNECTIONS_ENABLED=true NBSANDBOX_CONNECTIONS_ALLOWED=$(TEST_SOURCES_ALLOWED) \
+			NBSANDBOX_RUN_TIMEOUT=600s $(COMPOSE) up -d --build --force-recreate nbsandboxd gateway >/dev/null 2>&1; \
+		echo "== fetcher_memory $$mem"; \
+		NBSANDBOX_TEST_CONNECTIONS=1 NBSANDBOX_TEST_SQLSERVER=0 NBSANDBOX_TEST_FETCHER_PERF=1 $(GO) test -tags integration -count=1 -timeout 30m -v \
+			-run '^TestFetcherSQLPerf$$' ./tests/integration/ | grep -E 'FETCHER_SQL_PERF|FAIL|ok' || true; \
+	done; docker rm -fv $(TEST_SOURCES) >/dev/null 2>&1; \
+	NBSANDBOX_CONNECTIONS_ENABLED=true NBSANDBOX_CONNECTIONS_ALLOWED=$(TEST_SOURCES_ALLOWED) $(COMPOSE) up -d --force-recreate nbsandboxd >/dev/null
+
 # The release the upgrade test starts from: the newest one (docs/releasing.md).
 UPGRADE_FROM ?= v0.6.0
 
