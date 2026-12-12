@@ -58,6 +58,8 @@ jobs:
           go-version-file: go.mod
       - name: Licence headers
         run: scripts/check-license-headers.sh .
+      - name: Doc links (read-only)
+        run: make docs-check
       - name: gofmt
         run: test -z "$(gofmt -l cmd internal)" || { gofmt -l cmd internal; exit 1; }
       - name: go vet

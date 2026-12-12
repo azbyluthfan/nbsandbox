@@ -169,7 +169,7 @@ connections:
   # OpenBao (below). builtin: encrypted in the database, for development,
   # with masterKeySecret.
   secretsProvider: kubernetes
-  # Vault or OpenBao, KV v2 (docs/connections.md#vault). nbsandboxd and the
+  # Vault or OpenBao, KV v2 (docs/connections.md#vault-or-openbao). nbsandboxd and the
   # fetchers log in with Vault's Kubernetes auth; the fetchers reach Vault
   # through the gateway.
   vault:

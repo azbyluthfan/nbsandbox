@@ -65,7 +65,7 @@ make build       # build bin/nbsandboxd
 make test        # unit tests, no Docker needed
 make cover       # unit tests with the race detector, plus the coverage gate
 make runner-test # runner image checks and wrapper unit tests (Docker)
-make check       # licence headers, vet, lint, race tests, coverage gate: what a PR must pass
+make check       # licence headers, doc links, vet, lint, race tests, coverage gate: what a PR must pass
 ```
 
 ## Running nbsandboxd locally
