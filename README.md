@@ -83,7 +83,7 @@ Stop with `make down`. `make report` runs the isolation suite on your machine an
 | Where | Guide |
 |---|---|
 | One Linux server, Docker Compose, Caddy for TLS | [docs/deploy/docker.md](docs/deploy/docker.md) |
-| Kubernetes (Helm chart; Terraform example for AKS) | [docs/deploy/kubernetes.md](docs/deploy/kubernetes.md) |
+| Kubernetes (Helm chart; Terraform example for AKS) | [docs/deploy/kubernetes-install.md](docs/deploy/kubernetes-install.md) |
 | Several machines without Kubernetes | [docs/deploy/scaling.md](docs/deploy/scaling.md) |
 | Stronger isolation with gVisor | [docs/isolation/gvisor.md](docs/isolation/gvisor.md) |
 | Sign-in with your identity provider (OpenID Connect) | [docs/auth/overview.md](docs/auth/overview.md) |
