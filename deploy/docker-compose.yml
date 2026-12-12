@@ -9,7 +9,7 @@
 #
 # The web UI is off unless NBSANDBOX_UI_ENABLED=true, and then only with
 # sign-in (the identity provider, or users.yaml): Caddy serves it at the
-# domain's root, next to the API (docs/auth/overview.md#signing-in-to-the-web-ui).
+# domain's root, next to the API (docs/auth/web-ui-sign-in.md).
 
 name: nbsandbox
 

@@ -342,8 +342,8 @@ With `default_environment`, an owner declares the space's names from these bindi
 | `413` | `payload_too_large` | A file, the request, or the space's quota is too large. Nothing was stored. | Make it smaller or free space. |
 | `422` | `unprocessable` | `Idempotency-Key` reused with another body (a run or a space's creation), or missing packages with `dependency_check: reject`. | Use a new key, or fix the imports. |
 | `422` | `packages_failed` | The space's `requirements.txt` couldn't be built ([use/packages.md](../use/packages.md)); `build_log` says why. | Fix `requirements.txt`; a failed build is retried after a few minutes. |
-| `429` | `too_many_requests` | Too many failed sign-ins for the username or address ([auth/overview.md](../auth/overview.md#failed-sign-ins)). | Wait for `Retry-After`. |
-| `429` | `quota_exceeded` | A run limit is reached: the space's creator has `quotas.max_runs` runs queued or running, or you have `quotas.max_calls` function calls ([auth/overview.md](../auth/overview.md#quotas-per-owner)). Nothing was queued. | Retry after `Retry-After`, or when a run finishes. |
+| `429` | `too_many_requests` | Too many failed sign-ins for the username or address ([auth/limits.md](../auth/limits.md#failed-sign-ins)). | Wait for `Retry-After`. |
+| `429` | `quota_exceeded` | A run limit is reached: the space's creator has `quotas.max_runs` runs queued or running, or you have `quotas.max_calls` function calls ([auth/limits.md](../auth/limits.md#quotas-per-owner)). Nothing was queued. | Retry after `Retry-After`, or when a run finishes. |
 | `503` | `docker_unavailable` | Docker isn't reachable. | Retry after `Retry-After`. |
 | `503` | `sessions_unavailable` | No worker can hold a session now: the workers are drained, or none runs sessions. | Retry after `Retry-After`. |
 | `500` | `internal` | A bug. | Report it with the time and request. |
@@ -381,7 +381,7 @@ curl -su bob:… "$URL/v1/spaces/$SPACE/members"
 | Packages | `GET/POST /v1/spaces/{id}/packages`: the space's package set, and building it now ([use/packages.md](../use/packages.md)) |
 | Connections | `POST/GET /v1/connections`, `GET/PATCH/DELETE /v1/connections/{connection_id}`, `GET/PUT /v1/spaces/{id}/connections` (your bindings), `GET/PUT /v1/spaces/{id}/names` (the declarations) |
 | Sessions | `POST/GET …/sessions`, `GET/DELETE …/sessions/{session_id}`, `POST …/interrupt`, `…/restart`, `…/sync`, `GET …/channel` (WebSocket) ([use/sessions.md](../use/sessions.md)) |
-| Administration (`nbsandbox.admin`) | `GET /v1/admin/spaces`, `PATCH/DELETE /v1/admin/spaces/{id}`, `GET /v1/admin/runs` (`?worker=` among others), `POST /v1/admin/runs/{run_id}/cancel`, `GET/PUT /v1/admin/drain`, `GET /v1/admin/audit`, `GET /v1/admin/sessions` (`?worker=`), `POST /v1/admin/sessions/{session_id}/end` ([auth/overview.md](../auth/overview.md#administration)) |
+| Administration (`nbsandbox.admin`) | `GET /v1/admin/spaces`, `PATCH/DELETE /v1/admin/spaces/{id}`, `GET /v1/admin/runs` (`?worker=` among others), `POST /v1/admin/runs/{run_id}/cancel`, `GET/PUT /v1/admin/drain`, `GET /v1/admin/audit`, `GET /v1/admin/sessions` (`?worker=`), `POST /v1/admin/sessions/{session_id}/end` ([auth/admin.md](../auth/admin.md)) |
 
 ## gRPC
 

@@ -9,7 +9,7 @@ Run Jupyter notebooks headless, each in its own isolated sandbox, with live logs
 - **Functions:** publish a notebook as a versioned function that other services call with JSON and get JSON back, items streamed as they are produced ([docs/api/functions.md](docs/api/functions.md)).
 - **Two APIs, one model:** REST with an OpenAPI spec, and gRPC (Connect) for the same operations.
 - **For AI agents:** an MCP server (`nbsandbox-mcp`) lets Claude and other agents write notebooks, run them in the sandbox and read the results, as their user ([docs/api/mcp.md](docs/api/mcp.md)).
-- **Web editor:** browse spaces, edit notebooks and files with completion from the runner's packages, run, follow the log, see charts and maps in the results. Users sign in with your identity provider (or a users file) ([docs/auth/overview.md](docs/auth/overview.md#signing-in-to-the-web-ui)).
+- **Web editor:** browse spaces, edit notebooks and files with completion from the runner's packages, run, follow the log, see charts and maps in the results. Users sign in with your identity provider (or a users file) ([docs/auth/web-ui-sign-in.md](docs/auth/web-ui-sign-in.md)).
 - **Interactive sessions:** run a notebook's cells one by one in a live kernel, as in Jupyter, with a run's isolation. Completion comes from the real objects (`df.` lists a DataFrame's columns). In the editor, or over a WebSocket of Jupyter messages ([docs/use/sessions.md](docs/use/sessions.md)).
 - **A space's own packages:** a `requirements.txt` is built once into a package set the space's runs import, with no network in the runs ([docs/use/packages.md](docs/use/packages.md)).
 - **Data where it lives:** notebooks query PostgreSQL, MySQL, SQL Server and S3-compatible storage by names their space defines (`nbsandbox.sql("SELECT … FROM crm.orders")`), and call HTTP APIs (`nbsandbox.http("events").get("orders")`), per environment (dev, prod), never seeing a host or a password: a fetcher of the run's own reads for it and adds the credentials ([docs/connect/overview.md](docs/connect/overview.md)).
@@ -72,7 +72,7 @@ RUN=$(scripts/nbsandbox.sh runs start "$ID" smoke.ipynb | jq -r .id)
 scripts/nbsandbox.sh runs follow "$ID" "$RUN"
 ```
 
-You can also run `make seed`, which fills the stack with example spaces, notebooks, data, runs and a published function, then open http://127.0.0.1:8090, pick `alice` and the **Sales analysis** space, open a notebook and press **Run**. In the dev stack the web UI has no sign-in (deployments sign people in: [docs/auth/overview.md](docs/auth/overview.md#signing-in-to-the-web-ui)). The demo users' passwords are public: nbsandboxd warns at startup when they are loaded.
+You can also run `make seed`, which fills the stack with example spaces, notebooks, data, runs and a published function, then open http://127.0.0.1:8090, pick `alice` and the **Sales analysis** space, open a notebook and press **Run**. In the dev stack the web UI has no sign-in (deployments sign people in: [docs/auth/web-ui-sign-in.md](docs/auth/web-ui-sign-in.md)). The demo users' passwords are public: nbsandboxd warns at startup when they are loaded.
 
 Stop with `make down`. `make report` runs the isolation suite on your machine and writes `docs/isolation/isolation-report.md`.
 

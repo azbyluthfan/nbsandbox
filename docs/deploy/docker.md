@@ -45,7 +45,7 @@ users:
 
 nbsandboxd refuses a users file that other accounts can read. The provisioning script already set it to `600`, owned by uid 1000.
 
-After 5 wrong passwords, a username (and the address they came from, as Caddy reports it) gets `429 Too Many Requests` for a while; one more attempt is allowed each minute ([auth/overview.md](../auth/overview.md#failed-sign-ins)).
+After 5 wrong passwords, a username (and the address they came from, as Caddy reports it) gets `429 Too Many Requests` for a while; one more attempt is allowed each minute ([auth/limits.md](../auth/limits.md#failed-sign-ins)).
 
 ## 4. Configure
 
@@ -150,4 +150,4 @@ To check the running production deployment itself, through its API and without a
 
 To let spaces bring their own Python packages (`requirements.txt`), set `NBSANDBOX_PACKAGES_ENABLED=true` in `.env` and read [use/packages.md](../use/packages.md#for-operators) first: build containers are the only ones with network.
 
-`make up` and `make run-native` are development tools. So is the web UI without sign-in (`ui.auth: none`): it acts as any user without a password, and listens on loopback only. To give your users the web UI, turn it on with sign-in ([auth/overview.md](../auth/overview.md#signing-in-to-the-web-ui)): set `NBSANDBOX_UI_ENABLED=true`, `NBSANDBOX_UI_OIDC_CLIENT_ID` and `NBSANDBOX_UI_OIDC_CLIENT_SECRET` in `.env` (or `NBSANDBOX_UI_AUTH=basic` for `users.yaml`), and Caddy serves it at `https://<NBSANDBOX_DOMAIN>/`.
+`make up` and `make run-native` are development tools. So is the web UI without sign-in (`ui.auth: none`): it acts as any user without a password, and listens on loopback only. To give your users the web UI, turn it on with sign-in ([auth/web-ui-sign-in.md](../auth/web-ui-sign-in.md)): set `NBSANDBOX_UI_ENABLED=true`, `NBSANDBOX_UI_OIDC_CLIENT_ID` and `NBSANDBOX_UI_OIDC_CLIENT_SECRET` in `.env` (or `NBSANDBOX_UI_AUTH=basic` for `users.yaml`), and Caddy serves it at `https://<NBSANDBOX_DOMAIN>/`.
