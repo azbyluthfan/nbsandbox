@@ -284,3 +284,77 @@ func TestWorkerDetailsAndLoads(t *testing.T) {
 		t.Fatalf("w2's runs %+v", runs.Items)
 	}
 }
+
+func TestClaimWithinRoom(t *testing.T) {
+	ctx := context.Background()
+	db := openTest(t)
+	const gib = int64(1) << 30
+	for _, sp := range []string{"s1", "s2", "s3", "s4", "s5"} {
+		seedSpace(t, db, sp)
+	}
+	submit := func(id, space, size string) {
+		t.Helper()
+		if _, _, _, err := db.SubmitRunWithEvent(ctx, NewRun{ID: id, SpaceID: space, Owner: "alice", Notebook: "nb.ipynb",
+			CreatedAt: time.Now(), ReadOnlySpace: true, Size: size}, nil, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	room := func(free int64) *Room {
+		return &Room{Free: free, Memory: map[string]int64{"small": 2 * gib, "large": 8 * gib}, Default: 2 * gib}
+	}
+	claim := func(r *Room) string {
+		t.Helper()
+		got, err := db.ClaimRunWithin(ctx, "w1", time.Minute, r)
+		if errors.Is(err, ErrNotFound) {
+			return ""
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got.ID
+	}
+
+	// The head of the queue is large: with room for a small run only,
+	// nothing is taken, not even the small run behind it.
+	submit("r1", "s1", "large")
+	submit("r2", "s2", "small")
+	if id := claim(room(4 * gib)); id != "" {
+		t.Fatalf("took %s without room for the large run", id)
+	}
+	if r, _ := db.GetRun(ctx, "s1", "r1"); r.Worker != "" || r.Status != "queued" {
+		t.Fatalf("r1 after a claim without room: %+v", r)
+	}
+	// With room, the large run, then the small one.
+	if id := claim(room(8 * gib)); id != "r1" {
+		t.Fatalf("with room for it: %q", id)
+	}
+	if id := claim(room(2*gib - 1)); id != "" {
+		t.Fatalf("took %s with less than a small run's room", id)
+	}
+	if id := claim(room(2 * gib)); id != "r2" {
+		t.Fatalf("a small run in exactly its room: %q", id)
+	}
+
+	// A run without a size, or with one no longer offered, counts as the
+	// default.
+	submit("r3", "s3", "")
+	submit("r4", "s4", "gone")
+	if id := claim(room(gib)); id != "" {
+		t.Fatalf("took %s in less than the default's room", id)
+	}
+	if id := claim(room(2 * gib)); id != "r3" {
+		t.Fatalf("a run without a size: %q", id)
+	}
+	if id := claim(room(-5)); id != "" { // over the bound already: nothing fits
+		t.Fatalf("took %s with no room", id)
+	}
+	if id := claim(room(2 * gib)); id != "r4" {
+		t.Fatalf("a run of a size no longer offered: %q", id)
+	}
+
+	// No bound (Kubernetes): any size.
+	submit("r5", "s5", "large")
+	if id := claim(nil); id != "r5" {
+		t.Fatalf("without a bound: %q", id)
+	}
+}

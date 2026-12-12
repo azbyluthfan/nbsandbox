@@ -24,6 +24,29 @@ const dbNowMS = "(extract(epoch from clock_timestamp()) * 1000)::bigint"
 // are drained. Concurrent claims never take the same run, and never wait for
 // each other.
 func (db *DB) ClaimRun(ctx context.Context, worker string, d time.Duration) (Run, error) {
+	return db.ClaimRunWithin(ctx, worker, d, nil)
+}
+
+// Room bounds a claim by memory (runs.worker_memory on Docker): the run at
+// the head of the queue is taken only if its size's memory is at most Free.
+type Room struct {
+	Free    int64            // memory the worker has left, in bytes
+	Memory  map[string]int64 // each size's memory, by name
+	Default int64            // the memory of a run whose size isn't in Memory ("", or no longer offered)
+}
+
+// ClaimRunWithin is ClaimRun within room (nil: no bound). When the oldest
+// claimable run doesn't fit, nothing is taken (ErrNotFound): the worker
+// waits for room rather than starting smaller runs queued behind it, so a
+// large run is never passed over.
+func (db *DB) ClaimRunWithin(ctx context.Context, worker string, d time.Duration, room *Room) (Run, error) {
+	free, names, mems, def := int64(-1), []string{}, []int64{}, int64(0)
+	if room != nil {
+		free, def = max(room.Free, 0), room.Default
+		for n, m := range room.Memory {
+			names, mems = append(names, n), append(mems, m)
+		}
+	}
 	r, err := scanRun(db.w.QueryRowContext(ctx, `
 		UPDATE runs SET worker = ?, lease_until = `+dbNowMS+` + ?, token = nextval('run_tokens')
 		WHERE id = (
@@ -33,7 +56,11 @@ func (db *DB) ClaimRun(ctx context.Context, worker string, d time.Duration) (Run
 				AND (runs.package_key = '' OR EXISTS (
 					SELECT 1 FROM package_sets p WHERE p.key = runs.package_key AND p.status = 'ready'))
 			ORDER BY queue_seq FOR UPDATE SKIP LOCKED LIMIT 1)
-		RETURNING `+runCols, worker, d.Milliseconds()))
+		-- within the room the worker has left, if it has a bound
+		AND (?::bigint < 0 OR COALESCE(
+			(SELECT z.memory FROM unnest(?::text[], ?::bigint[]) AS z(name, memory) WHERE z.name = runs.size),
+			?::bigint) <= ?::bigint)
+		RETURNING `+runCols, worker, d.Milliseconds(), free, names, mems, def, free))
 	if errors.Is(err, sql.ErrNoRows) {
 		return Run{}, ErrNotFound
 	}

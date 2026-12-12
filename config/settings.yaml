@@ -4,7 +4,7 @@
 #   service:  NBSANDBOX_LISTEN, NBSANDBOX_ROLE, NBSANDBOX_WORKER_ID, NBSANDBOX_DATA_DIR,
 #             NBSANDBOX_USERS_FILE, NBSANDBOX_LOG_LEVEL, NBSANDBOX_SHUTDOWN_GRACE,
 #             NBSANDBOX_DATABASE_URL
-#   runs:     NBSANDBOX_BACKEND, NBSANDBOX_RUNNER_IMAGE, NBSANDBOX_RUN_CONCURRENCY,
+#   runs:     NBSANDBOX_BACKEND, NBSANDBOX_RUNNER_IMAGE, NBSANDBOX_RUN_CONCURRENCY, NBSANDBOX_RUN_WORKER_MEMORY,
 #             NBSANDBOX_RUN_TIMEOUT, NBSANDBOX_RUN_RETENTION, NBSANDBOX_RUN_LEASE,
 #             NBSANDBOX_EVENT_RETENTION, NBSANDBOX_IDEMPOTENCY_WINDOW, NBSANDBOX_CLEANUP_EVERY,
 #             NBSANDBOX_REQUIRE_SCHEMAS
@@ -113,6 +113,9 @@ quotas:
 
 runs:
   concurrency: 2
+  worker_memory: 0                  # NBSANDBOX_RUN_WORKER_MEMORY: memory a Docker worker's runs have together, by
+                                    # their sizes; a run starts when its size fits. 0: concurrency × the default
+                                    # size's memory, at least the largest size (docs/operations.md#run-sizes)
   retention: 720h                   # 30 days
   stop_grace: 5s                    # SIGTERM → SIGKILL
   dependency_check: warn            # warn | reject
