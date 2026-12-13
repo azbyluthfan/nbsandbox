@@ -118,3 +118,4 @@ Releasing, and the plans each feature was built from. Index: [project/](project/
 - [Design: shared spaces](project/plan-shared-spaces.md): roles, names per member, the API and the web UI for sharing a space.
 - [Design: the compute view](project/plan-compute-view.md): workers and usage samples, and how users see them.
 - [Design: v0.6](project/plan-v0.6.md): session scopes, spaces for automation, run limits, per-run credentials, the operator's connections, run sizes, packages on Kubernetes.
+- [Design: scheduled runs](project/plan-scheduled-runs.md): running a notebook or function on a cron schedule, as the user who made it: firing once, skipping, missed fires, access checks.
