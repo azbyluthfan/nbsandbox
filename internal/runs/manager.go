@@ -85,6 +85,10 @@ type Config struct {
 	// size, Limits and Timeout.
 	Sizes       map[string]Size
 	DefaultSize string
+	// WorkerMemory bounds the memory of the runs a worker holds together,
+	// by their sizes' limits (runs.worker_memory, Docker): a run starts
+	// only if its size fits in what is left. 0: runs are only counted.
+	WorkerMemory int64
 
 	// MaxRuns and MaxCalls are the run limits (quotas.max_runs, max_calls;
 	// 0: no limit), RunLimits their overrides per caller ID.

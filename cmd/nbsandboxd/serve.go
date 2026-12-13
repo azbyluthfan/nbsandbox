@@ -153,6 +153,9 @@ func run(ctx context.Context, args []string, opt serveOptions) error {
 	metrics := obs.NewMetrics()
 	id := workerID(cfg)
 	logger.Info("role", "role", cfg.Role, "worker_id", id, "backend", cfg.Backend)
+	if m := cfg.WorkerMemory(); m > 0 && cfg.Executes() {
+		logger.Info("runs fit in the worker's memory", "concurrency", cfg.Runs.Concurrency, "worker_memory", config.Size(m).String())
+	}
 	var (
 		sup      backendSupervisor
 		backend  isolation.Backend
@@ -229,7 +232,7 @@ func run(ctx context.Context, args []string, opt serveOptions) error {
 	mgr := runs.New(runs.Config{
 		Image: cfg.Docker.Image, Runtime: runtimeLabel(cfg), Limits: limits, Timeout: def.Timeout, SampleEvery: sampleEvery(cfg),
 		Sizes: sizes, DefaultSize: cfg.Limits.DefaultSize,
-		Concurrency: cfg.Runs.Concurrency, LogCap: int64(cfg.Limits.LogCap), Retention: cfg.Runs.Retention,
+		Concurrency: cfg.Runs.Concurrency, WorkerMemory: cfg.WorkerMemory(), LogCap: int64(cfg.Limits.LogCap), Retention: cfg.Runs.Retention,
 		DependencyCheck: cfg.Runs.DependencyCheck, MaxParameters: int64(cfg.Runs.MaxParameters),
 		MaxOutput: int64(cfg.Runs.MaxOutput), EventRetention: cfg.Runs.EventRetention,
 		IdempotencyWindow: cfg.Runs.IdempotencyWindow, RetentionEvery: cfg.Runs.CleanupEvery,

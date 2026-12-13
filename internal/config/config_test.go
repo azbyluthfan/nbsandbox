@@ -484,6 +484,51 @@ func TestRunSizes(t *testing.T) {
 	}
 }
 
+// A Docker worker's memory for runs (runs.worker_memory): by default
+// runs.concurrency runs of the default size, and at least the largest size.
+func TestWorkerMemory(t *testing.T) {
+	s := Default()
+	if got := s.WorkerMemory(); got != 2*int64(s.Limits.Memory) {
+		t.Fatalf("without sizes: %d, want concurrency × limits.memory", got)
+	}
+	s.Limits.Sizes = map[string]RunSize{"small": {}, "large": {Memory: 8 * GiB}}
+	s.Limits.DefaultSize = "small"
+	if got := s.WorkerMemory(); got != int64(8*GiB) {
+		t.Fatalf("2 small runs are less than one large: %d, want the large size's", got)
+	}
+	s.Runs.Concurrency = 6
+	if got := s.WorkerMemory(); got != 6*int64(s.Limits.Memory) {
+		t.Fatalf("6 small runs: %d", got)
+	}
+	s.Runs.WorkerMemory = 16 * GiB
+	if err := s.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.WorkerMemory(); got != int64(16*GiB) {
+		t.Fatalf("set: %d", got)
+	}
+	env := envOf(map[string]string{"NBSANDBOX_DATABASE_URL": "postgres://u:p@db:5432/nbsandbox", "NBSANDBOX_RUN_WORKER_MEMORY": "12GiB"})
+	if l, err := Load("", env); err != nil || l.Runs.WorkerMemory != 12*GiB {
+		t.Fatalf("from the environment: %v %v", l.Runs.WorkerMemory, err)
+	}
+	for name, mod := range map[string]func(*Settings){
+		"below the largest size": func(s *Settings) { s.Runs.WorkerMemory = 4 * GiB },
+		"negative":               func(s *Settings) { s.Runs.WorkerMemory = -1 },
+		"on kubernetes":          func(s *Settings) { s.Backend, s.Kubernetes.Namespace = "kubernetes", "runs" },
+	} {
+		c := s
+		mod(&c)
+		if err := c.Validate(); err == nil || !strings.Contains(err.Error(), "runs.worker_memory") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	k := Default()
+	k.Backend = "kubernetes"
+	if got := k.WorkerMemory(); got != 0 {
+		t.Fatalf("on Kubernetes runs are only counted: %d", got)
+	}
+}
+
 // Packages on Kubernetes (docs/plan-v0.6.md, V10): builds need the gateway,
 // and reach the index's hosts only.
 func TestPackagesOnKubernetes(t *testing.T) {
