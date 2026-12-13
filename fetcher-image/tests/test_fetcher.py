@@ -304,6 +304,45 @@ class MemoryTest(unittest.TestCase):
         n = cur.execute("SELECT count(*) FROM (SELECT range AS r, md5(range::VARCHAR) AS h FROM range(6000000) ORDER BY h)").fetchone()[0]
         self.assertEqual(n, 6000000)
 
+    def _spilling(self, spill_dir, spill):
+        import os
+        from unittest import mock
+
+        env = {"NBSANDBOX_FETCHER_MEMORY": str(256 << 20), "NBSANDBOX_FETCHER_SPILL_DIR": spill_dir,
+               "NBSANDBOX_FETCHER_SPILL": str(spill)}
+        with mock.patch.dict(os.environ, env):
+            con, _, _ = fetcher.connect(CFG)
+        return con.cursor()
+
+    def test_spills_to_its_disk_bounded(self):
+        import os
+        import tempfile
+
+        d = tempfile.mkdtemp()  # stands in for the fetcher's volume
+        cur = self._spilling(d, 2 << 30)
+        self.assertEqual(cur.execute("SELECT current_setting('temp_directory')").fetchone()[0], os.path.join(d, "duckdb"))
+        self.assertEqual(cur.execute("SELECT current_setting('max_temp_directory_size')").fetchone()[0], "2.0 GiB")
+        n = cur.execute("SELECT count(*) FROM (SELECT range AS r, md5(range::VARCHAR) AS h FROM range(6000000) ORDER BY h)").fetchone()[0]
+        self.assertEqual(n, 6000000)
+        with self.assertRaises(duckdb.Error):  # locked, like the rest
+            cur.execute("SET max_temp_directory_size = '100GiB'")
+
+    def test_spill_over_its_bound_fails_clearly(self):
+        import tempfile
+
+        cur = self._spilling(tempfile.mkdtemp(), 1 << 20)
+        with self.assertRaisesRegex(duckdb.Error, "max_temp_directory_size"):
+            cur.execute("SELECT count(*) FROM (SELECT range AS r, md5(range::VARCHAR) AS h FROM range(6000000) ORDER BY h)").fetchone()
+
+    def test_unwritable_spill_folder_falls_back_to_tmp(self):
+        import os
+        import tempfile
+
+        d = tempfile.mkdtemp()
+        os.chmod(d, 0o500)
+        cur = self._spilling(d, 2 << 30)
+        self.assertEqual(cur.execute("SELECT current_setting('temp_directory')").fetchone()[0], "/tmp/duckdb")
+
 
 class VaultTest(unittest.TestCase):
     """The fetcher reads Vault through the gateway: a stand-in proxy that

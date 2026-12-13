@@ -23,11 +23,14 @@ RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/
  && rm -rf /usr/local/lib/python3.13/ensurepip \
  && find / -xdev -type f -perm /6000 -exec chmod a-s {} + \
  && groupadd --gid 1000 nbsandbox \
- && useradd --uid 1000 --gid 1000 --no-create-home --home-dir /tmp --shell /usr/sbin/nologin nbsandbox
+ && useradd --uid 1000 --gid 1000 --no-create-home --home-dir /tmp --shell /usr/sbin/nologin nbsandbox \
+ && install -d -o 1000 -g 1000 -m 0700 /spill
 
 COPY start.py fetcher.py httpapi.py /opt/nbsandbox-fetcher/
 
-# The root filesystem is read-only at run time; /tmp is a tmpfs.
+# The root filesystem is read-only at run time; /tmp is a tmpfs. /spill is
+# where DuckDB spills, on disk (connections.fetcher_spill): a volume of the
+# fetcher's own, mounted over this empty folder (Docker copies its owner).
 ENV HOME=/tmp \
     PYTHONUNBUFFERED=1 \
     NBSANDBOX_FETCHER_CONFIG=/etc/nbsandbox-fetcher/config.json
