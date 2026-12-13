@@ -315,6 +315,50 @@ class Forwarder:
             up.close()
 
 
+def azure_endpoint(s):
+    """An Azure Blob source's endpoint: its setting, or Azure's public one."""
+    return (s.get("endpoint") or f"https://{s['account']}.blob.core.windows.net").rstrip("/")
+
+
+def azure_connection_string(s, secret):
+    """The connection string the azure extension is given: always built here,
+    from the source's own settings and its credential, so it reaches the
+    endpoint nbsandboxd allowed and no other. A connection string the owner
+    stored is read for its key or SAS, and must agree with the settings."""
+    account, endpoint = s["account"], azure_endpoint(s)
+    auth = s.get("auth") or "connection_string"
+    key = sas = ""
+    if auth == "account_key":
+        key = secret
+    elif auth == "sas":
+        sas = secret.lstrip("?")
+    elif auth == "connection_string":
+        parts = {}
+        for p in secret.split(";"):
+            k, eq, v = p.strip().partition("=")
+            if eq:
+                parts[k.lower()] = v.strip()
+        if parts.get("accountname") and parts["accountname"] != account:
+            raise ValueError(f"the connection string is for account {parts['accountname']!r}, not {account!r}")
+        be = parts.get("blobendpoint", "").rstrip("/")
+        if be and be != endpoint:
+            raise ValueError(f"the connection string's BlobEndpoint is {be}: set the connection's endpoint to it")
+        if not be and parts.get("endpointsuffix", "core.windows.net") != "core.windows.net" and not s.get("endpoint"):
+            raise ValueError(f"the connection string is for {parts['endpointsuffix']}: set the connection's endpoint "
+                             f"(https://{account}.blob.{parts['endpointsuffix']})")
+        key, sas = parts.get("accountkey", ""), parts.get("sharedaccesssignature", "").lstrip("?")
+        if not key and not sas:
+            raise ValueError("the connection string has neither an AccountKey nor a SharedAccessSignature")
+    if ";" in key or ";" in sas or "'" in key or "'" in sas:
+        raise ValueError("the credential isn't an account key or SAS token (it holds ; or ')")
+    if key:
+        scheme = endpoint.split("://", 1)[0]
+        return f"DefaultEndpointsProtocol={scheme};AccountName={account};AccountKey={key};BlobEndpoint={endpoint};"
+    if sas:
+        return f"BlobEndpoint={endpoint};SharedAccessSignature={sas};"
+    return f"BlobEndpoint={endpoint};"  # auth none: a public container
+
+
 def connect(cfg):
     """A DuckDB connection with the run's sources attached, then locked."""
     # SQL Server's extension is a community one (signed with the community
@@ -343,6 +387,7 @@ def connect(cfg):
                                       os.environ.get("NBSANDBOX_FETCHER_CREDENTIALS", ""))
     loaded = set()
     s3_cas = []
+    azure_cas = []
     # Secrets in Vault: read now, all at once, and the token revoked.
     from_vault = {}
     if cfg.get("vault"):
@@ -357,7 +402,10 @@ def connect(cfg):
     for i, src in enumerate(cfg.get("sources", [])):
         name, typ, s = src["name"], src["type"], src.get("settings", {})
         _attaching.clear()
-        _attaching.update(name=name, type=typ, target=f"{s['host']}:{s.get('port')}" if s.get("host") else s.get("endpoint") or s.get("url", ""))
+        target = f"{s['host']}:{s.get('port')}" if s.get("host") else s.get("endpoint") or s.get("url", "")
+        if typ == "azureblob":
+            target = azure_endpoint(s)
+        _attaching.update(name=name, type=typ, target=target)
         secret = src.get("secret") or from_vault.get(name, "")
         if src.get("secret_file"):  # a mounted Secret (Kubernetes): nbsandboxd never read it
             with open(src["secret_file"]) as f:
@@ -437,6 +485,25 @@ def connect(cfg):
             con.execute(f"CREATE MACRO {schema}.parquet(p) AS TABLE SELECT * FROM read_parquet({_lit(root)} || p)")
             con.execute(f"CREATE MACRO {schema}.csv(p) AS TABLE SELECT * FROM read_csv({_lit(root)} || p)")
             allowed.append(root)
+        elif typ == "azureblob":
+            if "azure" not in loaded:
+                con.execute("LOAD azure")
+                loaded.add("azure")
+            root = f"az://{s['container']}/"
+            if s.get("ca"):
+                azure_cas.append(s["ca"])
+            # The azure extension takes its proxy from the secret: its
+            # azure_http_proxy settings are for credential chains only.
+            con.execute(
+                f"CREATE SECRET {sec} (TYPE azure, CONNECTION_STRING {_lit(azure_connection_string(s, secret))}, "
+                f"SCOPE {_lit(root)}, HTTP_PROXY {_lit('http://' + gw['address'])}, "
+                f"PROXY_USER_NAME 'run', PROXY_PASSWORD {_lit(gw['token'])})"
+            )
+            schema = _ident(name)
+            con.execute(f"CREATE SCHEMA {schema}")
+            con.execute(f"CREATE MACRO {schema}.parquet(p) AS TABLE SELECT * FROM read_parquet({_lit(root)} || p)")
+            con.execute(f"CREATE MACRO {schema}.csv(p) AS TABLE SELECT * FROM read_csv({_lit(root)} || p)")
+            allowed.append(root)
         elif typ == "http":
             # Called by the notebook's own code, through httpapi: not in SQL.
             ca = _ca_file(f"{sec}.pem", open(SYSTEM_CAS).read(), s["ca"]) if s.get("ca") else None
@@ -445,7 +512,7 @@ def connect(cfg):
                 own = lambda n=src["credential"]: credentials.get(n)
             apis[name] = httpapi.API(name, s, secret, gw["address"], gw["token"], ca, credential=own)
         else:
-            continue  # not read yet (Azure Blob)
+            continue  # a type this fetcher doesn't know
         served.append({"name": name, "type": typ})
     _attaching.clear()
     # Under the container's limit, with room for Arrow buffers and Python:
@@ -461,6 +528,16 @@ def connect(cfg):
         with open(SYSTEM_CAS) as f:
             bundle = f.read()
         con.execute(f"SET GLOBAL ca_cert_file = {_lit(_ca_file('s3.pem', bundle, *s3_cas))}")
+    if "azure" in loaded:
+        # libcurl, which finds the system's CAs (the SDK's default transport
+        # doesn't, in this image) and checks the certificate and the name.
+        con.execute("SET GLOBAL azure_transport_option_type = 'curl'")
+    if azure_cas:
+        # Its libcurl reads CURL_CA_INFO, for every Azure Blob source: the
+        # system's CAs and theirs.
+        with open(SYSTEM_CAS) as f:
+            bundle = f.read()
+        os.environ["CURL_CA_INFO"] = _ca_file("azure.pem", bundle, *azure_cas)
     if "httpfs" in loaded:
         con.execute(f"SET http_proxy = {_lit(gw['address'])}")
         con.execute("SET http_proxy_username = 'run'")

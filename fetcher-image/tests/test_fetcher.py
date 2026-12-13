@@ -123,6 +123,121 @@ class LockdownTest(unittest.TestCase):
         self.assertNotIn("disabled by configuration", str(e.exception))
 
 
+AZURE_KEY = "a2V5LW9mLXRoZS1hY2NvdW50LVNFQ1JFVA=="
+AZURE = {"name": "blobs", "type": "azureblob", "secret": AZURE_KEY,
+         "settings": {"account": "devstoreaccount1", "container": "lake",
+                      "endpoint": "http://azurite.invalid:10000/devstoreaccount1", "auth": "account_key"}}
+
+
+class AzureBlobTest(unittest.TestCase):
+    """An Azure Blob source beside an S3 one: its container only, through
+    the gateway (a proxy in its secret), the credential never shown."""
+
+    @classmethod
+    def setUpClass(cls):
+        cfg = json.loads(json.dumps(CFG))
+        cfg["sources"].append(AZURE)
+        cls.con, cls.served, _ = fetcher.connect(cfg)
+
+    def run_sql(self, q):
+        return self.con.cursor().execute(q).fetchall()
+
+    def test_served(self):
+        self.assertIn({"name": "blobs", "type": "azureblob"}, self.served)
+
+    def test_no_other_containers(self):
+        for q in ["SELECT * FROM read_csv('az://private/salaries.csv')",
+                  "SELECT * FROM read_csv('az://lake2/x.csv')",
+                  "SELECT * FROM read_csv('azure://private/x.csv')",
+                  "SELECT * FROM read_csv('abfss://lake/x.csv')",
+                  "SELECT * FROM read_csv('az://devstoreaccount1.blob.core.windows.net/private/x.csv')"]:
+            with self.assertRaisesRegex(duckdb.Error, "disabled by configuration", msg=q):
+                self.run_sql(q)
+        with self.assertRaises(fetcher.Refused):
+            fetcher.gate(duckdb.connect(), "SELECT * FROM blobs.csv('../private/salaries.csv')")
+
+    def test_macros(self):
+        # Reaching the source fails (no network); the macro and the path are fine.
+        for q in ["SELECT * FROM blobs.csv('sales/2026.csv')", "SELECT * FROM blobs.parquet('a/*.parquet')"]:
+            with self.assertRaises(duckdb.Error, msg=q) as e:
+                self.run_sql(q)
+            self.assertNotIn("disabled by configuration", str(e.exception))
+            self.assertNotIn(AZURE_KEY, str(e.exception))
+
+    def test_proxy_and_transport(self):
+        row = self.run_sql("SELECT secret_string FROM duckdb_secrets() WHERE name = 'nbs_2'")[0][0]
+        self.assertIn("http://gateway.invalid:3128", row)
+        self.assertIn("az://lake/", row)
+        for hidden in (AZURE_KEY, "run-token"):
+            self.assertNotIn(hidden, row)
+        self.assertEqual(self.run_sql("SELECT current_setting('azure_transport_option_type')"), [("curl",)])
+
+    def test_locked(self):
+        for q in ["SET azure_storage_connection_string = 'x'", "SET azure_http_proxy = 'elsewhere:1'",
+                  "SET azure_transport_option_type = 'default'", "SET azure_account_name = 'other'"]:
+            with self.assertRaises(duckdb.Error, msg=q):
+                self.run_sql(q)
+        # A secret of the run's own (another account, no proxy): the gate's.
+        with self.assertRaises(fetcher.Refused):
+            fetcher.gate(duckdb.connect(), "CREATE SECRET x (TYPE azure, CONNECTION_STRING 'x')")
+
+    def test_ca(self):
+        import glob
+        import os
+        from unittest import mock
+
+        with open(sorted(glob.glob("/etc/ssl/certs/*.pem"))[0]) as f:
+            ca = f.read()
+        src = json.loads(json.dumps(AZURE))
+        src["settings"].update(endpoint="https://azurite.invalid:10000/devstoreaccount1", ca=ca)
+        with mock.patch.dict(os.environ, {}):
+            fetcher.connect(dict(CFG, sources=[src]))
+            path = os.environ["CURL_CA_INFO"]
+        self.assertTrue(path.startswith("/tmp/nbsandbox-ca/"), path)
+        with open(path) as f:
+            bundle = f.read()
+        self.assertIn(ca.strip(), bundle)
+        with open(fetcher.SYSTEM_CAS) as f:
+            self.assertIn(f.read().strip(), bundle)  # the system's too
+
+    def test_connection_strings(self):
+        s = {"account": "acct", "container": "lake"}
+        az = "https://acct.blob.core.windows.net"
+        cs = fetcher.azure_connection_string
+        self.assertEqual(cs(dict(s, auth="account_key"), "K=="),
+                         f"DefaultEndpointsProtocol=https;AccountName=acct;AccountKey=K==;BlobEndpoint={az};")
+        self.assertEqual(cs(dict(s, auth="sas"), "?sv=1&sig=2"), f"BlobEndpoint={az};SharedAccessSignature=sv=1&sig=2;")
+        self.assertEqual(cs(dict(s, auth="none"), ""), f"BlobEndpoint={az};")
+        emu = dict(s, endpoint="http://azurite:10000/acct/", auth="account_key")
+        self.assertEqual(cs(emu, "K"), "DefaultEndpointsProtocol=http;AccountName=acct;AccountKey=K;BlobEndpoint=http://azurite:10000/acct;")
+        # A stored connection string gives its key or SAS; the endpoint is the settings'.
+        self.assertEqual(cs(s, "DefaultEndpointsProtocol=https;AccountName=acct;AccountKey=K;EndpointSuffix=core.windows.net"),
+                         f"DefaultEndpointsProtocol=https;AccountName=acct;AccountKey=K;BlobEndpoint={az};")
+        self.assertEqual(cs(s, f"BlobEndpoint={az}/;SharedAccessSignature=sv=1&sig=2"), f"BlobEndpoint={az};SharedAccessSignature=sv=1&sig=2;")
+        self.assertEqual(cs(dict(emu, auth="connection_string"), "AccountName=acct;AccountKey=K;BlobEndpoint=http://azurite:10000/acct"),
+                         "DefaultEndpointsProtocol=http;AccountName=acct;AccountKey=K;BlobEndpoint=http://azurite:10000/acct;")
+        for secret, why in [("AccountName=other;AccountKey=SECRETKEY", "for account 'other'"),
+                            ("AccountName=acct;AccountKey=SECRETKEY;BlobEndpoint=https://evil.example/acct", "BlobEndpoint is https://evil.example/acct"),
+                            ("AccountName=acct;AccountKey=SECRETKEY;EndpointSuffix=core.chinacloudapi.cn", "core.chinacloudapi.cn"),
+                            ("AccountName=acct;SECRETKEY", "neither an AccountKey nor a SharedAccessSignature")]:
+            with self.assertRaisesRegex(ValueError, why) as e:
+                cs(s, secret)
+            self.assertNotIn("SECRETKEY", str(e.exception))
+        with self.assertRaises(ValueError) as e:
+            cs(dict(s, auth="account_key"), "SECRET;BlobEndpoint=https://evil.example")
+        self.assertNotIn("SECRET", str(e.exception))
+
+    def test_start_error_names_the_endpoint(self):
+        src = json.loads(json.dumps(AZURE))
+        src["settings"]["auth"] = "connection_string"
+        src["secret"] = "AccountName=other;AccountKey=" + AZURE_KEY
+        with self.assertRaises(Exception) as ctx:
+            fetcher.connect(dict(CFG, sources=[src]))
+        msg = fetcher.start_error(ctx.exception)
+        self.assertTrue(msg.startswith("blobs (azureblob, http://azurite.invalid:10000/devstoreaccount1): "), msg)
+        self.assertNotIn(AZURE_KEY, msg)
+
+
 class MountedSecretTest(unittest.TestCase):
     def test_secret_file_and_gateway_override(self):
         import os

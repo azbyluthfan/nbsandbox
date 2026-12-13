@@ -18,22 +18,29 @@ import (
 	"testing"
 	"time"
 
+	"github.com/azbyluthfan/nbsandbox/internal/blob/azstore"
 	"github.com/azbyluthfan/nbsandbox/internal/blob/s3store"
 )
 
 // Mediated reads, end to end (make test-connections: the dev stack with
 // connections on). The sources live on the gateway's egress network: a
-// PostgreSQL database with a read-only role, and an S3 store (RustFS).
+// PostgreSQL database with a read-only role, an S3 store (RustFS) and
+// Azure Blob Storage's emulator (Azurite).
 // Skipped unless NBSANDBOX_TEST_CONNECTIONS=1.
 
 const (
 	srcPG      = "nbsandbox-src-pg"
 	srcS3      = "nbsandbox-src-s3"
+	srcAzure   = "nbsandbox-src-azure"
 	srcMySQL   = "nbsandbox-src-mysql"
 	srcMSSQL   = "nbsandbox-src-mssql"
 	mssqlSA    = "Owner-pw-12345"
 	readerPass = "reader-SECRET-pw"
 	s3Secret   = "s3-SECRET-key-0123"
+	// azuriteKey is Azurite's account key: Microsoft's published
+	// development key, for its one account.
+	azuriteKey     = "Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw=="
+	azuriteAccount = "devstoreaccount1"
 )
 
 func needConnections(t *testing.T) {
@@ -96,7 +103,7 @@ var sourcesOnce sync.Once
 func sources(t *testing.T) {
 	t.Helper()
 	sourcesOnce.Do(func() {
-		_, _ = runDocker("rm", "-fv", srcPG, srcS3, srcMySQL, srcMSSQL)
+		_, _ = runDocker("rm", "-fv", srcPG, srcS3, srcAzure, srcMySQL, srcMSSQL)
 		docker(t, "run", "-d", "--name", srcMySQL, "--network", sourcesNet(), "-e", "MYSQL_ROOT_PASSWORD=owner-pw", "-e", "MYSQL_DATABASE=crm",
 			"mysql:8.4@sha256:8c233bad33d520a7aae1c1e619c3a9775f4a1ba2d463d692fada04ec7f40be00")
 		docker(t, "run", "-d", "--name", srcPG, "--network", sourcesNet(), "-e", "POSTGRES_PASSWORD=owner-pw", "-e", "POSTGRES_DB=crm",
@@ -104,6 +111,9 @@ func sources(t *testing.T) {
 		docker(t, "run", "-d", "--name", srcS3, "--network", sourcesNet(), "-p", "127.0.0.1::9000",
 			"-e", "RUSTFS_ACCESS_KEY=reader", "-e", "RUSTFS_SECRET_KEY="+s3Secret,
 			"rustfs/rustfs:1.0.4@sha256:ed9210d6411d77ffceb70d94b964a3cb7d225983368bc25bebe01e995293dcc2")
+		docker(t, "run", "-d", "--name", srcAzure, "--network", sourcesNet(), "-p", "127.0.0.1::10000",
+			"mcr.microsoft.com/azure-storage/azurite:3.38.0@sha256:c26024d62bf4a5b88a40968afd217234c00e1fc9a4790dc6105d1ca7979f6eec",
+			"azurite-blob", "--blobHost", "0.0.0.0", "--skipApiVersionCheck", "--loose")
 		// SQL Server publishes amd64 images only (emulated on arm64 hosts). Last,
 		// so a pull that fails leaves the other sources ready. A CU tag, not
 		// 2022-latest: Microsoft deletes the digests that tag moves away from.
@@ -165,6 +175,30 @@ func sources(t *testing.T) {
 			}
 			if err := st.Put(context.Background(), obj[0], strings.NewReader(obj[1]), int64(len(obj[1]))); err != nil {
 				t.Fatalf("s3 object: %v", err)
+			}
+		}
+		// Azure Blob: the same CSV in the bound container, another container beside it.
+		azPort := strings.TrimPrefix(docker(t, "port", srcAzure, "10000/tcp"), "127.0.0.1:")
+		for container, obj := range map[string][2]string{
+			"lake":    {"sales/2026.csv", "region,amount\neu,10\nus,5\neu,7\n"},
+			"private": {"salaries.csv", "name,salary\nbob,100\n"},
+		} {
+			var st *azstore.Store
+			var err error
+			for i := 0; i < 30; i++ {
+				st, err = azstore.New(context.Background(), azstore.Config{Container: container, CreateContainer: true,
+					ConnectionString: "DefaultEndpointsProtocol=http;AccountName=" + azuriteAccount + ";AccountKey=" + azuriteKey +
+						";BlobEndpoint=http://127.0.0.1:" + azPort + "/" + azuriteAccount + ";"})
+				if err == nil {
+					break
+				}
+				time.Sleep(time.Second)
+			}
+			if err != nil {
+				t.Fatalf("azure container %s: %v", container, err)
+			}
+			if err := st.Put(context.Background(), obj[0], strings.NewReader(obj[1]), int64(len(obj[1]))); err != nil {
+				t.Fatalf("azure blob: %v", err)
 			}
 		}
 		sqlcmd := func(db, q string) (string, error) {

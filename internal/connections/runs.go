@@ -178,8 +178,7 @@ type fetcherConfig struct {
 }
 
 // served are the types a fetcher serves: in SQL, or HTTP APIs through it.
-// Azure Blob is not read yet.
-var served = map[string]bool{TypePostgreSQL: true, TypeMySQL: true, TypeSQLServer: true, TypeS3: true, TypeHTTP: true}
+var served = map[string]bool{TypePostgreSQL: true, TypeMySQL: true, TypeSQLServer: true, TypeS3: true, TypeAzureBlob: true, TypeHTTP: true}
 
 // Fetcher makes a run's fetcher: its configuration with the credentials of
 // each name the run resolved, and a gateway token for exactly their
@@ -318,6 +317,10 @@ func targets(typ string, s map[string]any) []string {
 			host = str(s, "bucket") + "." + host
 		}
 		return []string{net.JoinHostPort(host, p)}
+	case TypeAzureBlob:
+		// The account's endpoint, whichever container: the fetcher's DuckDB
+		// reads only the bound one (its secret's scope and allowed paths).
+		return []string{hostPort(azureURL(s))}
 	case TypeHTTP:
 		out := []string{hostPort(str(s, "url"))}
 		if tokenHost(typ, s) != "" {
