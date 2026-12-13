@@ -19,6 +19,7 @@ import (
 
 	"github.com/moby/moby/api/pkg/stdcopy"
 	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/api/types/mount"
 
 	"github.com/azbyluthfan/nbsandbox/internal/isolation"
 )
@@ -105,6 +106,21 @@ func buildFetcherConfig(spec isolation.RunSpec, kind fetcherKind) (*container.Co
 			NanoCPUs:   fetcherCPUs(spec),
 			PidsLimit:  &pids,
 		},
+	}
+	if spec.Fetcher.SpillBytes > 0 {
+		// DuckDB's spill, on disk rather than in the container's memory:
+		// an anonymous volume of this fetcher's alone, removed with it
+		// (ContainerRemove removes its volumes), never mounted into the
+		// runner. Docker can't bound a volume's size portably (a storage
+		// quota needs overlay2 on xfs with pquota), so the bound is
+		// DuckDB's own max_temp_directory_size (NBSANDBOX_FETCHER_SPILL).
+		// Docker copies the image's empty folder in, owned by the
+		// fetcher's user.
+		host.Mounts = append(host.Mounts, mount.Mount{Type: mount.TypeVolume, Target: isolation.FetcherSpillDir,
+			VolumeOptions: &mount.VolumeOptions{Labels: map[string]string{kind.fetcher: spec.RunID}}})
+		cfg.Env = append(cfg.Env,
+			"NBSANDBOX_FETCHER_SPILL_DIR="+isolation.FetcherSpillDir,
+			"NBSANDBOX_FETCHER_SPILL="+strconv.FormatInt(spec.Fetcher.SpillBytes, 10))
 	}
 	for _, name := range slices.Sorted(maps.Keys(spec.Fetcher.Hosts)) {
 		host.ExtraHosts = append(host.ExtraHosts, name+":"+spec.Fetcher.Hosts[name])

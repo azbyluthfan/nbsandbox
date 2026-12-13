@@ -188,6 +188,10 @@ connections:
   # run's (requests = limits). DuckDB spills past three quarters of it.
   fetcherMemory: 1GiB
   fetcherCpus: 1
+  # Where DuckDB spills past 3/4 of fetcherMemory: an emptyDir on the node's
+  # disk, the fetcher Pod's own, with an ephemeral-storage request and limit
+  # about 1/8 above it. "0": spill to /tmp, in memory.
+  fetcherSpill: 4GiB
   # A fetcher whose run reads only HTTP APIs: no DuckDB, no Arrow Flight;
   # about 15-25 MiB used, 67 MiB/s over TLS at 0.25 CPU (docs/perf/fetchers.md).
   fetcherHttpMemory: 128MiB

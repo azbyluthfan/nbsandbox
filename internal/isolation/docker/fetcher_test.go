@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/moby/moby/api/types/mount"
+
 	"github.com/azbyluthfan/nbsandbox/internal/isolation"
 )
 
@@ -167,6 +169,28 @@ func TestFetcherOwnLimits(t *testing.T) {
 	if host.Memory != 512<<20 || host.MemorySwap != host.Memory || host.NanoCPUs != 5e8 ||
 		!slices.Contains(cfg.Env, "NBSANDBOX_FETCHER_MEMORY=536870912") {
 		t.Fatalf("limits: %d %d %v", host.Memory, host.NanoCPUs, cfg.Env)
+	}
+}
+
+// The fetcher's spill: an anonymous volume of its own (removed with it),
+// bounded by DuckDB; none without a bound.
+func TestFetcherSpill(t *testing.T) {
+	spec := fetcherSpec()
+	spec.Fetcher.SpillBytes = 4 << 30
+	cfg, host := buildFetcherConfig(spec, runFetcher)
+	if len(host.Mounts) != 1 || host.Mounts[0].Type != mount.TypeVolume || host.Mounts[0].Source != "" ||
+		host.Mounts[0].Target != isolation.FetcherSpillDir || host.Mounts[0].VolumeOptions.Labels[LabelFetcher] != spec.RunID {
+		t.Fatalf("mounts: %+v", host.Mounts)
+	}
+	if !slices.Contains(cfg.Env, "NBSANDBOX_FETCHER_SPILL=4294967296") || !slices.Contains(cfg.Env, "NBSANDBOX_FETCHER_SPILL_DIR=/spill") {
+		t.Fatalf("env: %v", cfg.Env)
+	}
+	if !strings.HasPrefix(host.Tmpfs["/tmp"], "rw,") || len(host.Binds) != 0 {
+		t.Fatalf("tmp %v binds %v", host.Tmpfs, host.Binds)
+	}
+	cfg, host = buildFetcherConfig(fetcherSpec(), runFetcher)
+	if len(host.Mounts) != 0 || slices.ContainsFunc(cfg.Env, func(e string) bool { return strings.HasPrefix(e, "NBSANDBOX_FETCHER_SPILL") }) {
+		t.Fatalf("no spill: %+v %v", host.Mounts, cfg.Env)
 	}
 }
 

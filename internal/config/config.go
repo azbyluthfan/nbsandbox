@@ -217,9 +217,15 @@ type Connections struct {
 	FetcherImage string `yaml:"fetcher_image"`
 	// FetcherMemory and FetcherCPUs are each fetcher's limits, beside its
 	// run's (on Kubernetes also its reservation). DuckDB keeps under three
-	// quarters of the memory and spills the rest to /tmp.
+	// quarters of the memory and spills the rest to FetcherSpill.
 	FetcherMemory Size    `yaml:"fetcher_memory"`
 	FetcherCPUs   float64 `yaml:"fetcher_cpus"`
+	// FetcherSpill bounds each SQL fetcher's spill: a directory on disk of
+	// its own, removed with it (Docker: an anonymous volume; Kubernetes: an
+	// emptyDir with a size limit, and ephemeral storage to match). DuckDB
+	// stops a query that would spill more. 0: no disk; DuckDB spills to
+	// the fetcher's /tmp, which is in memory.
+	FetcherSpill Size `yaml:"fetcher_spill"`
 	// FetcherHTTPMemory and FetcherHTTPCPUs are the limits of a fetcher
 	// whose run reads only HTTP APIs: it loads neither DuckDB nor Arrow
 	// Flight (docs/perf/fetchers.md, "A fetcher for HTTP APIs only").
@@ -608,7 +614,7 @@ func Default() Settings {
 			WriteBack: 5 * time.Minute, MaxMessage: 2 * MiB, Retention: 7 * 24 * time.Hour, Listen: ":8091"},
 		Connections: Connections{Enabled: false, Allowed: []string{}, Secrets: ConnectionSecrets{Provider: SecretsBuiltin,
 			Vault: VaultSettings{Mount: "secret", Prefix: "nbsandbox/connections", AuthMount: "kubernetes", References: []string{}}},
-			Gateway: Gateway{Address: "nbsandbox-gateway:3128"}, FetcherImage: "nbsandbox-fetcher:dev", FetcherMemory: GiB, FetcherCPUs: 1,
+			Gateway: Gateway{Address: "nbsandbox-gateway:3128"}, FetcherImage: "nbsandbox-fetcher:dev", FetcherMemory: GiB, FetcherCPUs: 1, FetcherSpill: 4 * GiB,
 			FetcherHTTPMemory: 128 * MiB, FetcherHTTPCPUs: 0.25,
 			Defined: []DefinedConnection{}},
 		UI: UI{Enabled: false, Listen: "127.0.0.1:8090", Auth: "none",
@@ -1121,6 +1127,9 @@ func (s Settings) Validate() error {
 		}
 		if c.FetcherMemory < 256*MiB || c.FetcherCPUs <= 0 {
 			add("connections: fetcher_memory must be at least 256MiB and fetcher_cpus positive (got %s, %v)", c.FetcherMemory, c.FetcherCPUs)
+		}
+		if c.FetcherSpill != 0 && c.FetcherSpill < 256*MiB {
+			add("connections.fetcher_spill: 0 (spill to /tmp, in memory) or at least 256MiB, got %s", c.FetcherSpill)
 		}
 		if c.FetcherHTTPMemory < 64*MiB || c.FetcherHTTPCPUs <= 0 {
 			add("connections: fetcher_http_memory must be at least 64MiB and fetcher_http_cpus positive (got %s, %v)", c.FetcherHTTPMemory, c.FetcherHTTPCPUs)

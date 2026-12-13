@@ -83,6 +83,11 @@ type Fetcher struct {
 	Hosts map[string]string
 	// MemoryBytes and NanoCPUs are the fetcher's own limits.
 	MemoryBytes, NanoCPUs int64
+	// SpillBytes bounds where DuckDB spills what doesn't fit in memory: a
+	// directory on disk of this fetcher's own (FetcherSpillDir), not its
+	// /tmp, which is in memory. Removed with the fetcher; the runner never
+	// mounts it. 0: no such directory, DuckDB spills to /tmp.
+	SpillBytes int64
 	// VaultLogin: the fetcher logs in to Vault itself (Kubernetes auth), as
 	// ServiceAccount, with a token for Vault's audience at
 	// FetcherVaultTokenPath; nothing else of the service account.
@@ -120,6 +125,10 @@ const (
 type SecretMount struct {
 	Secret, Key, Path string
 }
+
+// FetcherSpillDir is where a fetcher's disk spill is mounted
+// (Fetcher.SpillBytes); the fetcher's image has it, owned by its user.
+const FetcherSpillDir = "/spill"
 
 // FetcherSecretsDir is where a fetcher's mounted credentials are.
 const FetcherSecretsDir = "/etc/nbsandbox-fetcher/secrets" //nolint:gosec // a folder, not a credential

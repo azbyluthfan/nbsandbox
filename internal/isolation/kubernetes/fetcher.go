@@ -182,6 +182,23 @@ func buildFetcherPod(cfg Config, spec isolation.RunSpec, kind fetcherKind, gatew
 		{Name: "credentials", MountPath: "/etc/nbsandbox-fetcher/credentials", ReadOnly: true},
 		{Name: "tmp", MountPath: "/tmp"},
 	}
+	var env []corev1.EnvVar
+	if spill := spec.Fetcher.SpillBytes; spill > 0 {
+		// DuckDB's spill, on the node's disk rather than in memory: an
+		// emptyDir of this Pod's alone, gone with it. DuckDB stops at
+		// spill (max_temp_directory_size); the volume and the Pod's
+		// ephemeral storage leave room past that (DuckDB's files, logs),
+		// and past them the kubelet evicts the Pod rather than fill the
+		// node.
+		vol, disk := fetcherSpillDisk(spill)
+		volumes = append(volumes, corev1.Volume{Name: "spill", VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{
+			SizeLimit: resource.NewQuantity(vol, resource.BinarySI)}}})
+		mounts = append(mounts, corev1.VolumeMount{Name: "spill", MountPath: isolation.FetcherSpillDir})
+		limits[corev1.ResourceEphemeralStorage] = *resource.NewQuantity(disk, resource.BinarySI)
+		env = append(env,
+			corev1.EnvVar{Name: "NBSANDBOX_FETCHER_SPILL_DIR", Value: isolation.FetcherSpillDir},
+			corev1.EnvVar{Name: "NBSANDBOX_FETCHER_SPILL", Value: strconv.FormatInt(spill, 10)})
+	}
 	if len(spec.Fetcher.Mounts) > 0 {
 		var sources []corev1.VolumeProjection
 		for _, m := range spec.Fetcher.Mounts {
@@ -229,7 +246,7 @@ func buildFetcherPod(cfg Config, spec isolation.RunSpec, kind fetcherKind, gatew
 			Containers: []corev1.Container{{
 				Name:  fetcherContainer,
 				Image: spec.Fetcher.Image,
-				Env: []corev1.EnvVar{
+				Env: append([]corev1.EnvVar{
 					{Name: "HOME", Value: "/tmp"},
 					{Name: "PYTHONUNBUFFERED", Value: "1"},
 					{Name: "NBSANDBOX_FETCHER_CONFIG", Value: fetcherConfigPath},
@@ -238,7 +255,7 @@ func buildFetcherPod(cfg Config, spec isolation.RunSpec, kind fetcherKind, gatew
 					{Name: "NBSANDBOX_FETCHER_HTTP_LISTEN", Value: "0.0.0.0:" + strconv.Itoa(isolation.FetcherHTTPPort)},
 					{Name: "NBSANDBOX_FETCHER_GATEWAY", Value: gateway},
 					{Name: "NBSANDBOX_FETCHER_MEMORY", Value: strconv.FormatInt(memBytes, 10)},
-				},
+				}, env...),
 				Ports: []corev1.ContainerPort{
 					{Name: "flight", ContainerPort: isolation.FetcherPort, Protocol: corev1.ProtocolTCP},
 					{Name: "http", ContainerPort: isolation.FetcherHTTPPort, Protocol: corev1.ProtocolTCP},
@@ -264,6 +281,14 @@ func buildFetcherPod(cfg Config, spec isolation.RunSpec, kind fetcherKind, gatew
 		pod.Spec.ServiceAccountName = spec.Fetcher.ServiceAccount
 	}
 	return pod
+}
+
+// fetcherSpillDisk is the size of a fetcher's spill volume (an eighth past
+// DuckDB's bound, for its files' rounding) and its ephemeral storage, the
+// Pod's reservation and limit (64 MiB more, for its logs).
+func fetcherSpillDisk(spill int64) (volume, disk int64) {
+	volume = spill + spill/8
+	return volume, volume + 64<<20
 }
 
 // withFetcher tells the run Pod's runner where its fetcher is.
