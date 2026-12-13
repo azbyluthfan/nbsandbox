@@ -4,6 +4,10 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 
 ## [Unreleased]
 
+### Security
+
+- Built with Go 1.27.5 and golang.org/x/net v0.64.0, which fix vulnerabilities in net/http, its HTTP/2 code, mime/multipart and encoding/json (GO-2026-7037, 7038, 7039, 7049, 7052). The API, web UI and egress gateway parse requests with them.
+
 ## [0.6.0] - 2026-11-30
 
 ### Upgrading from 0.5.0
