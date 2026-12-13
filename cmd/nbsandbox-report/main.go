@@ -1,11 +1,11 @@
 // Copyright 2026 The nbsandbox Authors
 // SPDX-License-Identifier: Apache-2.0
 
-// Command nbsandbox-report renders docs/isolation-report.md from the findings
+// Command nbsandbox-report renders docs/isolation/isolation-report.md from the findings
 // the integration tests write, or checks a running deployment through its
 // API and writes that deployment's report.
 //
-//	nbsandbox-report -in bin/findings -out docs/isolation-report.md [-require]
+//	nbsandbox-report -in bin/findings -out docs/isolation/isolation-report.md [-require]
 //	nbsandbox-report check -url https://nbsandbox.example.com -user-a alice -user-b bob
 package main
 
@@ -13,17 +13,23 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/azbyluthfan/nbsandbox/internal/report"
 )
+
+// docsBreadcrumb starts the reports kept in docs/isolation/ (docs/README.md
+// is the docs' index).
+const docsBreadcrumb = "[Docs](../README.md) › [Isolation](README.md) › Isolation report\n\n"
 
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "check" {
 		os.Exit(runCheckCommand(os.Args[2:]))
 	}
 	in := flag.String("in", "bin/findings", "findings directory (<runtime>/<ID>.json)")
-	out := flag.String("out", "docs/isolation-report.md", "report file")
+	out := flag.String("out", "docs/isolation/isolation-report.md", "report file")
 	require := flag.Bool("require", false, "fail if a required test is missing or failed")
 	target := flag.String("target", "", "the make target named in the report (default: make report, or make report-k8s)")
 	flag.Parse()
@@ -41,6 +47,11 @@ func main() {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "nbsandbox-report:", err)
 		os.Exit(1)
+	}
+	// A report in docs/isolation/ is a page of the docs: it starts with the
+	// path back up their tree, as every page there does.
+	if strings.HasSuffix(filepath.ToSlash(filepath.Dir(filepath.Clean(*out))), "docs/isolation") {
+		_, _ = fmt.Fprint(f, docsBreadcrumb)
 	}
 	if err := report.RenderFor(f, runs, time.Now(), *target); err != nil {
 		fmt.Fprintln(os.Stderr, "nbsandbox-report:", err)

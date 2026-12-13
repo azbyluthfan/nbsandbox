@@ -62,7 +62,7 @@ func (b *fakeBackend) UpdateFetcherCredentials(_ context.Context, id string, cre
 	return nil
 }
 
-// A session's credentials (docs/plan-v0.6.md, V6): required when it opens,
+// A session's credentials (docs/project/plan-v0.6.md, V6): required when it opens,
 // given to its fetcher, replaceable while it is open (where the backend
 // can), and gone when it ends.
 func TestSessionCredentials(t *testing.T) {

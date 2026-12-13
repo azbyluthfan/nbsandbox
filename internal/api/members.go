@@ -11,7 +11,7 @@ import (
 	"github.com/azbyluthfan/nbsandbox/internal/spaces"
 )
 
-// Shared spaces (docs/plan-shared-spaces.md): who has which role.
+// Shared spaces (docs/project/plan-shared-spaces.md): who has which role.
 
 type memberJSON struct {
 	Principal string     `json:"principal"`

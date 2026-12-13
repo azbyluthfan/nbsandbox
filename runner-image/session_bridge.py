@@ -1,7 +1,7 @@
 # Copyright 2026 The nbsandbox Authors
 # SPDX-License-Identifier: Apache-2.0
 """The session bridge: the main process of an interactive session's
-container (docs/sessions.md). It starts an IPython kernel over Unix sockets
+container (docs/use/sessions.md). It starts an IPython kernel over Unix sockets
 inside the container and relays Jupyter messages between the kernel and
 nbsandboxd, which speaks to it over the container's stdin and stdout (an
 attach: the container has no network). One JSON message per line, in

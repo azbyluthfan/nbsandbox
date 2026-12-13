@@ -322,7 +322,7 @@ func TestPodUsage(t *testing.T) {
 	}
 }
 
-// A fetcher's per-run credentials (docs/plan-v0.6.md, V6): in its Secret,
+// A fetcher's per-run credentials (docs/project/plan-v0.6.md, V6): in its Secret,
 // mounted as a directory the kubelet keeps up to date, and replaced in
 // place for an open session.
 func TestFetcherCredentials(t *testing.T) {

@@ -4,15 +4,15 @@
 #
 # The reference isolation report, from a Mac: runs the integration suite on
 # Linux with Docker Engine in a Lima VM, once per runtime (runc, and gVisor's
-# runsc), and writes docs/isolation-report-linux.md. make report-linux.
+# runsc), and writes docs/isolation/isolation-report-linux.md. make report-linux.
 #
 # The VM needs Docker Engine, and for runsc gVisor registered as the Docker
-# runtime "runsc" (docs/gvisor.md). It builds nothing: the images are built
+# runtime "runsc" (docs/isolation/gvisor.md). It builds nothing: the images are built
 # here and copied in, and the suite is compiled here for Linux.
 #
 # Environment: LIMA_VM (default gvisor), RUNTIMES (default "runc runsc"),
 # RUN_MEMORY (memory per run, default 512MiB: the reference VM has 2 GB),
-# REPORT_OUT (default docs/isolation-report-linux.md), TESTFLAGS.
+# REPORT_OUT (default docs/isolation/isolation-report-linux.md), TESTFLAGS.
 set -eu
 cd "$(dirname "$0")/.."
 REPO=$(pwd)

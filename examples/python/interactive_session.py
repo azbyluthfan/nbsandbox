@@ -1,7 +1,7 @@
 # Copyright 2026 The nbsandbox Authors
 # SPDX-License-Identifier: Apache-2.0
 """Working with a notebook's live kernel over the API: an interactive
-session (docs/sessions.md), as the web editor does.
+session (docs/use/sessions.md), as the web editor does.
 
 1. Create a space with a notebook and its data.
 2. Open the notebook's session and connect to its WebSocket: Jupyter

@@ -6,7 +6,7 @@
 # processes, PostgreSQL, RustFS and the Docker socket proxy. Use
 # `make cluster-up` / `make test-cluster` (they set NBSANDBOX_DATA_DIR and
 # stop the dev stack, which uses the same port). Production deployments
-# (Kubernetes, several hosts) follow the same shape: see docs/scaling.md.
+# (Kubernetes, several hosts) follow the same shape: see docs/deploy/scaling.md.
 
 name: nbsandbox-cluster
 

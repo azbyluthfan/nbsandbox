@@ -3,7 +3,7 @@
 
 -- The environment a run read its space's names in ('' if the space binds
 -- none), and which connection each name meant when it was submitted
--- (docs/plan-data-access.md). No foreign key to connections: a run's
+-- (docs/project/plan-data-access.md). No foreign key to connections: a run's
 -- record outlives a connection deleted later; a queued run whose
 -- connection is gone fails at start.
 ALTER TABLE runs ADD COLUMN environment TEXT NOT NULL DEFAULT '';

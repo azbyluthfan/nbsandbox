@@ -408,7 +408,7 @@ func TestUploadRequiresMultipart(t *testing.T) {
 	}
 }
 
-// Creating a space for automation (docs/plan-v0.6.md, V2): members granted
+// Creating a space for automation (docs/project/plan-v0.6.md, V2): members granted
 // in the same call, and an Idempotency-Key that makes a retry safe.
 func TestCreateSpaceWithMembersAndKey(t *testing.T) {
 	e := newEnv(t)

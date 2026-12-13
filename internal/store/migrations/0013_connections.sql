@@ -1,7 +1,7 @@
 -- Copyright 2026 The nbsandbox Authors
 -- SPDX-License-Identifier: Apache-2.0
 
--- Connections: a user's data sources (docs/plan-data-access.md). The
+-- Connections: a user's data sources (docs/project/plan-data-access.md). The
 -- credential is never here: only where a secret provider keeps it.
 CREATE TABLE connections (
   id              TEXT PRIMARY KEY,

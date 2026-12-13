@@ -1,7 +1,7 @@
 -- Copyright 2026 The nbsandbox Authors
 -- SPDX-License-Identifier: Apache-2.0
 
--- A run's resource use over its life (docs/plan-compute-view.md): sampled
+-- A run's resource use over its life (docs/project/plan-compute-view.md): sampled
 -- by its worker, removed with the run.
 CREATE TABLE run_samples (
   run_id         TEXT    NOT NULL REFERENCES runs(id) ON DELETE CASCADE,

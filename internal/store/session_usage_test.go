@@ -11,7 +11,7 @@ import (
 )
 
 // Session samples, their sums, ended sessions in order, and per-run or
-// per-session credentials and their clean-up (docs/plan-v0.6.md, V4, V8).
+// per-session credentials and their clean-up (docs/project/plan-v0.6.md, V4, V8).
 func TestSessionUsageAndCredentials(t *testing.T) {
 	ctx := context.Background()
 	db := openTest(t)

@@ -1,7 +1,7 @@
 -- Copyright 2026 The nbsandbox Authors
 -- SPDX-License-Identifier: Apache-2.0
 
--- The compute view (docs/plan-compute-view.md): what each worker is, and
+-- The compute view (docs/project/plan-compute-view.md): what each worker is, and
 -- what it can take.
 ALTER TABLE workers ADD COLUMN role       TEXT   NOT NULL DEFAULT '';   -- worker, or all (one process)
 ALTER TABLE workers ADD COLUMN version    TEXT   NOT NULL DEFAULT '';

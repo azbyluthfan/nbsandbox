@@ -13,7 +13,7 @@ import (
 	"github.com/azbyluthfan/nbsandbox/internal/store"
 )
 
-// Member is a role in a space (docs/plan-shared-spaces.md). The space's
+// Member is a role in a space (docs/project/plan-shared-spaces.md). The space's
 // creator is listed first, an owner with Creator set.
 type Member struct {
 	Principal string

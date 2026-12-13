@@ -40,7 +40,7 @@ type SessionView struct {
 	Owner  string `json:"owner,omitempty"`
 	Worker string `json:"worker,omitempty"`
 	// Usage is an ended session's resource use, in the list of ended
-	// sessions (docs/plan-v0.6.md, V8).
+	// sessions (docs/project/plan-v0.6.md, V8).
 	Usage *SessionUsageSummary `json:"usage,omitempty"`
 }
 
@@ -254,7 +254,7 @@ func (a *API) restartSession(w http.ResponseWriter, r *http.Request) {
 
 // replaceSessionCredential is PUT .../credentials/{name}: the session's
 // own credential for one of its per-run names, replaced while it is open
-// (Kubernetes; docs/plan-v0.6.md, V6). Never returned or logged.
+// (Kubernetes; docs/project/plan-v0.6.md, V6). Never returned or logged.
 func (a *API) replaceSessionCredential(w http.ResponseWriter, r *http.Request) {
 	if !a.sessionsOn(w) {
 		return

@@ -13,7 +13,7 @@ import (
 	"github.com/azbyluthfan/nbsandbox/internal/store"
 )
 
-// Usage for sessions (docs/plan-v0.6.md, V8): summed from the samples,
+// Usage for sessions (docs/project/plan-v0.6.md, V8): summed from the samples,
 // listed once each session ends, in the order they ended, with a cursor.
 func TestSessionUsageAndEndedList(t *testing.T) {
 	ctx := context.Background()

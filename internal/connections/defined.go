@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// DefinedPrefix marks a connection the operator defines (docs/plan-v0.6.md,
+// DefinedPrefix marks a connection the operator defines (docs/project/plan-v0.6.md,
 // V5): a space declares a name with the type "defined:<name>", and a run's
 // names map it to the ID "defined:<name>".
 const DefinedPrefix = "defined:"

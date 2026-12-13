@@ -1,7 +1,7 @@
 // Copyright 2026 The nbsandbox Authors
 // SPDX-License-Identifier: Apache-2.0
 
-// Package secrets keeps connections' credentials (docs/plan-data-access.md).
+// Package secrets keeps connections' credentials (docs/project/plan-data-access.md).
 // A provider either stores a value nbsandbox was given (managed) or vouches
 // for one that already exists (referenced). Values go in, never out through
 // the API: only the run that needs a credential gets it, mounted by the

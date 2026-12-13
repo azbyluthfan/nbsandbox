@@ -3,7 +3,7 @@
 """The fetcher's entry point: reads the configuration, then starts the full
 fetcher (DuckDB and Arrow Flight, for SQL sources and HTTP APIs) or, for a
 run that reads only HTTP APIs (http_only), the HTTP proxy alone, which loads
-neither DuckDB nor Arrow (docs/plan-v0.6.md, V7)."""
+neither DuckDB nor Arrow (docs/project/plan-v0.6.md, V7)."""
 
 import json
 import os

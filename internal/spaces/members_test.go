@@ -143,7 +143,7 @@ func TestRoles(t *testing.T) {
 	}
 }
 
-// Creating a space with members and an idempotency key (docs/plan-v0.6.md,
+// Creating a space with members and an idempotency key (docs/project/plan-v0.6.md,
 // V2).
 func TestCreateWith(t *testing.T) {
 	ctx := context.Background()

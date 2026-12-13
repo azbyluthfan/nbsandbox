@@ -15,7 +15,7 @@
 #     the runner's and the fetcher's packages), which reports
 #     newly published advisories even in weeks without commits;
 #   - the latest release as published: deployed from GHCR as
-#     docs/deployment.md does, with notebooks run through it (every other job
+#     docs/deploy/docker.md does, with notebooks run through it (every other job
 #     builds the images from source).
 # A failure opens an issue. Also runs from the Actions tab ("Run workflow"),
 # e.g. before a release.
@@ -101,7 +101,7 @@ jobs:
         with:
           name: isolation-report-docker-${{ matrix.runtime }}
           path: |
-            docs/isolation-report.md
+            docs/isolation/isolation-report.md
             bin/findings/
 
   kubernetes:
@@ -110,7 +110,7 @@ jobs:
       fail-fast: false
       matrix:
         # The newest supported Kubernetes with both runtimes; the oldest
-        # supported with the default one (docs/kubernetes.md#supported-versions).
+        # supported with the default one (docs/deploy/kubernetes.md#supported-versions).
         include:
           - { k8s: "1.37", runtime_class: "" }
           - { k8s: "1.37", runtime_class: gvisor }
@@ -135,7 +135,7 @@ jobs:
         with:
           name: isolation-report-kubernetes-${{ matrix.k8s }}-${{ matrix.runtime_class || 'default' }}
           path: |
-            docs/isolation-report-kubernetes.md
+            docs/isolation/isolation-report-kubernetes.md
             bin/findings-k8s/
 
   calico:

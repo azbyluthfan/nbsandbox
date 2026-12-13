@@ -1,6 +1,6 @@
 # Copyright 2026 The nbsandbox Authors
 # SPDX-License-Identifier: Apache-2.0
-"""Two people working in one space (docs/sharing.md), end to end.
+"""Two people working in one space (docs/use/sharing.md), end to end.
 
 1. The owner creates a space, uploads a notebook and its data, and grants a
    member the write role.
