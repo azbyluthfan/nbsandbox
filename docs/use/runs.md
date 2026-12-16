@@ -54,7 +54,7 @@ Each run starts in a **fresh container** from the server's runner image:
 
 ## Packages
 
-The runner image has a fixed set of packages. `GET /v1/runtime` lists them with their versions, and the Python version:
+The runner image has a fixed set of packages: pandas, numpy, matplotlib and seaborn for data and charts, pyarrow, and libraries for building decks, Word documents, workbooks and PDFs (python-pptx, python-docx, openpyxl, xlsxwriter, reportlab, pypdf: [results.md](results.md#building-documents)). `GET /v1/runtime` lists them all with their versions, and the Python version:
 
 ```bash
 curl -s -u "$NBSANDBOX_USER:$NBSANDBOX_PASSWORD" "$NBSANDBOX_URL/v1/runtime"

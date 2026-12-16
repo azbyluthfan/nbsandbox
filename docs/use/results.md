@@ -31,6 +31,34 @@ Outputs, for any run that got as far as running:
 
 Runs are deleted automatically after 30 days by default (`runs.retention`), or by you with `DELETE …/runs/{run_id}`.
 
+## Building documents
+
+The runner image has libraries for the files people ask for, so a run can build them with custom packages off: **python-pptx** (PowerPoint), **python-docx** (Word), **openpyxl** and **xlsxwriter** (Excel), **reportlab** (PDF), **pypdf** (reading, merging and splitting PDFs), and **matplotlib** and **seaborn** for the charts in them. Write the files to `NBSANDBOX_OUTPUT_DIR` and they are the run's artifacts, to download or promote into the space:
+
+```python
+import os
+from pptx import Presentation
+from reportlab.lib.pagesizes import A4
+from reportlab.platypus import SimpleDocTemplate, Paragraph
+from reportlab.lib.styles import getSampleStyleSheet
+
+out = os.environ["NBSANDBOX_OUTPUT_DIR"]
+
+deck = Presentation()
+slide = deck.slides.add_slide(deck.slide_layouts[0])
+slide.shapes.title.text = "Quarterly report"
+deck.save(os.path.join(out, "report.pptx"))
+
+SimpleDocTemplate(os.path.join(out, "report.pdf"), pagesize=A4).build(
+    [Paragraph("Quarterly report", getSampleStyleSheet()["Title"])])
+```
+
+A chart goes into a deck, a Word document or a PDF as a PNG: save the matplotlib figure into `out` first, then `slide.shapes.add_picture(...)`, `doc.add_picture(...)` or reportlab's `Image(...)`. [tests/workloads/documents.ipynb](../../tests/workloads/documents.ipynb) builds one of each.
+
+**Fonts.** The image has no system fonts. Decks, Word documents and workbooks name their fonts and the program that opens them draws the text, so they look as usual. In what the run draws itself:
+- **reportlab's built-in fonts** (Helvetica, Times, Courier) cover Western European text only: `Łódź` or `東京` comes out as black boxes. For other Latin, Greek or Cyrillic text, register the DejaVu font matplotlib ships: `pdfmetrics.registerFont(TTFont("DejaVuSans", os.path.join(matplotlib.get_data_path(), "fonts/ttf/DejaVuSans.ttf")))`.
+- **Charts** use DejaVu Sans, which has no Chinese, Japanese or Korean characters (they come out as empty boxes, with a warning).
+
 ## Live logs
 
 `GET …/log/stream` is a Server-Sent Events stream:

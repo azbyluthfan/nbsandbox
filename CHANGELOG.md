@@ -9,9 +9,11 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 - **Workers on Docker with sizes may start fewer large runs at once.** A worker now counts its runs' memory, by default `runs.concurrency` runs of the default size (and at least the largest size). If you sized hosts for `runs.concurrency` runs of the largest size, set `runs.worker_memory` to that to keep the old behaviour. Without sizes, and on Kubernetes, nothing changes.
 - **The fetcher image has DuckDB's `azure` extension.** Use this release's fetcher image; an older one skips Azure Blob connections, and queries of them fail.
 - **Azure Blob connections need a secret** now, unless their new `auth` is `none` (a public container), and their `account` and `container` must be Azure names. One made before that isn't is refused when a run reads it, saying why; change it to fix it.
+- **The runner image is about 40 MB larger** (13 MB more to pull, compressed) with the document libraries below.
 
 ### Added
 
+- **Document libraries in the runner image:** python-pptx, python-docx, openpyxl, xlsxwriter, reportlab, pypdf and seaborn, so a run or session builds a PowerPoint deck, a Word document, an Excel workbook or a PDF as an artifact without custom packages ([use/results.md](docs/use/results.md#building-documents)). Editor completion covers them; MCP `nbsandbox_runtime` names them.
 - **Azure Blob Storage is read like S3:** an `azureblob` connection reads CSV and Parquet files in one container (`lake.csv('…')`, `lake.parquet('…')`), with an account key, a SAS token or a connection string, or none for a public container. Other containers of the account are out of reach. Its `endpoint` is Azure's by default; another cloud's, or an emulator's such as Azurite (the account in the path, plain http when the URL says so), can be set. `ca` trusts a private authority ([connect/create.md](docs/connect/create.md#azure-blob-storage)).
 
 ### Changed
@@ -20,6 +22,8 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 
 ### Not yet
 
+- **Documents back to agents:** an agent can build a deck or a PDF, but MCP `read_artifact` describes a binary file by its size instead of returning it; the user downloads it.
+- **No system fonts in the runner image:** PDFs from reportlab's built-in fonts show only Western European text, and charts have no Chinese, Japanese or Korean characters ([use/results.md](docs/use/results.md#building-documents)).
 - **CPUs aren't counted** when a worker on Docker starts runs: a run's CPUs are a cap, so runs that share cores run slower.
 - **Azure Blob Storage with Entra ID** (a managed identity or workload identity): connections use an account key, a SAS token or a connection string.
 
