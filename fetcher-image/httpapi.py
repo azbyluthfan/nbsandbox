@@ -282,8 +282,14 @@ class OAuth2:
         return access, time.time() + float(got.get("expires_in") or 300)
 
 
+LOG_PART = 512  # characters of each logged part (a request's path can be ~64 KB)
+
+
 def _log(*parts):
-    print("fetcher: http " + " ".join(str(p) for p in parts), file=sys.stderr)
+    def short(p):
+        p = str(p).replace("\n", " ").replace("\r", " ")
+        return p if len(p) <= LOG_PART else p[:LOG_PART] + "…"
+    print("fetcher: http " + " ".join(short(p) for p in parts), file=sys.stderr)
 
 
 class Handler(BaseHTTPRequestHandler):

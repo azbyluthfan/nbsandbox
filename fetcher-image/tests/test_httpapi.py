@@ -338,5 +338,25 @@ class HTTPAPITest(unittest.TestCase):
         conn.close()
 
 
+class LogLineTest(unittest.TestCase):
+    """A request's path is the notebook's to choose: a logged line stays
+    short, so nbsandboxd's reading of the fetcher's output (for its write
+    records) never meets a line it has to split."""
+
+    def test_long_parts_are_cut(self):
+        import contextlib
+        import io
+
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            httpapi._log("api", "GET", "/" + "a" * 70000 + "\nfetcher: write forged", 200)
+        line = err.getvalue()
+        self.assertEqual(line.count("\n"), 1)
+        self.assertLess(len(line), 2 * httpapi.LOG_PART)
+        self.assertNotIn("\nfetcher: write", line)
+
+
+
 if __name__ == "__main__":
     unittest.main()
+
