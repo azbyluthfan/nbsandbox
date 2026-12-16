@@ -8,7 +8,7 @@ The examples use `scripts/nbsandbox.sh`, set up as in [Using nbsandbox](README.m
 |---|---|---|
 | `queued`, `running` | not finished | |
 | `succeeded` | every cell ran | |
-| `failed` | a cell raised an exception (see `result.error`), a resource limit was hit, or the returned value was invalid (`output_invalid`, `output_too_large`) | notebook |
+| `failed` | a cell raised an exception (see `result.error`), a resource limit was hit, or the returned value was invalid (`output_invalid`, `output_too_large`); or, before any code ran, the space's packages failed to build (`packages`) or a per-run credential would expire before the time limit (`credential_expired`) | notebook; caller for the last two |
 | `oom` | memory limit reached | notebook |
 | `kernel_died` | the kernel crashed | notebook |
 | `timeout` | time limit reached | notebook |

@@ -4,14 +4,14 @@
 
     import nbsandbox
 
-    params = nbsandbox.parameters()        # the caller's JSON, exactly as sent
+    params = nbsandbox.parameters()        # the caller's JSON values
     ...
     nbsandbox.output({"forecast": forecast, "model": {"mape": 0.07}})
 
-parameters() returns the run's parameters as parsed JSON. papermill also
-injects each top-level key as a variable in the cell after the one tagged
-"parameters"; use parameters() when you need the exact JSON (big integers,
-key order, or keys you didn't declare).
+parameters() returns the run's parameters as parsed JSON: the values sent,
+with object keys sorted. papermill also injects each top-level key as a
+variable in the cell after the one tagged "parameters"; use parameters()
+when you need the JSON itself (big integers, or keys you didn't declare).
 
 output(value) records the value the run returns to its caller. It accepts any
 JSON-serialisable value and converts the usual data-science types:
