@@ -74,13 +74,8 @@ type WrapperStatus struct {
 	// Timings are when the runner's steps began (seconds since the epoch):
 	// wrapper_started, imports_done, kernel_ready, executed, rendered.
 	Timings map[string]float64 `json:"timings"`
-	Error   *struct {
-		CellIndex      *int   `json:"cell_index"`
-		ExecutionCount *int   `json:"execution_count"`
-		EName          string `json:"ename"`
-		EValue         string `json:"evalue"`
-	} `json:"error"`
-	CGroup struct {
+	Error   *WrapperError      `json:"error"`
+	CGroup  struct {
 		OOM             *int64 `json:"oom"`
 		OOMKill         *int64 `json:"oom_kill"`
 		MemoryPeakBytes *int64 `json:"memory_peak_bytes"`
@@ -89,6 +84,18 @@ type WrapperStatus struct {
 		PIDsMaxEvents   *int64 `json:"pids_max_events"`
 		CPUUsageUsec    *int64 `json:"cpu_usage_usec"`
 	} `json:"cgroup"`
+}
+
+// WrapperError is the status file's failing cell.
+type WrapperError struct {
+	CellIndex      *int   `json:"cell_index"`
+	ExecutionCount *int   `json:"execution_count"`
+	EName          string `json:"ename"`
+	EValue         string `json:"evalue"`
+	// A script's run: its path, and the line that raised (when the
+	// traceback names one). CellIndex is null then.
+	Script string `json:"script"`
+	Line   *int   `json:"line"`
 }
 
 // Evidence is everything known when a run ends.
@@ -100,12 +107,15 @@ type Evidence struct {
 	MemoryLimit int64
 }
 
-// CellError is the failing cell, when there is one.
+// CellError is the failing cell, when there is one. A script's run has no
+// cell: Script and Line say where it failed instead (in the message only).
 type CellError struct {
 	CellIndex      *int   `json:"cell_index"`
 	ExecutionCount *int   `json:"execution_count"`
 	ExceptionType  string `json:"exception_type"`
 	Message        string `json:"exception_message"`
+	Script         string `json:"-"`
+	Line           *int   `json:"-"`
 }
 
 // Outcome is a run's classified result.
@@ -202,7 +212,10 @@ func Classify(ev Evidence) Outcome {
 		o := Outcome{Status: StatusFailed, ErrorKind: KindExecutionError, Fault: FaultNotebook, Rendered: st.Rendered}
 		if st.Error != nil {
 			o.Cell = &CellError{CellIndex: st.Error.CellIndex, ExecutionCount: st.Error.ExecutionCount,
-				ExceptionType: st.Error.EName, Message: st.Error.EValue}
+				ExceptionType: st.Error.EName, Message: st.Error.EValue, Script: st.Error.Script, Line: st.Error.Line}
+			if o.Cell.Script != "" {
+				o.Cell.CellIndex = nil // a script has no cells
+			}
 		}
 		ename, evalue := "", ""
 		if o.Cell != nil {
@@ -253,7 +266,12 @@ func cellMessage(c *CellError) string {
 		return "a cell raised an exception"
 	}
 	where := "a cell"
-	if c.CellIndex != nil {
+	switch {
+	case c.Script != "" && c.Line != nil:
+		where = fmt.Sprintf("line %d of %s", *c.Line, c.Script)
+	case c.Script != "":
+		where = c.Script
+	case c.CellIndex != nil:
 		where = fmt.Sprintf("cell %d", *c.CellIndex)
 	}
 	return fmt.Sprintf("%s raised %s: %s", where, c.ExceptionType, c.Message)

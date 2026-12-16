@@ -23,6 +23,7 @@ Environment:
 
 Files in the run directory:
     input.ipynb            input: the notebook as it was when the run was submitted
+                           (a Python script: wrapped as a notebook by nbsandboxd)
     .nbsandbox-params.json   input: papermill parameters (optional)
     output.json            the value the notebook returned with nbsandbox.output
     output.ipynb           executed notebook, saved after every cell
@@ -267,6 +268,55 @@ def _original_cell_index(output_nb_path, cell_index):
     return cell_index
 
 
+def script_of(nb):
+    """The space path of the Python script a run's notebook wraps
+    (metadata.nbsandbox.script, set by nbsandboxd), or None for a notebook."""
+    try:
+        script = nb.get("metadata", {}).get("nbsandbox", {}).get("script")
+    except AttributeError:
+        return None
+    return script if isinstance(script, str) and script else None
+
+
+def _read_script(input_nb_path):
+    try:
+        with open(input_nb_path) as f:
+            return script_of(json.load(f))
+    except (OSError, ValueError):
+        return None
+
+
+_ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+_CELL_LINE = re.compile(r"Cell In\[(\d+)\], line (\d+)")
+
+
+def script_line(traceback, exec_count):
+    """The script's line a failure happened at: the innermost frame in the
+    script's cell (IPython names it "Cell In[<execution count>], line N";
+    the cell holds the script verbatim, so N is the script's line). None
+    when the traceback doesn't say (SystemExit, KeyboardInterrupt...)."""
+    text = _ANSI.sub("", "\n".join(traceback or []))
+    lines = [int(n) for count, n in _CELL_LINE.findall(text) if exec_count is None or int(count) == exec_count]
+    return lines[-1] if lines else None
+
+
+def script_error(error, script, traceback, failing_cell_tags):
+    """A script's failure: no cell index (a script has no cells), the
+    script's path, and the line when the script's own code raised."""
+    error = dict(error, cell_index=None, script=script, line=None)
+    if "nbsandbox-script-source" in failing_cell_tags:
+        error["line"] = script_line(traceback, error.get("execution_count"))
+    return error
+
+
+def _cell_tags(nb_path, index):
+    try:
+        with open(nb_path) as f:
+            return _tags(json.load(f)["cells"][index])
+    except (OSError, ValueError, KeyError, IndexError, TypeError):
+        return []
+
+
 # Outputs kept in the executed notebook, per run. Past this, outputs still go
 # to the live log (which has its own cap) but are no longer stored in the
 # notebook: papermill keeps the whole notebook in memory and rewrites it after
@@ -324,10 +374,11 @@ def make_cell_events(orig, events_path):
     """Wraps nbclient's NotebookClient.async_execute_cell to report when each
     code cell starts and finishes, numbered as in the uploaded notebook (the
     cell papermill injects for the parameters is neither reported nor
-    counted)."""
+    counted). A script's run reports no cells."""
     async def execute_cell(self, cell, cell_index, *args, **kwargs):
         mark("kernel_ready")  # the first cell nbclient sends: the kernel is up
-        if cell.get("cell_type") != "code" or "injected-parameters" in _tags(cell):
+        if cell.get("cell_type") != "code" or "injected-parameters" in _tags(cell) or script_of(self.nb):
+            # A script has no cells to report.
             return await orig(self, cell, cell_index, *args, **kwargs)
         index = cell_index - sum(1 for c in self.nb.cells[:cell_index] if "injected-parameters" in _tags(c))
         append_event(events_path, {"kind": "cell", "cell_index": index, "state": "started"})
@@ -345,6 +396,10 @@ def make_cell_events(orig, events_path):
 
 # Known log noise that is not useful to the notebook's author.
 _NOISE = ("Kernel is running over TCP without encryption",)
+# A script's parameters cell is empty, so papermill warns about every
+# parameter; for a script that is noise too.
+_SCRIPT_NOISE = ("Passed unknown parameter: ",)
+_quiet = {"script": False}
 
 
 def _ipc_kernel_manager():
@@ -368,7 +423,7 @@ def _clean_log_record(record):
     """Drop the trailing newline papermill keeps on each output chunk (it
     produced an empty line after every line) and known kernel noise."""
     msg = record.getMessage().rstrip("\n")
-    if not msg.strip() or any(n in msg for n in _NOISE):
+    if not msg.strip() or any(n in msg for n in _NOISE) or (_quiet["script"] and msg.startswith(_SCRIPT_NOISE)):
         return False
     record.msg, record.args = msg, None
     return True
@@ -486,6 +541,9 @@ def main(argv):
             write_status("wrapper_error", message="parameters must be a JSON object")
             return EXIT_WRAPPER_ERROR
 
+    script = _read_script(input_nb)
+    _quiet["script"] = bool(script)
+
     # papermill logs each line of cell output through the "papermill" logger
     # as the kernel produces it (log_output=True). Plain lines on stderr.
     handler = logging.StreamHandler(sys.stderr)
@@ -538,6 +596,10 @@ def main(argv):
             "ename": e.ename,
             "evalue": str(e.evalue)[:4000],
         }
+        if script:
+            index = extra["error"]["cell_index"]
+            tags = _cell_tags(input_nb, index) if index is not None else []
+            extra["error"] = script_error(extra["error"], script, getattr(e, "traceback", None), tags)
     except DeadKernelError as e:
         state, code = "dead_kernel", EXIT_DEAD_KERNEL
         extra["message"] = str(e)[:4000]

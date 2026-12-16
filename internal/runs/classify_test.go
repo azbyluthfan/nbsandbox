@@ -24,12 +24,13 @@ func ptr[T any](v T) *T { return &v }
 
 func execError(cell int, ename, evalue string) func(*WrapperStatus) {
 	return func(s *WrapperStatus) {
-		s.Error = &struct {
-			CellIndex      *int   `json:"cell_index"`
-			ExecutionCount *int   `json:"execution_count"`
-			EName          string `json:"ename"`
-			EValue         string `json:"evalue"`
-		}{CellIndex: ptr(cell), ExecutionCount: ptr(cell + 1), EName: ename, EValue: evalue}
+		s.Error = &WrapperError{CellIndex: ptr(cell), ExecutionCount: ptr(cell + 1), EName: ename, EValue: evalue}
+	}
+}
+
+func inScript(path string, line *int) func(*WrapperStatus) {
+	return func(s *WrapperStatus) {
+		s.Error.CellIndex, s.Error.Script, s.Error.Line = nil, path, line
 	}
 }
 
@@ -45,6 +46,10 @@ func TestClassify(t *testing.T) {
 		{"succeeded", Evidence{Status: status("succeeded")}, StatusSucceeded, "", "", ""},
 		{"failed: exception in cell 3", Evidence{Status: status("execution_error", execError(3, "ValueError", "boom"))},
 			StatusFailed, KindExecutionError, FaultNotebook, "cell 3 raised ValueError: boom"},
+		{"failed: a script's line", Evidence{Status: status("execution_error", execError(2, "ValueError", "boom"), inScript("jobs/report.py", ptr(7)))},
+			StatusFailed, KindExecutionError, FaultNotebook, "line 7 of jobs/report.py raised ValueError: boom"},
+		{"failed: a script, no line", Evidence{Status: status("execution_error", execError(2, "SystemExit", "1"), inScript("job.py", nil))},
+			StatusFailed, KindExecutionError, FaultNotebook, "job.py raised SystemExit: 1"},
 		{"failed: pids limit", Evidence{Status: status("execution_error", execError(0, "BlockingIOError", "[Errno 11] Resource temporarily unavailable"),
 			func(s *WrapperStatus) { s.CGroup.PIDsMaxEvents = ptr[int64](2) })}, StatusFailed, KindResourcePIDs, FaultNotebook, "process limit"},
 		{"failed: process limit without a pids counter (gVisor)", Evidence{Status: status("execution_error",
@@ -100,6 +105,11 @@ func TestClassifyKeepsCellDetails(t *testing.T) {
 	o := Classify(Evidence{Status: status("execution_error", execError(3, "ValueError", "boom"))})
 	if o.Cell == nil || *o.Cell.CellIndex != 3 || *o.Cell.ExecutionCount != 4 || o.Cell.ExceptionType != "ValueError" || !o.Rendered {
 		t.Fatalf("cell = %+v", o.Cell)
+	}
+	// A script has no cells, even if an older runner gave an index.
+	o = Classify(Evidence{Status: status("execution_error", execError(2, "ValueError", "boom"), func(s *WrapperStatus) { s.Error.Script = "a.py" })})
+	if o.Cell == nil || o.Cell.CellIndex != nil || o.Message != "a.py raised ValueError: boom" {
+		t.Fatalf("a script's failure: %+v %q", o.Cell, o.Message)
 	}
 	if o := Classify(Evidence{Status: status("succeeded", func(s *WrapperStatus) { s.Rendered = false })}); o.Rendered {
 		t.Fatal("render failure lost")
