@@ -374,7 +374,7 @@ func TestLimitsInDescriptions(t *testing.T) {
 		!strings.Contains(d["run_notebook"], "waits up to wait_seconds (default 120, at most 600)") {
 		t.Errorf("run_notebook: %s", d["run_notebook"])
 	}
-	for _, name := range []string{"run_cell", "open_session"} {
+	for _, name := range []string{"run_cell", "run_command", "open_session"} {
 		if !strings.Contains(d[name], "Limits of a session (a run's): 2 GiB memory, 1 CPU, 512 MiB in /tmp; no network") {
 			t.Errorf("%s: %s", name, d[name])
 		}
