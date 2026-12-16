@@ -45,7 +45,8 @@ func TestParametersCSVArtifact(t *testing.T) {
 }
 
 // The runner image's document libraries: a run builds a deck, a Word
-// document, two workbooks, a PDF and two charts as artifacts.
+// document, two workbooks, a PDF and two charts as artifacts; and its fonts:
+// a chart and a PDF in many scripts, with no missing glyphs.
 func TestDocumentArtifacts(t *testing.T) {
 	sp := space(t, "alice")
 	upload(t, "alice", sp, "", map[string]string{"documents.ipynb": ""})
@@ -57,6 +58,10 @@ func TestDocumentArtifacts(t *testing.T) {
 		DocxTables int      `json:"docx_tables"`
 		PDFPages   int      `json:"pdf_pages"`
 		PDFTitle   bool     `json:"pdf_title"`
+		// The image's fonts: a chart and a PDF in many scripts.
+		GlyphWarnings    []string `json:"glyph_warnings"`
+		PDFGlyphsMissing []string `json:"pdf_glyphs_missing"`
+		PDFWordsMissing  []string `json:"pdf_words_missing"`
 	}
 	_ = json.Unmarshal(res.Output, &out)
 	var arts struct{ Items []struct{ Path string } }
@@ -65,7 +70,7 @@ func TestDocumentArtifacts(t *testing.T) {
 	for _, a := range arts.Items {
 		listed[a.Path] = true
 	}
-	want := []string{"chart.png", "chart.xlsx", "deck.pptx", "report.docx", "report.pdf", "seaborn.png", "workbook.xlsx"}
+	want := []string{"chart.png", "chart.xlsx", "deck.pptx", "report.docx", "report.pdf", "scripts.pdf", "scripts.png", "seaborn.png", "workbook.xlsx"}
 	missing := []string{}
 	for _, f := range want {
 		if !listed[f] {
@@ -77,8 +82,10 @@ func TestDocumentArtifacts(t *testing.T) {
 	pptx := call(t, "GET", base+"deck.pptx", "alice", nil, nil)
 	pdf := call(t, "GET", base+"report.pdf", "alice", nil, nil)
 	ok := res.Status == "succeeded" && len(missing) == 0 && out.Slides == 2 && out.DocxTables == 1 && out.PDFPages == 1 && out.PDFTitle &&
+		out.GlyphWarnings != nil && len(out.GlyphWarnings) == 0 && out.PDFGlyphsMissing != nil && len(out.PDFGlyphsMissing) == 0 &&
+		out.PDFWordsMissing != nil && len(out.PDFWordsMissing) == 0 &&
 		pptx.Code == http.StatusOK && strings.HasPrefix(string(pptx.Body), "PK") && pdf.Code == http.StatusOK && strings.HasPrefix(string(pdf.Body), "%PDF-")
-	finding(t, "document-artifacts", "build a deck, a Word document, workbooks and a PDF in a run", "succeeded; every file an artifact, readable",
+	finding(t, "document-artifacts", "build a deck, a Word document, workbooks and a PDF in a run, and a chart and a PDF in many scripts", "succeeded; every file an artifact, readable; no missing glyphs",
 		fmt.Sprintf("%s; missing %v; output %s", res.Status, missing, res.Output), ok)
 	if !ok {
 		t.Fatalf("run %+v\nlog:\n%s", res, call(t, "GET", "/v1/spaces/"+sp+"/runs/"+run.ID+"/log", "alice", nil, nil).Body)
