@@ -345,7 +345,7 @@ func (s *Service) CreateWith(ctx context.Context, owner string, req CreateReques
 		sp, err := s.Get(ctx, owner, got)
 		return sp, true, err
 	}
-	return Space{ID: id, Name: name, CreatedAt: now, UpdatedAt: now, Usage: Usage{QuotaBytes: quota}}, false, nil
+	return Space{ID: id, Name: name, Owner: owner, Role: RoleOwner, CreatedAt: now, UpdatedAt: now, Usage: Usage{QuotaBytes: quota}}, false, nil
 }
 
 // createHash identifies a creation's body for its idempotency key: the name

@@ -18,8 +18,8 @@ func TestMembersRPC(t *testing.T) {
 	as := newServer(t)
 	alice, bob := as("alice"), as("bob")
 	sp, err := alice.spaces.CreateSpace(ctx, connect.NewRequest(&pb.CreateSpaceRequest{Name: "team"}))
-	if err != nil {
-		t.Fatal(err)
+	if err != nil || sp.Msg.Owner != "alice" || sp.Msg.Role != "owner" || sp.Msg.Usage == nil {
+		t.Fatalf("create: %v %v", sp, err)
 	}
 	sid := sp.Msg.Id
 	if _, err := bob.spaces.ListMembers(ctx, connect.NewRequest(&pb.ListMembersRequest{SpaceId: sid})); code(err) != connect.CodeNotFound {
