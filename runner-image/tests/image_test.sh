@@ -24,6 +24,13 @@ manifest=$(docker image inspect "$IMAGE" --format '{{index .Config.Labels "io.nb
 check "manifest label present"      '[ -n "$manifest" ]'
 check "manifest is valid JSON"      'printf "%s" "$manifest" | python3 -c "import json,sys; m=json.load(sys.stdin); assert m[\"status_schema_version\"]==2 and \"pandas\" in m[\"distributions\"] and m[\"import_names\"][\"sklearn\" if \"sklearn\" in m[\"import_names\"] else \"pandas\"]"'
 check "manifest maps imports"       'printf "%s" "$manifest" | python3 -c "import json,sys; m=json.load(sys.stdin); assert m[\"import_names\"][\"yaml\"]==[\"pyyaml\"], m[\"import_names\"].get(\"yaml\")"'
+check "document packages import"    'inside "python -c \"import pptx, docx, openpyxl, xlsxwriter, reportlab, pypdf, seaborn\""'
+# The documents workload builds a deck, a Word document, two workbooks and a
+# PDF, and reads them back; run with papermill as a run would, on a read-only root.
+check "documents notebook runs"     'out=$(docker run --rm --network none --read-only --tmpfs /tmp -e NBSANDBOX_RUN_DIR=/tmp/run -e NBSANDBOX_OUTPUT_DIR=/tmp/run/artifacts \
+  -v "$(cd "$(dirname "$0")/../../tests/workloads" && pwd)":/w:ro --entrypoint sh "$IMAGE" -c \
+  "mkdir -p /tmp/run/artifacts && papermill -k python3 --cwd /tmp /w/documents.ipynb /tmp/run/out.ipynb >/tmp/pm.log 2>&1 || { tail -n 40 /tmp/pm.log; exit 1; }; cat /tmp/run/output.json" 2>&1) &&
+  printf "%s" "$out" | python3 -c "import json,sys; o=json.load(sys.stdin); assert o[\"files\"]==[\"chart.png\",\"chart.xlsx\",\"deck.pptx\",\"report.docx\",\"report.pdf\",\"seaborn.png\",\"workbook.xlsx\"] and o[\"slides\"]==2 and o[\"docx_tables\"]==1 and o[\"xlsx_total\"]==\"=SUM(B2:B5)\" and o[\"pdf_pages\"]==1 and o[\"pdf_title\"], o" || { printf "%s\n" "$out" | tail -n 40; false; }'
 # Their output only when they fail (the last 40 lines: the failures).
 check "wrapper unit tests pass"     'out=$(docker run --rm --network none -v "$(cd "$(dirname "$0")/.." && pwd)":/src:ro --entrypoint python "$IMAGE" -B -m unittest discover -s /src/tests -q 2>&1) || { printf "%s\n" "$out" | tail -n 40; false; }'
 

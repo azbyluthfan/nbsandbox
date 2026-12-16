@@ -44,14 +44,22 @@ SKIP = {"pip", "setuptools", "wheel", "pkg_resources", "_distutils_hack", "paper
         "referencing", "rpds", "fastjsonschema", "attr", "attrs", "bleach", "tinycss2", "webencodings",
         "defusedxml", "mistune", "nbformat", "pandocfilters", "jupyterlab_pygments", "markupsafe", "jinja2",
         "bs4", "soupsieve", "tenacity", "tqdm", "click", "ansicolors", "colors", "entrypoints", "yaml",
-        "requests", "urllib3", "idna", "charset_normalizer", "certifi", "decorator", "packaging", "six"}
+        "requests", "urllib3", "idna", "charset_normalizer", "certifi", "decorator", "packaging", "six",
+        "et_xmlfile"}
 # Submodules imported on their own (import matplotlib.pyplot as plt): always
 # included, ahead of the per-package limit.
 PREFERRED = ["matplotlib.pyplot", "matplotlib.dates", "matplotlib.ticker", "numpy.linalg", "numpy.random", "numpy.fft",
              "numpy.ma", "pandas.api", "pandas.plotting", "pandas.tseries", "scipy.stats", "scipy.optimize",
              "scipy.interpolate", "scipy.signal", "scipy.sparse", "sklearn.model_selection", "sklearn.metrics",
              "sklearn.linear_model", "sklearn.preprocessing", "sklearn.ensemble", "sklearn.cluster", "statsmodels.api",
-             "dateutil.parser", "dateutil.relativedelta", "PIL.Image", "PIL.ImageDraw"]
+             "dateutil.parser", "dateutil.relativedelta", "PIL.Image", "PIL.ImageDraw", "pptx.util", "pptx.chart",
+             "docx.shared", "docx.enum", "openpyxl.styles", "openpyxl.chart", "openpyxl.utils", "reportlab.platypus",
+             "reportlab.lib", "reportlab.pdfgen"]
+# Modules two levels down that notebooks import on their own (from
+# reportlab.lib.pagesizes import A4): added after their package's submodules.
+DEEP = ["reportlab.lib.pagesizes", "reportlab.lib.units", "reportlab.lib.styles", "reportlab.lib.colors",
+        "reportlab.lib.enums", "reportlab.pdfgen.canvas", "pptx.chart.data", "pptx.enum.text", "docx.enum.text",
+        "docx.enum.table", "openpyxl.chart.reference"]
 MAX_NAMES = 600        # per module
 MAX_SIG = 160          # characters
 MAX_DOC = 160          # characters
@@ -152,6 +160,11 @@ def build():
             m = load(sub)
             if m is not None:
                 modules[sub] = describe(m)
+        for deep in DEEP:
+            if deep.split(".")[0] == name:
+                m = load(deep)
+                if m is not None:
+                    modules[deep] = describe(m)
     return {"schema_version": 1, "python_version": sys.version.split()[0], "modules": dict(sorted(modules.items()))}
 
 

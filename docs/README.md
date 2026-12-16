@@ -19,7 +19,7 @@ For people who run notebooks, in the web editor or with scripts. Index: [use/](u
 
 - [Spaces and files](use/spaces-and-files.md): creating a space; uploading, editing, moving and deleting its files.
 - [Runs](use/runs.md): starting a run with parameters; what a run gets (limits, files, no network); its statuses; packages.
-- [Results and live logs](use/results.md): a finished run's result, outputs and rendered notebook; following the log as it is written.
+- [Results and live logs](use/results.md): a finished run's result, outputs and rendered notebook; building documents (decks, Word, Excel, PDF) as artifacts; following the log as it is written.
 - [The web UI](use/web-ui.md): what the browser editor can do.
 - [Interactive sessions](use/sessions.md): a notebook's live kernel, in the editor or through the API: read-write or read-only files, limits, usage.
 - [Sharing a space](use/sharing.md): roles (read, write, owner), what sharing trusts, and each member reading data with their own connections.
