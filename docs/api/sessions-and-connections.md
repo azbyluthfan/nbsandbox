@@ -40,7 +40,7 @@ Then open the WebSocket `GET …/sessions/{session_id}/channel` and exchange **J
 
 Notebooks, sessions and functions read them with `nbsandbox.sql(...)`, or call an API through `nbsandbox.http(...)` ([connect/overview.md](../connect/overview.md)). Off unless the operator turns them on (`connections.enabled`); while off, these routes answer `404`.
 
-A **connection** is one of your data sources: PostgreSQL, MySQL, SQL Server, object storage (S3-compatible, Azure Blob) or an HTTP API; Azure Blob connections can be created and bound, but nothing reads them yet. Its secret goes to the deployment's secret provider and **never comes back** in any response.
+A **connection** is one of your data sources: PostgreSQL, MySQL, SQL Server, object storage (S3-compatible, Azure Blob) or an HTTP API. Its secret goes to the deployment's secret provider and **never comes back** in any response.
 
 ```bash
 curl -su alice:… -X POST "$URL/v1/connections" -H 'Content-Type: application/json' -d '{
@@ -53,6 +53,7 @@ curl -su alice:… -X POST "$URL/v1/connections" -H 'Content-Type: application/j
 - **The secret:** `{"value": "…"}` (nbsandbox stores it), `{"ref": "name#key"}` (an existing Kubernetes Secret in the runs namespace, from GitOps, Sealed Secrets or External Secrets Operator), or none (an open API). Replace it with `PATCH …/connections/{connection_id}`; every space using the connection gets the new one.
 - **Where it may point:** only hosts the operator allows (`connections.allowed`); never loopback or link-local (cloud metadata) addresses. Give the database a **read-only, least-privilege** user: the database's own permissions are the real boundary.
 - **Deleting** is refused (`409`) while a space binds it; `GET …/connections/{connection_id}` lists where (`used_by`).
+- **Writable:** a database or object storage connection can be made writable with `"access": "read_write"` and its targets, `write_tables` (`schema.table`) or one `write_prefix` folder; notebooks then append rows or write files there ([connect/writes.md](../connect/writes.md)). It is `read` by default.
 
 **In a space, names per environment.** Notebooks name `crm`, never a host or a secret; each environment says which connection a name means:
 

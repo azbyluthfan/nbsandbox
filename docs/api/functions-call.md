@@ -22,7 +22,7 @@ curl -u svc:… -H 'Content-Type: application/json' -d '{"parameters": {"region"
 
 ### The result
 
-Every finished call has the same shape: the `output` if it succeeded, an `error` with the reasons otherwise. Never both.
+Every finished call has the same shape: the `output` if it succeeded, an `error` with the reasons otherwise. Never both, except a streamed call that failed after sending items (`partial: true`).
 
 ```json
 {"run_id": "…", "status": "succeeded", "function": "forecast", "version": 2,

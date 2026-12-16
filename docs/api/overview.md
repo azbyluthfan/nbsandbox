@@ -33,8 +33,8 @@ nb() { curl -sS -u "$NBSANDBOX_USER:$NBSANDBOX_PASSWORD" "$@"; }
 - **Access:** you see your own spaces and those shared with you ([use/sharing.md](../use/sharing.md)). A space where you have no role answers `404`, exactly like one that doesn't exist, whatever the request contains; one where your role is too low answers `403`.
 - **IDs:** spaces and runs are lowercase UUIDs; anything else in their place is `400`. File paths are relative to the space and may contain `/`; `..`, absolute paths and names starting with `.nbsandbox` are refused.
 - **Request bodies:** JSON with `Content-Type: application/json`, except uploads (`multipart/form-data`) and file saves (the raw file). Unknown fields are refused with `400`, so typos don't pass silently.
-- **Errors:** always `{"error": {"code": "…", "message": "…"}}`. Act on `code` and the status; `message` is for people. Some errors add fields: `problems` (where parameters broke the contract), `current_version` (on file saves), `status` (asking for the result of a run that hasn't finished). See [9. Errors and retries](errors.md).
-- **Lists:** paged with `limit` (default 50, at most 200) and `cursor`. Pass the response's `next_cursor` to get the next page; it is empty on the last one.
+- **Errors:** always `{"error": {"code": "…", "message": "…"}}`. Act on `code` and the status; `message` is for people. Some errors add fields: `problems` (where parameters broke the contract), `current_version` (on file saves), `status` (asking for the result of a run that hasn't finished), `build_log` (with `packages_failed`), `dependency_warnings` (a run refused by the dependency check). See [9. Errors and retries](errors.md).
+- **Lists:** those that can grow (spaces, runs, a schedule's fires, the admin lists and the audit log) are paged with `limit` (default 50, at most 200) and `cursor`; the others come whole. Pass the response's `next_cursor` to get the next page; it is empty on the last one.
 - **Times** are RFC 3339 in UTC.
 
 ## Endpoint overview
@@ -42,7 +42,7 @@ nb() { curl -sS -u "$NBSANDBOX_USER:$NBSANDBOX_PASSWORD" "$@"; }
 | Area | Endpoints |
 |---|---|
 | Operations (no auth) | `GET /healthz`, `GET /readyz`, `GET /metrics` (internal; not forwarded by Caddy) |
-| Runtime | `GET /v1/runtime`: runner image, Python, packages, limits |
+| Runtime | `GET /v1/runtime`: runner image, Python, packages, limits; `GET /v1/runtime/completions`: the editor's completion index for the runner's packages |
 | Workers | `GET /v1/workers`: each worker's state, runtime, and runs and sessions held of its capacity (counts only; the run's `worker` names the one that holds it) |
 | Spaces | `POST/GET /v1/spaces` (`?role=`), `GET/PATCH/DELETE /v1/spaces/{id}` |
 | Members | `GET /v1/spaces/{id}/members`, `PUT/DELETE /v1/spaces/{id}/members/{principal}`, `POST /v1/spaces/{id}/transfer` ([use/sharing.md](../use/sharing.md)) |
@@ -54,8 +54,8 @@ nb() { curl -sS -u "$NBSANDBOX_USER:$NBSANDBOX_PASSWORD" "$@"; }
 | Functions | `GET …/functions`, `GET/DELETE …/functions/{name}`, `POST …/functions/{name}/versions` (publish), `GET …/versions/{version}`, `GET …/contract`, `POST …/invoke`, `POST …/versions/{version}/invoke` |
 | Schedules | `GET/POST …/schedules`, `GET/PATCH/DELETE …/schedules/{name}`, `POST …/pause`, `…/resume`, `…/fire`, `GET …/fires`; runs started by one: `GET …/runs?schedule=` ([schedules.md](schedules.md)) |
 | Packages | `GET/POST /v1/spaces/{id}/packages`: the space's package set, and building it now ([use/packages.md](../use/packages.md)) |
-| Connections | `POST/GET /v1/connections`, `GET/PATCH/DELETE /v1/connections/{connection_id}`, `GET/PUT /v1/spaces/{id}/connections` (your bindings), `GET/PUT /v1/spaces/{id}/names` (the declarations) |
-| Sessions | `POST/GET …/sessions`, `GET/DELETE …/sessions/{session_id}`, `POST …/interrupt`, `…/restart`, `…/sync`, `GET …/channel` (WebSocket) ([use/sessions.md](../use/sessions.md)) |
+| Connections | `POST/GET /v1/connections`, `GET/PATCH/DELETE /v1/connections/{connection_id}`, `GET/PUT /v1/spaces/{id}/connections` (your bindings), `GET/PUT /v1/spaces/{id}/names` (the declarations), `GET /v1/connections/defined` (the operator's connections) |
+| Sessions | `POST/GET …/sessions`, `GET/DELETE …/sessions/{session_id}`, `POST …/interrupt`, `…/restart`, `…/sync`, `GET …/channel` (WebSocket), `GET …/sessions/{session_id}/usage`, `PUT …/sessions/{session_id}/credentials/{name}` (replace a per-run credential) ([use/sessions.md](../use/sessions.md)) |
 | Administration (`nbsandbox.admin`) | `GET /v1/admin/spaces`, `PATCH/DELETE /v1/admin/spaces/{id}`, `GET /v1/admin/runs` (`?worker=` among others), `POST /v1/admin/runs/{run_id}/cancel`, `GET/PUT /v1/admin/drain`, `GET /v1/admin/audit`, `GET /v1/admin/sessions` (`?worker=`), `POST /v1/admin/sessions/{session_id}/end`, `POST /v1/admin/schedules/{schedule_id}/pause` ([auth/admin.md](../auth/admin.md)) |
 
 ## Viewing the spec

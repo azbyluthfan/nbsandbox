@@ -6,13 +6,13 @@ The same API is served over gRPC, gRPC-Web and the Connect protocol, on the same
 
 | Service | RPCs |
 |---|---|
-| `SpaceService` | `CreateSpace`, `ListSpaces`, `GetSpace`, `UpdateSpace`, `DeleteSpace`, `UploadFiles` (client stream), `ListFiles`, `GetFile` (server stream), `PutFile` (client stream), `MoveFile`, `DeleteFile`, `CreateFolder`, `GetSpacePackages`, `BuildSpacePackages` |
+| `SpaceService` | `CreateSpace`, `ListSpaces`, `GetSpace`, `UpdateSpace`, `DeleteSpace`, `UploadFiles` (client stream), `ListFiles`, `GetFile` (server stream), `PutFile` (client stream), `MoveFile`, `DeleteFile`, `CreateFolder`, `GetSpacePackages`, `BuildSpacePackages`, `ListMembers`, `PutMember`, `DeleteMember`, `TransferSpace` |
 | `FunctionService` | `ListFunctions`, `GetFunction`, `DeleteFunction`, `PublishFunction`, `GetFunctionVersion`, `GetFunctionContract`, `InvokeFunction` (with `wait_seconds`), `InvokeFunctionStream` (server stream) |
 | `AdminService` | `AdminListSpaces`, `AdminUpdateSpace`, `AdminDeleteSpace`, `AdminListRuns`, `AdminCancelRun`, `AdminGetDrain`, `AdminSetDrain`, `AdminListAudit`, `AdminListSessions`, `AdminEndSession`, `AdminPauseSchedule` |
-| `ConnectionService` | `CreateConnection`, `ListConnections`, `GetConnection`, `UpdateConnection`, `DeleteConnection`, `GetSpaceConnections`, `SetSpaceConnections` |
+| `ConnectionService` | `CreateConnection`, `ListConnections`, `GetConnection`, `UpdateConnection`, `DeleteConnection`, `ListDefinedConnections`, `GetSpaceConnections`, `SetSpaceConnections`, `GetSpaceNames`, `SetSpaceNames` |
 | `ScheduleService` | `ListSchedules`, `CreateSchedule`, `GetSchedule`, `UpdateSchedule` (the fields set change), `DeleteSchedule`, `PauseSchedule`, `ResumeSchedule`, `FireSchedule`, `ListScheduleFires` |
-| `SessionService` | `OpenSession`, `ListSessions`, `GetSession`, `EndSession`, `InterruptSession`, `RestartSession`, `SyncSession`, `SessionChannel` (bidirectional stream: the WebSocket's messages; the first request names the session) |
-| `RunService` | `GetRuntime`, `CreateRun`, `ListRuns`, `GetRun`, `CancelRun`, `GetRunResult` (with `wait_seconds`), `FollowRunResult` (server stream: items, then the result), `DeleteRun`, `GetRunNotebook`, `GetRunHTML`, `GetRunLog`, `GetArtifact` (server streams), `ListArtifacts`, `PromoteArtifact`, `FollowRunLog`, `FollowRunEvents`, `FollowSpaceEvents` (server streams) |
+| `SessionService` | `OpenSession`, `ListSessions`, `GetSession`, `EndSession`, `InterruptSession`, `RestartSession`, `SyncSession`, `GetSessionUsage`, `ReplaceSessionCredential`, `SessionChannel` (bidirectional stream: the WebSocket's messages; the first request names the session) |
+| `RunService` | `GetRuntime`, `GetCompletions`, `ListWorkers`, `CreateRun`, `ListRuns`, `GetRun`, `CancelRun`, `GetRunResult` (with `wait_seconds`), `FollowRunResult` (server stream: items, then the result), `DeleteRun`, `GetRunNotebook`, `GetRunHTML`, `GetRunLog`, `GetArtifact` (server streams), `ListArtifacts`, `PromoteArtifact`, `GetRunUsage`, `FollowRunLog`, `FollowRunEvents`, `FollowSpaceEvents` (server streams) |
 
 - **Same data.** Every message has the fields of its REST JSON twin, with the same names. Parameters and outputs are `google.protobuf.Value`, times are `Timestamp`.
 - **Same auth.** Send the same `authorization` metadata as the REST header (`Bearer <token>` or `Basic …`). Each RPC needs the same scope as its REST twin.

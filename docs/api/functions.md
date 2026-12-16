@@ -86,7 +86,7 @@ curl -u alice:… -H 'Content-Type: application/json' \
 - **Quota:** versions count toward the space's quota. `DELETE .../functions/{name}` removes a function and all its versions; its past calls and their results stay.
 - **Names:** function names are lowercase letters, digits, `-` and `_`.
 
-**Credentials:** a calling service sends a bearer token from your identity provider. Calling on behalf of a signed-in user, it exchanges the user's token for one issued to nbsandbox (On-Behalf-Of or token exchange) and needs the scopes `nbsandbox.functions.invoke nbsandbox.read`; the function's space must belong to that user. See [auth/overview.md](../auth/overview.md). In development, basic auth with a `users.yaml` user works the same way.
+**Credentials:** a calling service sends a bearer token from your identity provider. Calling on behalf of a signed-in user, it exchanges the user's token for one issued to nbsandbox (On-Behalf-Of or token exchange) and needs the scopes `nbsandbox.functions.invoke nbsandbox.read`; the user needs a role in the function's space (`read` is enough). See [auth/overview.md](../auth/overview.md). In development, basic auth with a `users.yaml` user works the same way.
 
 ---
 

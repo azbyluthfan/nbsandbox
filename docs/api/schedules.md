@@ -30,7 +30,7 @@ nb -H 'Content-Type: application/json' -d '{
 
 - **The target:** `notebook` (a path in the space), or `function` with an optional `version` (none: the latest at each fire). Not both.
 - **`cron`** (five fields) is required; **`time_zone`** is an IANA name, `UTC` by default. `next_fires` are the next five fire times, in UTC.
-- **Checked as a fire checks it,** so a schedule that can't fire isn't saved: the caller's role, the notebook or function version, the environment, the caller's bindings for the names the target reads (`400` or `404`, saying what is missing), the parameters against the input contract (`422`), the size (`403` without its scope). A name whose connection takes a credential per run is refused (`400`).
+- **Checked as a fire checks it,** so a schedule that can't fire isn't saved: the caller's role, the notebook or function version, the environment, the caller's bindings for the names the target reads (`400` or `404`, saying what is missing), the parameters against the input contract (`400` `invalid_parameters`, with `problems`), the size (`403` without its scope). A name whose connection takes a credential per run is refused (`400`).
 - **Refused:** a `cron` firing closer than `schedules.min_interval` (`400`, saying how close), a name in use (`409`), the space's or your schedules at their limit (`413`, `schedules.max_per_space`, `schedules.max_per_creator`), schedules turned off on this server (`409`).
 
 ## Change, pause, resume, delete

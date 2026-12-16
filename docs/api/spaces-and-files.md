@@ -61,7 +61,7 @@ The version is also in the file listing.
 **2. Save it back:**
 
 ```bash
-nb -X PUT --data-binary @model.py -H 'If-Match: "2fk-1b6x…"' "$NBSANDBOX_URL/v1/spaces/$SPACE/files/src/model.py"
+nb -X PUT --data-binary @model.py -H 'If-Match: "9f86d081884c7d65…"' "$NBSANDBOX_URL/v1/spaces/$SPACE/files/src/model.py"
 ```
 
 | Answer | Meaning | What to do |
@@ -94,7 +94,7 @@ The run's log ends with a line for each of these cases, so nothing is lost silen
 
 ## 10. Share a space
 
-A space's creator grants other callers (users or apps, by caller ID) a role: `read`, `write` or `owner`. Each member reads data with their own connections under the space's names. The guide is [use/sharing.md](../use/sharing.md).
+An owner of the space grants other callers (users or apps, by caller ID) a role: `read`, `write` or `owner`. Each member reads data with their own connections under the space's names. The guide is [use/sharing.md](../use/sharing.md).
 
 ```bash
 curl -su alice:… -X PUT "$URL/v1/spaces/$SPACE/members/bob" -H 'Content-Type: application/json' -d '{"role": "write"}'
