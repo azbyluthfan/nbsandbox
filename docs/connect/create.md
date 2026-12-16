@@ -20,9 +20,9 @@ curl -u alice:… -X POST https://nbsandbox.example/v1/connections -H 'Content-T
 | `sqlserver` | `host`, `port` (1433), `database`, `user` (a SQL login), `tls` (`prefer`; not `verify`) | the password |
 | `s3` | `endpoint` (`host[:port]`, no scheme), `bucket`, `region` (us-east-1), `access_key_id`, `use_ssl` (true), `url_style` (`vhost`, or `path` for MinIO, Ceph, RustFS), `ca` | the secret access key |
 | `azureblob` | `account`, `container`, `endpoint` (a URL; `https://<account>.blob.core.windows.net`), `auth` (`connection_string`; or `account_key`, `sas`, `none`), `ca` | by `auth`: the connection string, the account key or the SAS token; none for `none` ([below](#azure-blob-storage)) |
-| `http` | `url` (notebooks call paths under it), `auth` (`header`), and by `auth`: `auth_header` (Authorization) and `auth_prefix` (`"Bearer "`) for `header`; `user` for `basic`; `token_url`, `client_id`, `scope`, `audience` for `oauth2`; `ca` | the token or API key (`header`, optional), the password (`basic`), the client secret (`oauth2`); none for `none` |
+| `http` | `url` (notebooks call paths under it), `auth` (`header`), and by `auth`: `auth_header` (Authorization) and `auth_prefix` (`"Bearer "`) for `header`; `user` for `basic`; `token_url`, `client_id`, `scope`, `audience` for `oauth2`; `credential` (`stored`, or `per_run`: each run, session or call sends its own, [per-run credentials](per-run-credentials.md)); `ca` | the token or API key (`header`, optional), the password (`basic`), the client secret (`oauth2`); none for `none` |
 
-**Give nbsandbox a read-only user.** The database's own permissions are what really limits a query: nbsandbox refuses writes and more, but a role that can only `SELECT` the tables a notebook needs is the guarantee.
+**Give nbsandbox a read-only user.** The database's own permissions are what really limits a query: nbsandbox refuses writes and more unless the connection is [writable](writes.md), but a role that can only `SELECT` the tables a notebook needs is the guarantee.
 
 A connection may point only where the operator allows (`connections.allowed`); anything else is refused when you create it, and when a run starts.
 
@@ -65,4 +65,4 @@ In a notebook it is like any object store: `lake.csv('exports/latest.csv')`, `la
 
 ---
 
-Connections: [Overview](overview.md) · **Create a connection** · [Use a connection](use.md) · [Call an HTTP API](http-apis.md) · [Per-run credentials](per-run-credentials.md) · [Turning connections on](setup.md) · [Vault or OpenBao](vault.md)
+Connections: [Overview](overview.md) · **Create a connection** · [Use a connection](use.md) · [Call an HTTP API](http-apis.md) · [Write to a source](writes.md) · [Per-run credentials](per-run-credentials.md) · [Turning connections on](setup.md) · [Vault or OpenBao](vault.md)

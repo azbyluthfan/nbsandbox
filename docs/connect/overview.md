@@ -31,7 +31,7 @@ A credential reaches only the run's fetcher, never the notebook's container:
 2. **When a reading run starts**, its fetcher gets the credentials of the connections the run binds, and no others:
    - built-in store, on Docker: the worker opens them and passes them in the fetcher's environment, which the fetcher drops once read;
    - built-in store, on Kubernetes: the worker opens them into a Secret of the run's own, which only the fetcher Pod mounts;
-   - Kubernetes Secrets: the fetcher Pod mounts them; nbsandboxd never reads them;
+   - Kubernetes Secrets: the fetcher Pod mounts them; nbsandboxd fetches a referenced Secret only to check that it exists and has the key, and never keeps or uses its value;
    - Vault or OpenBao: the fetcher logs in with its own service account and reads them itself, through the gateway.
 3. **While the run lasts**, the notebook gets a token for its own fetcher, and through it data (SQL and files) or responses (HTTP, the fetcher adding the credential to each request). The token opens no source, and no other run's fetcher. Through a [writable connection](writes.md), the notebook sends rows or a file to the fetcher with the same token, and the fetcher writes them with the connection's credential: the credential still never leaves the fetcher.
 4. **When the run ends**, the fetcher is removed with its environment and mounts, the run's own Secret (Kubernetes) is deleted, and so are its per-run credentials.
@@ -67,4 +67,4 @@ The integration tests check each row (`TestConnectionsFetcherDies`, `TestConnect
 
 ---
 
-Connections: **Overview** · [Create a connection](create.md) · [Use a connection](use.md) · [Call an HTTP API](http-apis.md) · [Per-run credentials](per-run-credentials.md) · [Turning connections on](setup.md) · [Vault or OpenBao](vault.md)
+Connections: **Overview** · [Create a connection](create.md) · [Use a connection](use.md) · [Call an HTTP API](http-apis.md) · [Write to a source](writes.md) · [Per-run credentials](per-run-credentials.md) · [Turning connections on](setup.md) · [Vault or OpenBao](vault.md)

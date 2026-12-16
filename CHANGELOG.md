@@ -38,12 +38,23 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 
 - **A worker on Docker starts runs by their memory:** `runs.worker_memory` (`NBSANDBOX_RUN_WORKER_MEMORY`) is the memory a worker's runs have together, each counted at its size's limit; a run starts when its size fits, and `runs.concurrency` still bounds the number. Runs start in queue order, so a large run is never passed over by smaller ones behind it. Sessions and fetchers aren't counted ([operate/capacity.md](docs/operate/capacity.md#run-sizes)).
 - **A SQL fetcher spills to disk, not memory:** past three quarters of `connections.fetcher_memory`, DuckDB spills to a folder of the fetcher's own on disk (Docker: an anonymous volume, removed with the fetcher; Kubernetes: an emptyDir with a size limit and ephemeral storage to match), up to the new `connections.fetcher_spill` (4 GiB; `0` keeps the spill in `/tmp`, in memory). Before, it spilled into the fetcher's `/tmp`, a tmpfs counted toward the same limit, so a query needing more than the limit was killed; now it slows down, and one that would spill more than `fetcher_spill` fails saying so ([perf/fetchers.md](docs/perf/fetchers.md#a-fetcher-that-serves-sql)).
+- **The docs are a tree:** pages live in folders by task (`docs/start/`, `docs/use/`, `docs/connect/`, `docs/api/`, `docs/auth/`, `docs/deploy/`, `docs/operate/` and the others), and [docs/README.md](docs/README.md) maps every page. New pages: [deploy/object-storage.md](docs/deploy/object-storage.md) and [start/architecture.md](docs/start/architecture.md) (#104).
+
+### Fixed
+
+- **A connection can't reference nbsandbox's own Kubernetes Secrets.** A referenced Secret (`name#key`) was only checked for existing, so a connection could name another connection's stored secret or a live run's fetcher configuration and have its own fetcher send the value on. References to `nbsandbox-conn-…`, `nbsandbox-fetch-…` and Secrets labelled as nbsandbox's are refused when a connection is saved, and checked again when a run mounts one (so a connection saved earlier is refused at its next run).
+- **Write records survive a long fetcher line.** A fetcher output line over nbsandboxd's limit (a notebook could cause one with a long HTTP path) stopped the reading of later write records, so writes went unrecorded; long lines are now read in pieces, and the fetcher shortens its request log lines.
+- **The web UI with OIDC sign-in starts without users.yaml,** as the settings check already allowed; the Helm chart (which mounts users.yaml only for basic auth) failed to start with `ui.enabled: true` and `ui.auth: oidc`.
 
 ### Not yet
 
 - **CPUs aren't counted** when a worker on Docker starts runs: a run's CPUs are a cap, so runs that share cores run slower.
 - **Nobody is notified** when a fire is refused or a schedule paused: read its fires (the schedule's page in the web UI, or the API).
 - **Azure Blob Storage with Entra ID** (a managed identity or workload identity): connections use an account key, a SAS token or a connection string.
+- **`append` takes no key yet:** a run that runs again appends its rows again. Upserts come later ([connect/writes.md](docs/connect/writes.md)).
+- **SQL Server connections can't be verified** (`tls: verify` is refused), as before.
+- **Shared spaces' principals are caller IDs only;** an identity provider's groups come later.
+- **Replacing a session's credential needs Kubernetes:** on Docker a session keeps the credentials it was opened with.
 
 ### Security
 
@@ -65,7 +76,7 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 - **Creating spaces for automation:** `members` in `POST /v1/spaces` (and gRPC `CreateSpace`) grants roles in the same transaction, and an `Idempotency-Key` makes a retried creation return the space the first one made ([api/spaces-and-files.md](docs/api/spaces-and-files.md#1-set-up-a-space-and-its-files)).
 - **Run limits:** `quotas.max_runs` (runs queued or running in the spaces one creator owns, whoever started them) and `quotas.max_calls` (function calls queued or running per caller), off by default, with overrides per caller ID; over either, `429` with code `quota_exceeded` ([auth/limits.md](docs/auth/limits.md#quotas-per-owner)).
 - **A user's own credential, per run:** an `http` connection with `credential: per_run` keeps no secret; each run, session or function call supplies its own in `connection_credentials` (a user's short-lived token), sealed until the run ends and never in the run. With `expires_at`, a run whose credential would expire before its time limit fails before any code runs (`credential_expired`). An open session's credential can be replaced (Kubernetes) ([connect/per-run-credentials.md](docs/connect/per-run-credentials.md)).
-- **The operator's connections:** `connections.defined` defines `http`, per-run connections once for every space, their URL pinned in settings; a space's owner declares a name as one (`defined:<name>`), and nobody binds it ([connect/per-run-credentials.md](docs/connect/per-run-credentials.md#9-the-operators-connections)).
+- **The operator's connections:** `connections.defined` defines `http`, per-run connections once for every space, their URL pinned in settings; a space's owner declares a name as one (`defined:<name>`), and nobody binds it ([connect/per-run-credentials.md](docs/connect/per-run-credentials.md#the-operators-connections)).
 - **Usage for sessions:** a session's memory and CPU are sampled like a run's; `GET …/sessions/{session_id}/usage` returns them and their sum, and `GET …/sessions?status=ended` lists ended sessions with their usage, with a cursor, for a backend to collect each once ([use/sessions.md](docs/use/sessions.md#usage)).
 - **Run sizes:** `limits.sizes` lets a run or call choose its size (`"size": "large"`); a size other than `default_size` needs the scope `nbsandbox.size.<name>`. The run records its size; sessions use the default ([operate/capacity.md](docs/operate/capacity.md#run-sizes)).
 - **Custom packages on Kubernetes:** builds run as Pods that reach the package index only through the egress gateway (connections must be on), and each run's and session's Pod gets its space's set copied in by its worker, read-only for the notebook ([use/packages.md](docs/use/packages.md#on-kubernetes)). Helm: `packages.*`.

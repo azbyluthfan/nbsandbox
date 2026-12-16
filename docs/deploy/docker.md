@@ -61,8 +61,8 @@ Set at least the following:
 - **`NBSANDBOX_DOMAIN`:** the server's host name. Its DNS must point to this server.
 - **`NBSANDBOX_TLS`:** your e-mail address, for Let's Encrypt (ports 80 and 443 must be reachable from the internet). For a private host without public DNS, use `internal`: Caddy then uses its own certificate authority, and clients need `-k` or Caddy's root certificate.
 - **`DOCKER_GID`.**
-- **`NBSANDBOX_DB_PASSWORD`:** the password of the bundled PostgreSQL, long and random (`openssl rand -hex 24`; hex, because it goes into a URL). The database lives in the Docker volume `nbsandbox_pgdata`. To use your own PostgreSQL instead, remove the `postgres` service and set `NBSANDBOX_DATABASE_URL` for nbsandboxd.
-- **`NBSANDBOX_S3_SECRET_KEY`:** the secret key of the bundled object store, long and random (`openssl rand -hex 24`). File contents live in the Docker volume `nbsandbox_objects`. To use your own S3 store or Azure Blob Storage instead, remove the `rustfs` service and set `NBSANDBOX_STORAGE` and its settings for nbsandboxd (`storage:` in `settings.yaml` documents them). ([Object storage](object-storage.md))
+- **`NBSANDBOX_DB_PASSWORD`:** the password of the bundled PostgreSQL, long and random (`openssl rand -hex 24`; hex, because it goes into a URL). The database lives in the Docker volume `nbsandbox_pgdata`. To use your own PostgreSQL instead, remove the `postgres` service and its `depends_on` entry under `nbsandboxd` in `deploy/docker-compose.yml`, and change `NBSANDBOX_DATABASE_URL` in nbsandboxd's `environment` there (it overrides `settings.yaml`).
+- **`NBSANDBOX_S3_SECRET_KEY`:** the secret key of the bundled object store, long and random (`openssl rand -hex 24`). File contents live in the Docker volume `nbsandbox_objects`. To use your own S3 store or Azure Blob Storage instead, remove the `rustfs` service and its `depends_on` entry under `nbsandboxd` in `deploy/docker-compose.yml`, and change `NBSANDBOX_STORAGE` and the `NBSANDBOX_S3_*` lines in nbsandboxd's `environment` there, or replace them with `NBSANDBOX_AZURE_*` (they override `settings.yaml`; its `storage:` section documents them). ([Object storage](object-storage.md))
 
 Per-run limits, concurrency, retention and the rest are in `/etc/nbsandbox/settings.yaml`, which documents each setting.
 
@@ -126,7 +126,7 @@ scripts/nbsandbox.sh runs follow "$ID" "$RUN"     # the live log, ending with [d
 The integration suite, including the isolation report, runs against a separate dev stack on the same host. It doesn't touch the production stack or its data:
 
 ```bash
-sudo apt-get install -y golang-go     # or Go 1.27.4+ from go.dev
+sudo apt-get install -y golang-go     # or Go 1.27.5+ from go.dev
 sudo make runner-image
 sudo NBSANDBOX_DATA_DIR=/srv/nbsandbox-test DOCKER_GID=$(getent group docker | cut -d: -f3) make dev-data
 sudo chown -R 1000:1000 /srv/nbsandbox-test

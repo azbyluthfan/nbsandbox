@@ -20,7 +20,7 @@ curl -u app:… -X POST https://nbsandbox.example/v1/spaces/$SPACE/runs -H 'Cont
 - **An `Idempotency-Key`** compares the notebook, parameters and environment, not the credentials: a retry with a refreshed token returns the original run.
 - **In a session:** open it with `connection_credentials` too, and replace a credential while it is open with `PUT /v1/spaces/{id}/sessions/{session_id}/credentials/{name}` (`{"value": "…", "expires_at": "…"}`; its opener only). The fetcher uses the new one within about a minute, so replace it at least 2 minutes before the old one expires; the kernel keeps its state. **Kubernetes only:** on Docker a session keeps the credentials it was opened with (`409`): open a new session with fresh ones.
 
-## 9. The operator's connections
+## The operator's connections
 
 An operator can define connections once for every space, in settings: `http`, with `credential: per_run`, their URL pinned there.
 
@@ -38,4 +38,4 @@ connections:
 
 ---
 
-Connections: [Overview](overview.md) · [Create a connection](create.md) · [Use a connection](use.md) · [Call an HTTP API](http-apis.md) · **Per-run credentials** · [Turning connections on](setup.md) · [Vault or OpenBao](vault.md)
+Connections: [Overview](overview.md) · [Create a connection](create.md) · [Use a connection](use.md) · [Call an HTTP API](http-apis.md) · [Write to a source](writes.md) · **Per-run credentials** · [Turning connections on](setup.md) · [Vault or OpenBao](vault.md)

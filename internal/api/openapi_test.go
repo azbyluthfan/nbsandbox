@@ -65,3 +65,39 @@ func TestOpenAPIMatchesRouteTable(t *testing.T) {
 		t.Errorf("in api/openapi.yaml but not served: %v", extra)
 	}
 }
+
+// A flow mapping ({ description: A, b, ... }) with an unquoted comma in a
+// value splits it: YAML reads the part after the comma as a key with no
+// value. No key of the spec has a space and a null value, so any is that.
+func TestOpenAPINoSplitFlowValues(t *testing.T) {
+	b, err := os.ReadFile("../../api/openapi.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]any
+	if err := yaml.Unmarshal(b, &doc); err != nil {
+		t.Fatalf("openapi.yaml is not valid YAML: %v", err)
+	}
+	var bad []string
+	var walk func(path string, v any)
+	walk = func(path string, v any) {
+		switch v := v.(type) {
+		case map[string]any:
+			for k, x := range v {
+				if x == nil && strings.Contains(k, " ") {
+					bad = append(bad, path+": "+k)
+				}
+				walk(path+"/"+k, x)
+			}
+		case []any:
+			for _, x := range v {
+				walk(path+"[]", x)
+			}
+		}
+	}
+	walk("", doc)
+	sort.Strings(bad)
+	for _, k := range bad {
+		t.Errorf("%s: a value split at an unquoted comma; quote it", k)
+	}
+}

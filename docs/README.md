@@ -19,7 +19,7 @@ What nbsandbox does, screen by screen. Index: [start/](start/README.md).
 For people who run notebooks, in the web editor or with scripts. Index: [use/](use/README.md).
 
 - [Spaces and files](use/spaces-and-files.md): creating a space; uploading, editing, moving and deleting its files.
-- [Runs](use/runs.md): starting a run with parameters; what a run gets (limits, files, no network); its statuses; packages.
+- [Runs](use/runs.md): starting a run of a notebook or a Python script with parameters; what a run gets (limits, files, no network); its statuses; packages.
 - [Results and live logs](use/results.md): a finished run's result, outputs and rendered notebook; building documents (decks, Word, Excel, PDF) as artifacts; following the log as it is written.
 - [The web UI](use/web-ui.md): what the browser editor can do.
 - [Schedules](use/schedules.md): running a notebook or calling a function at set times, as yourself: cron and time zones, what happens when a fire is skipped, waits or is refused, and pausing.
@@ -46,7 +46,7 @@ For services, scripts and AI agents that call nbsandbox. Index: [api/](api/READM
 
 Reading databases, object storage and HTTP APIs where the data lives. Index: [connect/](connect/README.md).
 
-- [Overview](connect/overview.md): what a connection is, what a run can and can't reach, and what a notebook sees when something fails.
+- [Overview](connect/overview.md): what a connection is, where its credential goes, what a run can and can't reach, and what a notebook sees when something fails.
 - [Create a connection](connect/create.md): every type and its settings (PostgreSQL, MySQL, SQL Server, S3-compatible, Azure Blob Storage, HTTP), and encryption.
 - [Use a connection](connect/use.md): names in a space and environments, querying from a notebook, and reading in runs, sessions and function calls.
 - [Call an HTTP API](connect/http-apis.md): calling an API from notebook code through the fetcher, which adds the credential: paths, auth, OAuth 2.0, errors.

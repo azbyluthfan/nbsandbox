@@ -20,9 +20,12 @@ info:
     function, follow progress, handle errors), see the guide in docs/api/overview.md;
     for calling notebooks from other services, docs/api/functions.md.
 
-    The optional local web UI (off by default, its own port) serves the same
-    /v1 endpoints under /ui/api/as/{user}/v1/... without a password, acting
-    as {user}, plus GET /ui/api/users. It is a local tool only.
+    The optional web UI (off by default, its own port) serves the same /v1
+    endpoints. Signed in (ui.auth basic or oidc), they are under
+    /ui/api/v1/..., acting as the session's user. Without sign-in (ui.auth
+    none, a local tool on loopback only), they are under
+    /ui/api/as/{user}/v1/..., acting as {user} without a password, plus
+    GET /ui/api/users.
   license:
     name: Apache-2.0
     identifier: Apache-2.0
@@ -528,7 +531,7 @@ paths:
       parameters:
         - { name: actor, in: query, required: false, description: A caller ID, schema: { type: string } }
         - { name: space, in: query, required: false, schema: { type: string } }
-        - { name: action, in: query, required: false, description: An operation, e.g. CreateRun, schema: { type: string } }
+        - { name: action, in: query, required: false, description: "An operation, e.g. CreateRun", schema: { type: string } }
         - { name: since, in: query, required: false, schema: { type: string, format: date-time } }
         - { name: until, in: query, required: false, schema: { type: string, format: date-time } }
         - $ref: "#/components/parameters/Limit"
@@ -599,7 +602,7 @@ paths:
         "200":
           description: The file
           headers:
-            ETag: { description: The file's version, for If-Match when saving, schema: { type: string } }
+            ETag: { description: "The file's version, for If-Match when saving", schema: { type: string } }
           content:
             application/octet-stream: { schema: { type: string, format: binary } }
         "304": { description: Not modified (If-None-Match matched) }
@@ -780,6 +783,7 @@ paths:
                         type: { type: string, enum: [http] }
                         url: { type: string }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
   /v1/connections/{connection_id}:
@@ -961,7 +965,7 @@ paths:
         build log says why).
       responses:
         "202": { description: Building, content: { application/json: { schema: { $ref: "#/components/schemas/SpacePackages" } } } }
-        "200": { description: Built, or failed, content: { application/json: { schema: { $ref: "#/components/schemas/SpacePackages" } } } }
+        "200": { description: "Built, or failed", content: { application/json: { schema: { $ref: "#/components/schemas/SpacePackages" } } } }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
@@ -1043,7 +1047,7 @@ paths:
               required: [notebook]
               properties:
                 notebook: { type: string, description: "Path of a notebook (.ipynb) or a Python script (.py) in the space" }
-                files: { type: array, items: { type: string }, description: Files and folders the notebook reads, at their paths in the space }
+                files: { type: array, items: { type: string }, description: "Files and folders the notebook reads, at their paths in the space" }
                 contract:
                   description: |
                     Used instead of the contract in the notebook's metadata
@@ -1115,6 +1119,10 @@ paths:
         the wait ended first. Same Idempotency-Key rules as runs.
       parameters:
         - $ref: "#/components/parameters/Wait"
+        - $ref: "#/components/parameters/Stream"
+        - { name: Last-Event-ID, in: header, required: false, schema: { type: integer, minimum: 0 }, description: "Stream: resume after this item" }
+        - { name: after, in: query, required: false, schema: { type: integer, minimum: 0 }, description: "Stream: resume after this item" }
+        - { name: include, in: query, required: false, schema: { type: string, enum: [progress] }, description: "Stream: also send progress events" }
         - { name: Idempotency-Key, in: header, required: false, schema: { type: string, maxLength: 255 } }
       requestBody:
         required: false
@@ -1139,7 +1147,7 @@ paths:
             application/json: { schema: { oneOf: [ { $ref: "#/components/schemas/CallerResult" }, { $ref: "#/components/schemas/Run" } ] } }
             text/event-stream: { schema: { type: string } }
         "201": { description: Queued, content: { application/json: { schema: { $ref: "#/components/schemas/Run" } } } }
-        "202": { description: With wait, the run hadn't finished when the wait ended, content: { application/json: { schema: { $ref: "#/components/schemas/Run" } } } }
+        "202": { description: "With wait, the run hadn't finished when the wait ended", content: { application/json: { schema: { $ref: "#/components/schemas/Run" } } } }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
@@ -1169,6 +1177,10 @@ paths:
         the wait ended first. Same Idempotency-Key rules as runs.
       parameters:
         - $ref: "#/components/parameters/Wait"
+        - $ref: "#/components/parameters/Stream"
+        - { name: Last-Event-ID, in: header, required: false, schema: { type: integer, minimum: 0 }, description: "Stream: resume after this item" }
+        - { name: after, in: query, required: false, schema: { type: integer, minimum: 0 }, description: "Stream: resume after this item" }
+        - { name: include, in: query, required: false, schema: { type: string, enum: [progress] }, description: "Stream: also send progress events" }
         - { name: Idempotency-Key, in: header, required: false, schema: { type: string, maxLength: 255 } }
       requestBody:
         required: false
@@ -1187,7 +1199,7 @@ paths:
           description: With wait, the result; or a replay of an earlier request with the same Idempotency-Key (the run)
           content: { application/json: { schema: { oneOf: [ { $ref: "#/components/schemas/CallerResult" }, { $ref: "#/components/schemas/Run" } ] } } }
         "201": { description: Queued, content: { application/json: { schema: { $ref: "#/components/schemas/Run" } } } }
-        "202": { description: With wait, the run hadn't finished when the wait ended, content: { application/json: { schema: { $ref: "#/components/schemas/Run" } } } }
+        "202": { description: "With wait, the run hadn't finished when the wait ended", content: { application/json: { schema: { $ref: "#/components/schemas/Run" } } } }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
@@ -1247,14 +1259,13 @@ paths:
                     name: { type: string, pattern: "^[a-z0-9][a-z0-9_-]{0,62}$", description: "Unique in the space; can't change" }
       responses:
         "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Schedule" } } } }
-        "400": { $ref: "#/components/responses/BadRequest" }
+        "400": { description: "Invalid request; code invalid_parameters (with problems) when the parameters don't match the function's input contract", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { description: "A schedule has this name, or schedules are off (schedules.enabled)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "413": { description: "The space or the caller has as many schedules as allowed (schedules.max_per_space, schedules.max_per_creator)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-        "422": { description: "The parameters don't match the function's input contract", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
 
   /v1/spaces/{id}/schedules/{name}:
     parameters:
@@ -1292,13 +1303,12 @@ paths:
                     name: { type: string, description: "The schedule's own name, or absent: a name can't change" }
       responses:
         "200": { description: Changed, content: { application/json: { schema: { $ref: "#/components/schemas/Schedule" } } } }
-        "400": { $ref: "#/components/responses/BadRequest" }
+        "400": { description: "Invalid request; code invalid_parameters (with problems) when the parameters don't match the function's input contract", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/SchedulesOff" }
-        "422": { description: "The parameters don't match the function's input contract", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
     delete:
       security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.schedules] }]
       tags: [schedules]
@@ -1349,13 +1359,12 @@ paths:
         paused don't fire.
       responses:
         "200": { description: "On", content: { application/json: { schema: { $ref: "#/components/schemas/Schedule" } } } }
-        "400": { $ref: "#/components/responses/BadRequest" }
+        "400": { description: "Invalid request; code invalid_parameters (with problems) when the parameters don't match the function's input contract", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { description: "The schedule is not paused, or schedules are off", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-        "422": { description: "The parameters don't match the function's input contract", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
 
   /v1/spaces/{id}/schedules/{name}/fire:
     parameters:
@@ -1787,6 +1796,7 @@ paths:
                         written_bytes: { type: integer }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
   /v1/spaces/{id}/sessions/{session_id}/credentials/{name}:
@@ -1817,9 +1827,10 @@ paths:
                 value: { type: string, maxLength: 65536 }
                 expires_at: { type: string, format: date-time }
       responses:
-        "204": { description: Stored, and given to the session's fetcher }
+        "204": { description: "Stored, and given to the session's fetcher" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { description: "The session has ended, or the backend can't replace credentials (Docker)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
@@ -1955,7 +1966,7 @@ paths:
           content:
             application/json: { schema: { $ref: "#/components/schemas/CallerResult" } }
             text/event-stream: { schema: { type: string, description: "item events (ResultItem), progress events (RunEvent), then a result event (CallerResult)" } }
-        "202": { description: With wait, the run hadn't finished when the wait ended, content: { application/json: { schema: { $ref: "#/components/schemas/Run" } } } }
+        "202": { description: "With wait, the run hadn't finished when the wait ended", content: { application/json: { schema: { $ref: "#/components/schemas/Run" } } } }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
@@ -2066,7 +2077,7 @@ paths:
       tags: [runs]
       summary: Console output so far (the full log once finished)
       responses:
-        "200": { description: Log, one line per event, content: { text/plain: { schema: { type: string } } } }
+        "200": { description: "Log, one line per event", content: { text/plain: { schema: { type: string } } } }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
@@ -2086,7 +2097,7 @@ paths:
         minute after its first hour), and kept as long as the run. Empty
         when the backend can't sample (Kubernetes without metrics-server).
       responses:
-        "200": { description: Samples, oldest first, content: { application/json: { schema: { $ref: "#/components/schemas/RunSamples" } } } }
+        "200": { description: "Samples, oldest first", content: { application/json: { schema: { $ref: "#/components/schemas/RunSamples" } } } }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
@@ -2233,11 +2244,11 @@ components:
     BadRequest: { description: Invalid request, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
     Unauthorized: { description: "Missing or wrong credentials, or an invalid or expired token (WWW-Authenticate says which schemes are accepted)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
     TooManyRequests: { description: "Too many failed sign-ins with this username or from this address (basic auth): retry after Retry-After seconds; the password isn't checked meanwhile. Or, starting a run or calling a function, a run limit is reached (code quota_exceeded: quotas.max_runs for runs in the spaces their creator owns, quotas.max_calls for a caller's function calls); nothing was queued", headers: { Retry-After: { schema: { type: integer } } }, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-    Forbidden: { description: "The access token lacks this endpoint's scope (code forbidden; WWW-Authenticate names the scope). Basic-auth users hold every scope", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-    NotFound: { description: Missing, or owned by another user, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-    Conflict: { description: A run is active in the space, or the run is (not) finished, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    Forbidden: { description: "The access token lacks this endpoint's scope (code forbidden; WWW-Authenticate names the scope). Basic-auth users hold every scope except nbsandbox.admin, which users.yaml gives its admins", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    NotFound: { description: "Missing, or in a space where you have no role", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    Conflict: { description: "A run is active in the space, or the run is (not) finished", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
     DockerUnavailable: { description: Docker is unavailable; retry later (Retry-After), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-    TooLarge: { description: A file, the space quota or the request is too large; nothing was stored, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    TooLarge: { description: "A file, the space quota or the request is too large; nothing was stored", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
     SessionsUnavailable: { description: "No worker can hold the session now (the workers are drained, or none runs sessions): retry after Retry-After seconds (code sessions_unavailable)", headers: { Retry-After: { schema: { type: integer } } }, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
     SchedulesOff: { description: "Schedules are off on this nbsandbox (schedules.enabled: false): listing, pausing and deleting still work where the service runs", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
     SessionAction: { description: Sent to the session, content: { application/json: { schema: { type: object, required: [ok], properties: { ok: { type: boolean } } } } } }
@@ -2485,8 +2496,9 @@ components:
       properties:
         code:
           type: string
-          enum: [bad_request, unauthorized, forbidden, not_found, method_not_allowed, conflict, payload_too_large, unprocessable,
-                 invalid_parameters, invalid_contract, version_mismatch, version_required, docker_unavailable, too_many_requests, packages_failed, internal]
+          enum: [bad_request, unauthorized, forbidden, not_found, conflict, payload_too_large, unprocessable,
+                 invalid_parameters, invalid_contract, version_mismatch, version_required, docker_unavailable, too_many_requests,
+                 quota_exceeded, packages_failed, sessions_unavailable, internal]
         message: { type: string }
         problems:
           type: array
@@ -2525,7 +2537,7 @@ components:
       properties:
         bytes_used: { type: integer, description: All files including run outputs }
         quota_bytes: { type: integer }
-        file_count: { type: integer, description: User files, excluding runs/ }
+        file_count: { type: integer, description: "User files, excluding runs/" }
         run_count: { type: integer }
     Space:
       type: object
@@ -2734,9 +2746,9 @@ components:
         notebook: { type: string }
         owner: { type: string, description: "Who started it: a caller ID" }
         notebook_sha256: { type: string, description: Hash of the notebook snapshot the run executes }
-        function: { type: string, description: The published function, for an invocation }
+        function: { type: string, description: "The published function, for an invocation" }
         client: { type: string, description: "The application that started the run: the token's client (azp / client_id); absent for basic auth" }
-        version: { type: integer, description: The function version, for an invocation }
+        version: { type: integer, description: "The function version, for an invocation" }
         read_only_space: { type: boolean, description: The run sees the space (or the function's bundle) read-only }
         environment: { type: string, description: "The space environment the run read its connections' names in; absent if the space binds none" }
         size: { type: string, description: "Its size, one of limits.sizes (absent without sizes)" }
@@ -2749,7 +2761,7 @@ components:
         message: { type: string }
         cancelled_by: { type: string }
         cancel_reason: { type: string }
-        output_bytes: { type: integer, description: Size of the value the notebook returned, once succeeded }
+        output_bytes: { type: integer, description: "Size of the value the notebook returned, once succeeded" }
         queue_position: { type: integer, description: 1 = next to start; only while queued }
         waiting_for: { type: string, enum: [packages], description: "While queued: what the run waits for (packages: its space's package set is being built)" }
         dependency_warnings: { type: array, items: { $ref: "#/components/schemas/DependencyWarning" } }
@@ -2764,7 +2776,7 @@ components:
           properties:
             id: { type: string, format: uuid }
             name: { type: string, description: "Absent once the schedule was deleted" }
-        fire_time: { type: string, format: date-time, description: The fire time it was started for, with schedule }
+        fire_time: { type: string, format: date-time, description: "The fire time it was started for, with schedule" }
         writes:
           type: array
           description: "What it wrote through writable connections, as its fetcher recorded them (one run's GET only; refused writes are in the audit log)"
@@ -2860,7 +2872,7 @@ components:
           type: object
           required: [kind, fault, retryable, message]
           properties:
-            kind: { type: string, description: The error_kind, or the status when there is none }
+            kind: { type: string, description: "The error_kind, or the status when there is none" }
             fault: { type: string, enum: [notebook, caller, platform] }
             retryable: { type: boolean }
             message: { type: string }
@@ -2904,9 +2916,9 @@ components:
       properties:
         function: { type: string }
         version: { type: integer }
-        input: { description: JSON Schema for the parameters, or null }
+        input: { description: "JSON Schema for the parameters, or null" }
         mode: { type: string, enum: [single, stream], description: "single: one value (nbsandbox.output); stream: a sequence of items (nbsandbox.emit)" }
-        mode_inferred: { type: boolean, description: The mode comes from the notebook's calls, not the contract }
+        mode_inferred: { type: boolean, description: "The mode comes from the notebook's calls, not the contract" }
         output: { description: "single: JSON Schema for the value, or null" }
         item: { description: "stream: JSON Schema for each item, or null" }
     RunList:

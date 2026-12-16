@@ -17,7 +17,6 @@ const (
 	CodeUnauthorized        = "unauthorized"
 	CodeForbidden           = "forbidden" // the token lacks the route's scope (403)
 	CodeNotFound            = "not_found"
-	CodeMethodNotAllowed    = "method_not_allowed"
 	CodeConflict            = "conflict"
 	CodePayloadTooLarge     = "payload_too_large"
 	CodeUnprocessable       = "unprocessable"

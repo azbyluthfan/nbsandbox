@@ -28,7 +28,7 @@ A patch release with two fixes (Kubernetes runs copied their files slowly; Go 1.
 A patch release with two fixes (tornado 6.6.1 in the runner image; gVisor installs again on the local Kubernetes cluster) and:
 
 - **Faster results:** rendering `output.html` takes about 0.1 s instead of 1 s, so a small call on Docker takes 2.5 s instead of 2.9 s ([perf/runs-and-sessions.md](docs/perf/runs-and-sessions.md#starting-a-run)).
-- **The reference reports at production sizes:** the weekly CI run tests Linux with Docker Engine (runc and gVisor, default 2 GiB per run) and Kubernetes 1.37 (runc and gVisor); the reports in `docs/` are rendered from a passing run by a person and reviewed like any change ([project/releasing.md](docs/project/releasing.md)).
+- **The reference reports at production sizes:** the weekly CI run tests Linux with Docker Engine (runc and gVisor, default 2 GiB per run) and Kubernetes 1.37 (runc and gVisor); the reports in `docs/isolation/` are rendered from a passing run by a person and reviewed like any change ([project/releasing.md](docs/project/releasing.md)).
 
 ## Released in v0.2.0
 
@@ -86,15 +86,22 @@ For a backend that runs notebooks on its users' behalf: it creates its users' sp
 - **Run sizes:** chosen per run from an operator's list, each allowed by a scope ([operate/capacity.md](docs/operate/capacity.md#run-sizes)).
 - **Custom packages on Kubernetes:** builds through the egress gateway, sets copied into each Pod ([use/packages.md](docs/use/packages.md#on-kubernetes)).
 
+## Built, not yet released
+
+On `main`, for the next release. The [CHANGELOG](CHANGELOG.md)'s Unreleased section has the details and upgrade notes:
+
+- **Scheduled runs:** a notebook or a published function runs on a cron schedule, as the user who made it, with each fire recorded ([use/schedules.md](docs/use/schedules.md)).
+- **Editing files in place, for agents:** MCP `edit_file` replaces one exact piece of text (refused unless it occurs once), or a notebook's cell by its index, and returns a small diff; `read_file` takes a line range ([api/mcp.md](docs/api/mcp.md#tools)).
+- **Files a cell writes come back with its result:** each `run_cell` and `run_command` gets a fresh `OUTPUT_DIR` in the session's `/tmp`; every file left there comes back embedded, up to a budget shared by all of them (`-max-embed`), and the rest are described and stay in the session's `/tmp` ([api/mcp.md](docs/api/mcp.md#files-a-cell-or-a-command-writes)).
+- **Limits in the tools' own descriptions:** `run_notebook`, `open_session`, `run_cell` and `run_command` state the memory, CPUs, `/tmp`, time, the wait and that there is no network; a call that outlives its wait comes back as a result with a status, not an error.
+- **Shell commands for agents:** MCP `run_command` runs a command in a session's container and returns its exit code, stdout, stderr and the files it left in its output folder: nothing a cell can't already do.
+- **Python scripts as runs and functions:** a `.py` file runs, publishes as a function and is scheduled wherever a notebook can; nbsandbox runs it as a notebook it builds around it, so a failure names the script's line ([use/runs.md](docs/use/runs.md#python-scripts)).
+- **Document libraries in the runner image:** python-pptx, python-docx, openpyxl, xlsxwriter, reportlab, pypdf and seaborn ([use/results.md](docs/use/results.md#building-documents)).
+- **Binary files back to agents:** MCP `read_file` and `read_artifact` return a binary file embedded up to `-max-embed` (10 MiB by default); above it, a link to its API URL, which needs the caller's own credentials ([api/mcp.md](docs/api/mcp.md#binary-files)).
+- **Writes to external sources:** a connection's owner makes a database or object storage connection writable, with its targets; a notebook appends rows to a listed table or writes a Parquet or CSV file under a listed folder, through its run's fetcher, recorded on the run and in the audit log ([connect/writes.md](docs/connect/writes.md)).
+- **Fonts and previews:** Noto fonts in the runner image, so text beyond Latin doesn't render as boxes; images, PDFs, workbooks and decks preview in the web UI ([use/web-ui.md](docs/use/web-ui.md)).
+
 ## Next
-- **Scheduled runs.** Run a notebook or a published function on a cron schedule, as the user who made it, with each fire recorded.
-- **Editing files in place, for agents.** MCP `edit_file` replaces one exact piece of text (refused unless it occurs once) and returns a small diff, with a notebook's cell addressed by index; `read_file` takes a line range. Today `write_file` sends the whole file, which costs an agent tokens on a large notebook and can drop text by mistake.
-- **Files a cell writes come back with its result.** Each `run_cell` gets a fresh output folder; the files left there are returned with the cell's output (text inline up to a size, others as session files to read), as a run's artifacts are. Today a file a cell makes is only found if the agent goes looking for it.
-- **Limits in the tools' own descriptions.** `run_cell` and `run_notebook` say the time limit, memory, the wait cap and that there is no network, so an agent plans around them without calling `nbsandbox_runtime` first; a cell that outlives the wait comes back as a result with a status, not an error.
-- **Shell commands for agents.** MCP `run_command` runs a command in a session's container and returns stdout, stderr, the exit code and the files it left in its output folder. It gives nothing a cell can't already do (`subprocess`, `!ls`): the same container, limits, no network and files, in a shape agents use well.
-- **Python scripts as runs and functions.** A `.py` file runs like a notebook: parameters as JSON, stdout and stderr as the log, `nbsandbox.output()` and artifacts the same, publishable as a function. Same runner image: nbsandbox runs the script verbatim as a notebook it builds around it, so a failure names the script's line.
-- **Document libraries in the runner image.** python-pptx, python-docx, openpyxl and xlsxwriter, reportlab, pypdf and seaborn (pure Python, a few tens of MB), so a run can build a deck, a report or a workbook without custom packages being on. Other Python libraries stay a space's `requirements.txt`, within the operator's `packages.allowed`.
-- **Binary files back to agents.** MCP `read_file` and `read_artifact` return a binary file (a `.pptx`, a `.pdf`, an image) as an MCP resource: embedded up to a size, a short-lived download link above it. Today they say "a binary file of N bytes: not shown", so an agent can build a document but not hand it over.
 - **Authentication against Entra ID, end to end.** Keycloak is tested end to end (tokens, scopes, audience, token exchange); Entra ID is unit-tested against a local issuer and documented, and needs the same end-to-end test with a real tenant.
 - **Sandboxes on real clusters.** Run the suite under GKE Sandbox (gVisor) and AKS Pod Sandboxing (Kata), and add a GKE Terraform example beside the AKS one. `nbsandbox-report check` makes each one a deploy, a check and a teardown.
 
@@ -110,9 +117,8 @@ For a backend that runs notebooks on its users' behalf: it creates its users' sp
 | Distributed runs | One run over several machines: an orchestrator and workers on the run's private network, each reading its share of the data; DuckDB per worker first, a distributed engine (DataFusion with Ballista, or Daft on Ray) when a workload needs one ([plan](docs/project/plan-data-access.md#distributed-mode)) | isolation, runs, Helm |
 | Injected credentials | A connection's raw credential given to the notebook's own code, for clients that need it themselves (an SDK that signs requests or runs its own OAuth flow, a database driver in the notebook), redacted from logs, outputs and results, with the run's network open to that endpoint only, through the gateway ([plan](docs/project/plan-data-access.md#two-modes-mediated-and-injected)). Waits for a client that needs it | runs, runner image, gateway |
 | Iceberg | Iceberg tables and their catalogs, read like the other sources | fetcher |
-| Writes to external sources | Results written back to a database or object store, through the same connections; today a run writes artifacts | fetcher, runs |
+| More writes to external sources | What the first writes leave out: upserts and keyed appends (a retry that skips rows already written), creating tables, and Iceberg writes ([plan](docs/project/plan-writes.md)) | fetcher, runs |
 | A documents image, as an example | Converting PowerPoint and Word files to PDF (LibreOffice) and rendering HTML and CSS to PDF (WeasyPrint): system software pip can't install, too large for the default image. Published as an example built `FROM` the runner image on top of bring your own image, not as a second image nbsandbox maintains to the default image's standard: a team that wants it builds and patches its own copy. Waits for bring your own image | examples, runner images |
-| Fonts and previews | Noto fonts in the runner image, so text beyond Latin doesn't render as boxes in charts and documents; PDF, slide and spreadsheet previews in the web UI next to its image previews | runner image, web UI |
 | Filesystem quotas | Quotas enforced by the filesystem, not just checked every few seconds | host setup, spaces |
 | Firecracker backend | Same `Backend` interface; must pass `internal/isolation/backendtest` | isolation |
 

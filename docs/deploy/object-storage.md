@@ -101,7 +101,7 @@ The chart maps the two keys to `NBSANDBOX_S3_ACCESS_KEY` and `NBSANDBOX_S3_SECRE
 
 ## Docker Compose
 
-The Compose file bundles RustFS. `NBSANDBOX_S3_SECRET_KEY` in `deploy/.env` is both RustFS's key and nbsandboxd's ([One server with Docker](docker.md)). Keep `deploy/.env` readable by root only (`chmod 600`). To use your own S3 store or Azure container, remove the `rustfs` service and set the `NBSANDBOX_S3_*` or `NBSANDBOX_AZURE_*` variables of the `nbsandboxd` service instead.
+The Compose file bundles RustFS. `NBSANDBOX_S3_SECRET_KEY` in `deploy/.env` is both RustFS's key and nbsandboxd's ([One server with Docker](docker.md)). Keep `deploy/.env` readable by root only (`chmod 600`). To use your own S3 store or Azure container, remove the `rustfs` service and its `depends_on` entry under `nbsandboxd` in `deploy/docker-compose.yml`, and change the `NBSANDBOX_STORAGE` and `NBSANDBOX_S3_*` lines in nbsandboxd's `environment` there, or replace them with `NBSANDBOX_AZURE_*`. Those values override `settings.yaml`.
 
 ## Rotating a key
 

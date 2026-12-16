@@ -25,7 +25,7 @@ A run whose names are all HTTP APIs gets a fetcher that loads neither DuckDB nor
 | 0.5 | 2.7 s | 191 MiB/s | 14 / 15 MiB |
 | 1 | 1.3 s | 385 MiB/s | 14 / 15 MiB |
 
-Throughput follows the CPU limit (TLS and the copy are the fetcher's work); memory doesn't grow with the stream. The defaults, 128 MiB and 0.25 CPU, reserve an eighth of the memory and a quarter of the CPU of a fetcher that also serves SQL (1 GiB, 1 CPU). Raise `fetcher_http_cpus` for runs that read large responses.
+Throughput follows the CPU limit (TLS and the copy are the fetcher's work); memory doesn't grow with the stream. The defaults, 128 MiB and 0.25 CPU, reserve a quarter of the memory and of the CPU of a fetcher that also serves SQL (512 MiB, 1 CPU). Raise `fetcher_http_cpus` for runs that read large responses.
 
 ## A fetcher that serves SQL
 

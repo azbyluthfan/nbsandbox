@@ -116,14 +116,16 @@ jakarta,2026-05,158.0
 jakarta,2026-06,171.0
 ```
 
-What the run used, from `GET …/runs/$RUN`:
+What the run used, from `GET …/runs/$RUN` (under its `result`):
 
 ```json
 {
   "status": "succeeded",
-  "usage": { "duration_seconds": 4.74, "peak_memory_bytes": 123797504, "cpu_seconds": 4.31 },
-  "runtime": "runc",
-  "limits": { "memory_bytes": 2147483648, "cpus": 1, "pids": 256, "timeout_seconds": 600 }
+  "result": {
+    "usage": { "duration_seconds": 4.74, "peak_memory_bytes": 123797504, "cpu_seconds": 4.31 },
+    "runtime": "runc",
+    "limits": { "memory_bytes": 2147483648, "cpus": 1, "pids": 256, "timeout_seconds": 600 }
+  }
 }
 ```
 

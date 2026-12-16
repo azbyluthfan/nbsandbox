@@ -2,7 +2,7 @@
 
 # Plan: v0.6
 
-**Status (2026-11-29):** planned. Built in V1 to V10, in that order, in four pull requests merged in turn: V1 to V3, V4 to V7, V8 and V9, V10.
+**Status (2026-12-16):** built and released in v0.6.0 (2026-11-30), in V1 to V10, in four pull requests merged in turn: V1 to V3, V4 to V7, V8 and V9, V10. Worker capacity (V9) was later superseded by `runs.worker_memory` (#102).
 
 ## Why
 
@@ -169,7 +169,7 @@ limits:
   - An unknown size is refused (`400`).
 - **Sessions** always use the default size.
 - **Recorded:** the run records its size, shown in its result, its usage and the compute view.
-- **Worker capacity counts runs, not resources:** `runs.concurrency` stays a number of runs, whatever their size. On Docker, a worker must be sized for `runs.concurrency` runs of the largest size (`docs/deploy/scaling.md` says so); on Kubernetes, the scheduler places each pod by its size's requests. Capacity by resources comes later.
+- **Worker capacity counts runs, not resources:** `runs.concurrency` stays a number of runs, whatever their size. On Docker, a worker must be sized for `runs.concurrency` runs of the largest size (`docs/deploy/scaling.md` says so); on Kubernetes, the scheduler places each pod by its size's requests. Capacity by resources comes later. *Superseded (#102): a worker on Docker now starts runs by their sizes' memory, `runs.worker_memory` ([operate/capacity.md](../operate/capacity.md#run-sizes)).*
 
 ## V10. Custom packages on Kubernetes
 

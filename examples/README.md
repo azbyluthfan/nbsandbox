@@ -91,7 +91,7 @@ With tokens instead (see [docs/auth/overview.md](../docs/auth/overview.md)):
 
 The token needs the scopes for what the example does: `nbsandbox.spaces.write`, `nbsandbox.files.write`, `nbsandbox.runs` and `nbsandbox.read` (`nbsandbox.sessions` too for the interactive session), plus `nbsandbox.functions.publish` and `nbsandbox.functions.invoke` for the function part. A backend that only calls existing functions needs just `nbsandbox.functions.invoke nbsandbox.read`.
 
-Each client run creates a new space named `example <date time>` (the shared-space example deletes its own); delete it in the web UI or with `DELETE /v1/spaces/{id}` when done.
+Each client run creates a new space: `example <date time>` (`run_notebook.py`, `go/runnotebook`, `go/grpcclient`), `interactive example <date time>` (`interactive_session.py`), `shared example <date time>` (`shared_space.py`) and `for <user> <time>` (`for_your_users.py`). The last two delete their own; delete the others in the web UI or with `DELETE /v1/spaces/{id}` when done.
 
 ## From an AI agent
 

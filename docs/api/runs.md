@@ -96,7 +96,7 @@ nb -H 'Content-Type: application/json' -d '{"parameters": {"region": "bandung"}}
 ```
 
 - **Pin a version** with `…/functions/forecast/versions/2/invoke`.
-- **`"environment"`** in the body picks the space environment a function that reads connections uses; it must bind the names the version declares (`connections` on the version), or the call is `400` ([connect/use.md](../connect/use.md#6-in-a-published-function)).
+- **`"environment"`** in the body picks the space environment a function that reads connections uses; it must bind the names the version declares (`connections` on the version), or the call is `400` ([connect/use.md](../connect/use.md#in-a-published-function)).
 - **The answer is the same result** as `GET …/runs/{run_id}/result` in [2](#2-run-a-notebook-and-collect-its-outputs). A call is an ordinary run, so its log, outputs and events work the same way.
 - **A contract** (JSON Schemas in the notebook's metadata) checks parameters before anything runs (`400 invalid_parameters` with `problems`) and checks the output afterwards (`failed`, `output_invalid`). `GET …/functions/{name}/contract` returns it.
 - **Calls run side by side**, see the bundle read-only, and don't block the space's other runs.

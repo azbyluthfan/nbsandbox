@@ -106,7 +106,7 @@ nbsandbox.write_file(df, "lake", "exports/daily.csv", key=nbsandbox.parameters()
 ## 6. What is recorded
 
 - **On the run:** a run's view (`GET /v1/spaces/{id}/runs/{run_id}`) lists its `writes`: the connection's name, its type, `append` or `write_file`, the target, rows, bytes and time. MCP's `run_notebook` result includes them. Only writes that were made are listed.
-- **In the audit log:** every attempt the fetcher handled, as `connection.write` with the run, the caller, the target and the outcome: 200 written, 403 refused (with the reason), 502 failed at the source (with its error). Read it with `GET /v1/admin/audit?action=connection.write`. A session's writes are recorded there only.
+- **In the audit log:** every attempt the fetcher handled, as `connection.write` with the run, the caller, the target and the outcome: 200 written, 403 refused (with the reason; at most 100 refusals per run are recorded, so a notebook can't flood the log), 502 failed at the source (with its error). Read it with `GET /v1/admin/audit?action=connection.write`. A session's writes are recorded there only.
 
 Each record is signed by the fetcher with a key of the run's own, which the notebook never sees, so a notebook can't add records or change them.
 
@@ -126,3 +126,7 @@ connections:
 ```
 
 On Helm: `connections.writes.enabled` and `connections.writes.maxBytes`. The gateway needs nothing new: writes use the same endpoints as reads.
+
+---
+
+Connections: [Overview](overview.md) · [Create a connection](create.md) · [Use a connection](use.md) · [Call an HTTP API](http-apis.md) · **Write to a source** · [Per-run credentials](per-run-credentials.md) · [Turning connections on](setup.md) · [Vault or OpenBao](vault.md)

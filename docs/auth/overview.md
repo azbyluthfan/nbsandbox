@@ -12,7 +12,7 @@ nbsandbox accepts two kinds of credentials on every `/v1` endpoint:
 ```
 your app ──(user signs in)──► identity provider ──► access token for nbsandbox
 your app ── Authorization: Bearer <token> ──► nbsandboxd
-   1. signature: a key from the provider's published key set (RS*, PS* or ES* only; never "none" or HMAC)
+   1. signature: a key from the provider's published key set (RS256/384/512, PS256/384/512, ES256 or ES384 only; never "none" or HMAC)
    2. iss is exactly the configured issuer; aud includes nbsandbox's audience
    3. exp / nbf / iat within 60 s of clock leeway; lifetime at most max_lifetime (24 h)
    4. caller ID = <id_prefix>:<id claims>   e.g. entra:<tid>:<oid>
@@ -33,9 +33,9 @@ Your backend holds its users' access tokens, but those tokens were issued **for 
 
 Cache the exchanged token until shortly before it expires; don't exchange on every call. See [examples/](../../examples/) for a complete client.
 
-## Not yet
+## Sharing
 
-- Sharing a space with another caller (grants keyed by caller ID).
+A space's owners grant other callers a role in it, by caller ID: [use/sharing.md](../use/sharing.md).
 
 ---
 

@@ -13,7 +13,7 @@ scripts/nbsandbox.sh spaces create sales-forecast       # → {"id":"…","name"
 scripts/nbsandbox.sh spaces list
 ```
 
-A space can hold up to 500 MB by default (`uploads.max_space`), **including run outputs**. Deleting a space deletes everything in it.
+A space can hold up to 500 MiB by default (`uploads.max_space`), **including run outputs and published function versions**. Deleting a space deletes everything in it.
 
 A space can be **shared**: its creator grants others `read`, `write` or `owner`, and each reads data with their own connections ([sharing.md](sharing.md)).
 
@@ -28,7 +28,7 @@ scripts/nbsandbox.sh files list "$ID"
 - **All or nothing:** an upload either stores every file or none.
 - **Replacing:** uploading a file with an existing name replaces it.
 - **Folders:** use `?folder=`. A filename itself may not contain `/` or `..`.
-- **Limits:** 50 MB per file by default (`uploads.max_file`). Notebooks must be nbformat 4.
+- **Limits:** 50 MiB per file by default (`uploads.max_file`), and at most 100 files per upload. Notebooks must be nbformat 4.
 - **Python only:** runs use the Python 3 kernel. You can store any notebook, but running or publishing one whose kernel is another language (its `kernelspec` or `language_info` says R, Julia, …) is refused with `400`. A notebook that names no kernel is treated as Python.
 - **Reserved names:** names starting with `.nbsandbox` are reserved.
 

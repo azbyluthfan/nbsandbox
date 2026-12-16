@@ -30,7 +30,7 @@ gVisor needs Linux with Docker Engine (x86_64 or arm64). Docker Desktop is not a
 
 ## Results
 
-**Every week, in CI:** the whole integration suite runs on Linux with Docker Engine (GitHub's runner: 4 CPUs, 16 GB), once with `runc` and once with `runsc`, at the default limits (2 GiB, 1 CPU and 256 processes per run): **49 of 49 checks pass with each** ([isolation-report-linux.md](isolation-report-linux.md)). There, a small function call takes about 3.4 s with either runtime.
+**Every week, in CI:** the whole integration suite runs on Linux with Docker Engine (GitHub's runner: 4 CPUs, 16 GB), once with `runc` and once with `runsc`, at the default limits (2 GiB, 1 CPU and 256 processes per run): **61 of 61 checks pass with each** ([isolation-report-linux.md](isolation-report-linux.md)). There, a small function call takes about 3.4 s with either runtime.
 
 **What it costs** in detail, measured on 2026-11-08 on a smaller host (a 2-CPU, 2 GB VM with Ubuntu 26.04, Docker 29.9 and gVisor 20261102.0; runs limited to 512 MiB), with the same runner image (best of several runs):
 
