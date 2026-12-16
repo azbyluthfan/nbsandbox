@@ -23,6 +23,21 @@ This is off unless the operator turns it on ([turning connections on](setup.md))
 
 **In the web UI:** **Connections** on the spaces page lists yours, to add, change or delete (the secret field is write-only); each space's page has a **Connections** section, a name per row and an environment per column; and where a space has several environments, a picker next to **Run** chooses the one runs, sessions and function calls read in.
 
+## Where a credential goes
+
+A credential reaches only the run's fetcher, never the notebook's container:
+
+1. **At rest**, where the operator's secret provider keeps it: sealed in nbsandbox's database with `connections.secrets.master_key` (the built-in store), a Kubernetes Secret in the runs namespace, or [Vault or OpenBao](vault.md). A [per-run credential](per-run-credentials.md) is sealed in the database for its run only.
+2. **When a reading run starts**, its fetcher gets the credentials of the connections the run binds, and no others:
+   - built-in store, on Docker: the worker opens them and passes them in the fetcher's environment, which the fetcher drops once read;
+   - built-in store, on Kubernetes: the worker opens them into a Secret of the run's own, which only the fetcher Pod mounts;
+   - Kubernetes Secrets: the fetcher Pod mounts them; nbsandboxd never reads them;
+   - Vault or OpenBao: the fetcher logs in with its own service account and reads them itself, through the gateway.
+3. **While the run lasts**, the notebook gets a token for its own fetcher, and through it data (SQL and files) or responses (HTTP, the fetcher adding the credential to each request). The token opens no source, and no other run's fetcher.
+4. **When the run ends**, the fetcher is removed with its environment and mounts, the run's own Secret (Kubernetes) is deleted, and so are its per-run credentials.
+
+So a notebook can use the data its connections allow while the run lasts, but can't read or take away a credential. Interactive sessions and published functions work the same way: the fetcher lives as long as the session or the call.
+
 ## What a run can and can't reach
 
 | | |
