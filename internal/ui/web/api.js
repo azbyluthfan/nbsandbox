@@ -123,6 +123,11 @@ export class Api {
     return this.request("POST", "/spaces", { name });
   }
 
+  /** Changes a space (owners): {name}, {expires_after} ("72h"; null removes it), or both. */
+  updateSpace(space, patch) {
+    return this.request("PATCH", `/spaces/${enc(space)}`, patch);
+  }
+
   /** Files and folders (type "file" | "folder"), each file with its version. */
   files(space) {
     return this.request("GET", `/spaces/${enc(space)}/files`).then((d) => d.items);
