@@ -13,9 +13,16 @@ what the run's space binds:
    run's sources, no extensions loaded or installed, settings locked;
 3. the source's own role, which the connection's owner grants: read-only.
 
+Writes (docs/project/plan-writes.md) never go through SQL: a DoPut names
+one target (a listed table, or a path under the connection's write prefix),
+and the fetcher builds the INSERT or the COPY ... TO itself, with checked,
+quoted names. Only a connection its owner made writable, in a run whose
+caller may write, is attached without READ_ONLY.
+
 Every source is reached through the egress gateway, with the run's token.
 """
 
+import hashlib
 import hmac
 import json
 import os
@@ -26,6 +33,7 @@ import sys
 import threading
 
 import duckdb
+import pyarrow as pa
 import pyarrow.flight as fl
 
 import httpapi
@@ -46,7 +54,8 @@ START_FAILED = "fetcher: can't start: "
 
 
 class Refused(Exception):
-    """A query the gate refuses; the message says why."""
+    """A query the gate refuses, or a write the fetcher refuses; the message
+    says why."""
 
 
 # For a start error's message: the source being attached, and each
@@ -359,6 +368,39 @@ def azure_connection_string(s, secret):
     return f"BlobEndpoint={endpoint};"  # auth none: a public container
 
 
+DATABASES = ("postgresql", "mysql", "sqlserver")
+OBJECT_STORES = ("s3", "azureblob")
+
+
+def write_targets(src):
+    """What this run may write through src: its listed tables (databases) or
+    its write prefix (object storage); None if nothing (a read-only
+    connection, or one this run may not write through: write.refused)."""
+    w = src.get("write") or {}
+    if w.get("refused"):
+        return None
+    if src.get("type") in DATABASES and w.get("tables"):
+        return list(w["tables"])
+    if src.get("type") in OBJECT_STORES and w.get("prefix"):
+        return w["prefix"]
+    return None
+
+
+def _read_only(src):
+    """A database's ATTACH option: read-only unless this run may append to
+    some of its tables."""
+    return "" if write_targets(src) else ", READ_ONLY"
+
+
+def object_root(typ, s):
+    """An object store's root, as DuckDB names it: its bucket or container."""
+    if typ == "s3":
+        return f"s3://{s['bucket']}/"
+    if typ == "azureblob":
+        return f"az://{s['container']}/"
+    return ""
+
+
 def connect(cfg):
     """A DuckDB connection with the run's sources attached, then locked."""
     # SQL Server's extension is a community one (signed with the community
@@ -426,7 +468,7 @@ def connect(cfg):
                 f"CREATE SECRET {sec} (TYPE postgres, HOST {_lit(s['host'])}, PORT {fwd.port}, "
                 f"DATABASE {_lit(s['database'])}, USER {_lit(s['user'])}, PASSWORD {_lit(secret)})"
             )
-            con.execute(f"ATTACH {_lit(opts)} AS {_ident(name)} (TYPE postgres, SECRET {sec}, READ_ONLY)")
+            con.execute(f"ATTACH {_lit(opts)} AS {_ident(name)} (TYPE postgres, SECRET {sec}{_read_only(src)})")
         elif typ == "mysql":
             if "mysql" not in loaded:
                 con.execute("LOAD mysql")
@@ -448,7 +490,7 @@ def connect(cfg):
                 f"CREATE SECRET {sec} (TYPE mysql, HOST {_lit(host)}, PORT {fwd.port}, "
                 f"DATABASE {_lit(s['database'])}, USER {_lit(s['user'])}, PASSWORD {_lit(secret)}, {opts})"
             )
-            con.execute(f"ATTACH '' AS {_ident(name)} (TYPE mysql, SECRET {sec}, READ_ONLY)")
+            con.execute(f"ATTACH '' AS {_ident(name)} (TYPE mysql, SECRET {sec}{_read_only(src)})")
         elif typ == "sqlserver":
             if "mssql" not in loaded:
                 con.execute("LOAD mssql")
@@ -461,7 +503,7 @@ def connect(cfg):
                 f"CREATE SECRET {sec} (TYPE mssql, HOST '127.0.0.1', PORT {fwd.port}, "
                 f"DATABASE {_lit(s['database'])}, USER {_lit(s['user'])}, PASSWORD {_lit(secret)}{enc})"
             )
-            con.execute(f"ATTACH '' AS {_ident(name)} (TYPE mssql, SECRET {sec}, READ_ONLY)")
+            con.execute(f"ATTACH '' AS {_ident(name)} (TYPE mssql, SECRET {sec}{_read_only(src)})")
         elif typ == "s3":
             if "httpfs" not in loaded:
                 con.execute("LOAD httpfs")
@@ -513,7 +555,7 @@ def connect(cfg):
             apis[name] = httpapi.API(name, s, secret, gw["address"], gw["token"], ca, credential=own)
         else:
             continue  # a type this fetcher doesn't know
-        served.append({"name": name, "type": typ})
+        served.append({"name": name, "type": typ, **({"write": True} if write_targets(src) else {})})
     _attaching.clear()
     # Under the container's limit, with room for Arrow buffers and Python:
     # past it DuckDB spills rather than being killed.
@@ -576,11 +618,297 @@ class _Auth(fl.ServerMiddlewareFactory):
         return None
 
 
+# Names a write may give (docs/connect/writes.md): a table as schema.table
+# (nbsandboxd checks the connection's list the same way), a path's segments,
+# a retry key. Nothing that quotes, escapes, globs or climbs.
+TABLE_PART = re.compile(r"^[A-Za-z_][A-Za-z0-9_$]{0,62}$")
+PATH_SEGMENT = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.=+-]{0,254}$")
+WRITE_KEY = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.=-]{0,127}$")
+MAX_PATH = 1024
+MAX_COMMAND = 4096
+# A file's format, from its name, as COPY ... TO's options.
+FORMATS = {".parquet": "FORMAT parquet", ".csv": "FORMAT csv, HEADER true"}
+# The line a write is recorded with (nbsandboxd follows the fetcher's
+# output for it: isolation.FetcherRecordPrefix), signed with the run's
+# record key, which the notebook never has.
+RECORD = "fetcher: write "
+MAX_REFUSALS = 100
+
+
+def check_table(table, listed):
+    """A table an append names: exactly one the connection lists. Returns
+    its schema and table."""
+    if not isinstance(table, str) or not table:
+        raise Refused("the table must be a name, schema.table")
+    if table not in listed:
+        raise Refused(f"{table} isn't one of the tables this connection may append to ({', '.join(listed)})")
+    schema, _, name = table.partition(".")
+    if not TABLE_PART.match(schema) or not TABLE_PART.match(name):
+        raise Refused(f"{table} isn't a name the fetcher writes to (schema.table: letters, digits, _ and $)")
+    return schema, name
+
+
+def check_path(path, prefix, key=None):
+    """A file a write names: under the connection's write prefix, no '..',
+    a .parquet or .csv name. With key, the key goes into the file's name
+    (before its extension), so a retry with the same key writes the same
+    object. Returns the path and its COPY options."""
+    if not isinstance(path, str) or not path:
+        raise Refused("the path must be a file's path in the bucket or container, e.g. exports/daily.parquet")
+    if len(path) > MAX_PATH:
+        raise Refused(f"the path is longer than {MAX_PATH} characters")
+    if DOTDOT.search(path) or "\\" in path:
+        raise Refused("paths may not contain '..'")
+    if not path.startswith(prefix):
+        raise Refused(f"{path} is outside this connection's write prefix ({prefix})")
+    segments = path.split("/")
+    if any(not PATH_SEGMENT.match(s) for s in segments):
+        raise Refused(f"{path} isn't a path the fetcher writes to: segments of letters, digits and _ . = + -, "
+                      "separated by single slashes, none starting with '.' or '-'")
+    ext = next((e for e in FORMATS if path.endswith(e)), None)
+    if ext is None or len(segments[-1]) == len(ext):
+        raise Refused(f"{path}: the file's name must end in .parquet or .csv (its format)")
+    if key is not None:
+        if not isinstance(key, str) or not WRITE_KEY.match(key) or ".." in key:
+            raise Refused("key must be 1 to 128 letters, digits and _ . = -, without '..'")
+        path = path[: -len(ext)] + "-" + key + ext
+        if len(path) > MAX_PATH or not PATH_SEGMENT.match(path.rsplit("/", 1)[-1]):
+            raise Refused("the path with its key is too long")
+    return path, FORMATS[ext]
+
+
+class _Put:
+    """One write's data from the notebook, received whole before anything is
+    written: counted against the run's cap as it arrives, and kept in a file
+    of the fetcher's own (its spill folder, or /tmp), so a write refused at
+    the cap, or a stream that breaks, never reaches the source."""
+
+    def __init__(self, writes, reader):
+        self.writes, self.reader = writes, reader
+        self.rows = self.bytes = 0
+        self.path = ""
+
+    def receive(self):
+        import tempfile
+
+        d = os.path.join(os.path.dirname(spill_directory()), "writes")
+        os.makedirs(d, mode=0o700, exist_ok=True)
+        fd, self.path = tempfile.mkstemp(dir=d, suffix=".arrow")
+        with os.fdopen(fd, "wb") as f, pa.ipc.new_file(f, self.reader.schema) as w:
+            for chunk in self.reader:
+                b = chunk.data
+                if b is None:
+                    continue
+                n = b.nbytes
+                with self.writes.lock:
+                    if self.writes.used + n > self.writes.max_bytes:
+                        self.writes.full = True
+                        raise Refused(self.writes.cap_message())
+                    self.writes.used += n
+                self.rows += b.num_rows
+                self.bytes += n
+                w.write_batch(b)
+
+    def batches(self):
+        """What was received, as a reader DuckDB scans (read from the file by
+        Python: DuckDB's own file access stays off)."""
+        f = pa.ipc.open_file(pa.memory_map(self.path))
+        return pa.RecordBatchReader.from_batches(f.schema, (f.get_batch(i) for i in range(f.num_record_batches)))
+
+    def close(self):
+        if self.path:
+            try:
+                os.unlink(self.path)
+            except OSError:
+                pass
+
+
+class Writes:
+    """A run's writes through its fetcher (docs/project/plan-writes.md): one
+    DoPut is one write, checked against the run's configuration (which
+    nbsandboxd made from the connection's targets and the caller's role),
+    built here, and recorded."""
+
+    def __init__(self, cfg, con):
+        w = cfg.get("writes") or {}
+        self.key = bytes.fromhex(w.get("key") or "")
+        self.max_bytes = int(w.get("max_bytes") or 0)
+        self.sources = {s["name"]: s for s in cfg.get("sources", [])}
+        self.con = con
+        self.lock = threading.Lock()
+        self.used = 0
+        self.full = False
+        self.refusals = 0
+
+    def cap_message(self):
+        return (f"this run's writes reached their cap ({self.max_bytes} bytes, connections.writes.max_bytes): "
+                "no more writes in this run")
+
+    def record(self, entry):
+        """Prints the write's record for nbsandboxd (the run's writes and the
+        audit log). Notebook-given strings are cut short; JSON escapes them.
+        Refusals past MAX_REFUSALS in a run aren't recorded: a notebook can't
+        flood the audit log."""
+        if entry.get("outcome") == "refused":
+            self.refusals += 1
+            if self.refusals > MAX_REFUSALS:
+                return
+        for k in ("name", "target", "reason"):
+            if isinstance(entry.get(k), str):
+                entry[k] = entry[k][:MAX_PATH]
+        payload = json.dumps(entry, separators=(",", ":"), sort_keys=True)
+        mac = hmac.new(self.key, payload.encode(), hashlib.sha256).hexdigest() if self.key else ""
+        print(f"{RECORD}{mac} {payload}", file=sys.stderr, flush=True)
+
+    def command(self, raw):
+        if len(raw) > MAX_COMMAND:
+            raise Refused("the write's description is too long")
+        try:
+            cmd = json.loads(raw)
+        except ValueError:
+            raise Refused("the write's description isn't JSON") from None
+        if not isinstance(cmd, dict) or cmd.get("op") not in ("append", "write_file"):
+            raise Refused("a write is append (rows into a table) or write_file (a file into object storage)")
+        if not isinstance(cmd.get("name"), str) or not cmd["name"]:
+            raise Refused("the write must name a connection")
+        return cmd
+
+    def target(self, cmd):
+        """Checks a write against the run's configuration: (source, target,
+        how to write it). Refused with the reason otherwise."""
+        op, name = cmd["op"], cmd["name"]
+        src = self.sources.get(name)
+        if src is None or src.get("type") not in DATABASES + OBJECT_STORES + ("http",):
+            raise Refused(f"this run has no connection named {name!r}")
+        typ = src["type"]
+        if op == "append" and typ not in DATABASES:
+            raise Refused(f"{name} is a {typ} connection: append writes rows into a database's table "
+                          "(write_file writes files to object storage)")
+        if op == "write_file" and typ not in OBJECT_STORES:
+            raise Refused(f"{name} is a {typ} connection: write_file writes files to object storage "
+                          "(append writes rows into a database's table)")
+        w = src.get("write") or {}
+        if w.get("refused"):
+            raise Refused(f"{name}: {w['refused']}")
+        targets = write_targets(src)
+        if targets is None:
+            raise Refused(f"{name} is read-only: its owner can make it writable (access read_write, with "
+                          + ("write_tables)" if typ in DATABASES else "write_prefix)"))
+        if self.full:
+            raise Refused(self.cap_message())
+        if op == "append":
+            if cmd.get("key") is not None:
+                raise Refused("append takes no key yet: skipping rows a retry already wrote needs a unique column "
+                              "(upserts, a later phase); without a key a retried run appends its rows again")
+            schema, table = check_table(cmd.get("table"), targets)
+            return src, f"{schema}.{table}", f"{_ident(name)}.{_ident(schema)}.{_ident(table)}"
+        path, options = check_path(cmd.get("path"), targets, cmd.get("key"))
+        return src, path, (object_root(typ, src.get("settings", {})) + path, options)
+
+    def put(self, raw, reader):
+        """One write; returns what was written: rows, bytes, target."""
+        entry = {"op": "?", "name": "", "target": "", "rows": 0, "bytes": 0}
+        put = _Put(self, reader)
+        try:
+            cmd = self.command(raw)
+            entry.update(op=cmd["op"], name=cmd["name"], target=str(cmd.get("table") or cmd.get("path") or ""))
+            src, target, how = self.target(cmd)
+            entry.update(type=src["type"], target=target)
+            columns = self._columns(reader.schema)
+            if cmd["op"] == "append":
+                self._check_columns(how, columns)
+            put.receive()
+            if cmd["op"] == "append":
+                self._append(how, columns, put)
+            else:
+                self._file(how, put)
+        except Refused as e:
+            entry.update(outcome="refused", reason=str(e), rows=0, bytes=put.bytes)
+            self.record(entry)
+            raise
+        except (duckdb.Error, pa.ArrowException, OSError) as e:
+            msg = (str(e).splitlines() or ["the write failed"])[0]
+            entry.update(outcome="failed", reason=msg, rows=0, bytes=put.bytes)
+            self.record(entry)
+            raise
+        finally:
+            put.close()
+        entry.update(outcome="ok", rows=put.rows, bytes=put.bytes)
+        self.record(entry)
+        return {"rows": put.rows, "bytes": put.bytes, "target": entry["target"]}
+
+    def _columns(self, schema):
+        names = list(schema.names)
+        if not names:
+            raise Refused("the data has no columns")
+        if len(set(names)) != len(names):
+            raise Refused("the data has two columns with the same name")
+        return names
+
+    def _check_columns(self, qualified, names):
+        """The data's columns must be the table's (by name; missing ones are
+        left to the table's defaults)."""
+        cur = self.con.cursor()
+        try:
+            have = [d[0] for d in cur.execute(f"SELECT * FROM {qualified} LIMIT 0").description]
+        finally:
+            cur.close()
+        extra = [n for n in names if n not in have]
+        if extra:
+            raise Refused(f"the table has no column{'s' if len(extra) > 1 else ''} {', '.join(extra)} "
+                          f"(its columns: {', '.join(have)})")
+
+    def _append(self, qualified, names, put):
+        """INSERT INTO the table, in one transaction: all of the rows or none."""
+        cols = ", ".join(_ident(n) for n in names)
+        cur = self.con.cursor()
+        try:
+            cur.register("nbs_put", put.batches())
+            cur.execute("BEGIN TRANSACTION")
+            try:
+                cur.execute(f"INSERT INTO {qualified} ({cols}) SELECT {cols} FROM nbs_put")
+                cur.execute("COMMIT")
+            except BaseException:
+                try:
+                    cur.execute("ROLLBACK")
+                except duckdb.Error:
+                    pass
+                raise
+        finally:
+            cur.close()
+
+    def _file(self, how, put):
+        """COPY ... TO one object, put whole: S3 completes a multipart upload
+        only at its end, so a failed upload leaves no object."""
+        url, options = how
+        cur = self.con.cursor()
+        try:
+            cur.register("nbs_put", put.batches())
+            cur.execute(f"COPY (SELECT * FROM nbs_put) TO {_lit(url)} ({options})")
+        finally:
+            cur.close()
+
+
 class Fetcher(fl.FlightServerBase):
     def __init__(self, location, cfg):
         super().__init__(location, middleware={"auth": _Auth(cfg["token"])})
         self.base, self.served, self.apis = connect(cfg)
         self.parser = duckdb.connect()  # parses only: holds nothing
+        self.writes = Writes(cfg, self.base)
+
+    def do_put(self, context, descriptor, reader, writer):
+        """A write (docs/connect/writes.md): the descriptor's command says
+        what (JSON: op, name, table or path, key), the stream is the data,
+        and the answer, in the call's metadata, what was written."""
+        if descriptor.descriptor_type != fl.DescriptorType.CMD:
+            raise fl.FlightServerError("refused: a write's descriptor is a command")
+        try:
+            done = self.writes.put(descriptor.command, reader)
+        except Refused as e:
+            raise fl.FlightServerError(f"refused: {e}") from None
+        except (duckdb.Error, pa.ArrowException, OSError) as e:
+            raise fl.FlightServerError((str(e).splitlines() or ["the write failed"])[0]) from None
+        writer.write(pa.py_buffer(json.dumps(done).encode()))
 
     def do_get(self, context, ticket):
         sql = ticket.ticket.decode()
@@ -596,7 +924,7 @@ class Fetcher(fl.FlightServerBase):
         return fl.RecordBatchStream(reader)
 
     def list_actions(self, context):
-        return [("connections", "the names this run can read")]
+        return [("connections", "the names this run can read (write: true where it may also write)")]
 
     def do_action(self, context, action):
         if action.type == "connections":

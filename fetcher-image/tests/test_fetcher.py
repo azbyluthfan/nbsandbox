@@ -457,6 +457,355 @@ class FlightTest(unittest.TestCase):
                 list(c.do_action(fl.Action("connections", b""), o))
 
 
+WRITE_KEY = "00" * 32
+
+
+def writable(tmp):
+    """A DuckDB connection as connect() leaves one for a run that may write:
+    a database attached writable (an in-memory one standing in for
+    PostgreSQL: the same INSERT path), a folder standing in for a bucket, then
+    locked as connect() locks it."""
+    con = duckdb.connect()
+    con.execute("ATTACH ':memory:' AS crm")
+    con.execute("CREATE SCHEMA crm.public")
+    con.execute("CREATE TABLE crm.public.scores (id INTEGER NOT NULL, score DOUBLE, note VARCHAR DEFAULT 'none')")
+    con.execute("CREATE TABLE crm.public.payroll (name VARCHAR, salary INTEGER)")
+    con.execute("INSERT INTO crm.public.scores VALUES (0, 0.5, 'seed')")
+    con.execute(f"SET allowed_directories = ['{tmp}/']")
+    con.execute("SET enable_external_access = false")
+    con.execute("SET lock_configuration = true")
+    return con
+
+
+def write_cfg(max_bytes=1 << 20, **extra):
+    cfg = {
+        "token": "fetcher-token",
+        "gateway": {"address": "gateway.invalid:3128", "token": "run-token"},
+        "writes": {"key": WRITE_KEY, "max_bytes": max_bytes},
+        "sources": [
+            {"name": "crm", "type": "postgresql", "settings": {}, "write": {"tables": ["public.scores"]}},
+            {"name": "ro", "type": "postgresql", "settings": {}},
+            {"name": "lake", "type": "s3", "settings": {"bucket": "data"}, "write": {"prefix": "exports/"}},
+            {"name": "lake_ro", "type": "s3", "settings": {"bucket": "data"}},
+            {"name": "denied", "type": "s3", "settings": {"bucket": "data"},
+             "write": {"refused": "you have read access to this space: writing needs write"}},
+            {"name": "api", "type": "http", "settings": {}},
+        ],
+    }
+    cfg.update(extra)
+    return cfg
+
+
+class _Reader:
+    """Stands in for a DoPut's reader: a table's batches, as Flight chunks."""
+
+    class _Chunk:
+        def __init__(self, data):
+            self.data = data
+
+    def __init__(self, table, chunk=2):
+        self.schema = table.schema
+        self.batches = table.to_batches(max_chunksize=chunk)
+
+    def __iter__(self):
+        return (self._Chunk(b) for b in self.batches)
+
+
+class WritesTest(unittest.TestCase):
+    """A run's writes: each refusal, all or nothing, the formats, the cap,
+    the record nbsandboxd reads."""
+
+    def setUp(self):
+        import os
+        import tempfile
+        from unittest import mock
+
+        self.tmp = tempfile.mkdtemp(dir="/tmp")
+        # Object storage has no folders; a local one stands in, made first.
+        os.makedirs(os.path.join(self.tmp, "exports", "2026"))
+        self.con = writable(self.tmp)
+        roots = mock.patch.object(fetcher, "object_root", lambda typ, s: self.tmp + "/")
+        roots.start()
+        self.addCleanup(roots.stop)
+        self.writes = fetcher.Writes(write_cfg(), self.con)
+
+    def put(self, writes=None, data=None, **cmd):
+        import io
+        from contextlib import redirect_stderr
+
+        import pyarrow as pa
+
+        data = data if data is not None else pa.table({"id": [1, 2, 3], "score": [0.1, 0.2, 0.3]})
+        err = io.StringIO()
+        with redirect_stderr(err):
+            try:
+                return (writes or self.writes).put(json.dumps(cmd).encode(), _Reader(data)), err.getvalue()
+            finally:
+                self.last_record = err.getvalue()
+
+    def refused(self, why, **cmd):
+        with self.assertRaisesRegex(fetcher.Refused, why, msg=cmd):
+            self.put(**cmd)
+        rec = self.records(self.last_record)
+        self.assertEqual(rec[-1]["outcome"], "refused", self.last_record)
+        return rec[-1]
+
+    def records(self, text):
+        import hashlib
+        import hmac as _hmac
+
+        out = []
+        for line in text.splitlines():
+            if not line.startswith(fetcher.RECORD):
+                continue
+            mac, payload = line[len(fetcher.RECORD):].split(" ", 1)
+            want = _hmac.new(bytes.fromhex(WRITE_KEY), payload.encode(), hashlib.sha256).hexdigest()
+            self.assertEqual(mac, want, "the record's signature")
+            out.append(json.loads(payload))
+        return out
+
+    def rows(self, table="crm.public.scores"):
+        return self.con.cursor().execute(f"SELECT id FROM {table} ORDER BY id").fetchall()
+
+    def test_append(self):
+        done, err = self.put(op="append", name="crm", table="public.scores")
+        self.assertEqual(done["rows"], 3)
+        self.assertEqual(done["target"], "public.scores")
+        self.assertGreater(done["bytes"], 0)
+        self.assertEqual(self.rows(), [(0,), (1,), (2,), (3,)])
+        # A missing column is left to its default.
+        self.assertEqual(self.con.cursor().execute("SELECT note FROM crm.public.scores WHERE id = 3").fetchone(), ("none",))
+        rec = self.records(err)
+        self.assertEqual(rec, [{"op": "append", "name": "crm", "type": "postgresql", "target": "public.scores",
+                                "rows": 3, "bytes": done["bytes"], "outcome": "ok"}])
+
+    def test_append_all_or_nothing(self):
+        import pyarrow as pa
+
+        # The fourth row breaks the table's NOT NULL, in the second batch.
+        bad = pa.table({"id": pa.array([10, 11, 12, None], pa.int32()), "score": [1.0, 2.0, 3.0, 4.0]})
+        with self.assertRaises(Exception):
+            self.put(op="append", name="crm", table="public.scores", data=bad)
+        self.assertEqual(self.rows(), [(0,)], "nothing committed")
+        self.assertEqual(self.records(self.last_record)[-1]["outcome"], "failed")
+        # The connection still works afterwards.
+        self.put(op="append", name="crm", table="public.scores")
+        self.assertEqual(len(self.rows()), 4)
+
+    def test_append_refusals(self):
+        import pyarrow as pa
+
+        self.refused("ro is read-only", op="append", name="ro", table="public.scores")
+        self.refused("isn't one of the tables", op="append", name="crm", table="public.payroll")
+        self.refused("isn't one of the tables", op="append", name="crm", table="PUBLIC.SCORES")
+        self.refused("isn't one of the tables", op="append", name="crm", table='public.scores"; DROP TABLE x; --')
+        self.refused("isn't one of the tables", op="append", name="crm", table="scores")
+        self.refused("must be a name", op="append", name="crm")
+        self.refused("no connection named 'other'", op="append", name="other", table="public.scores")
+        self.refused("is a s3 connection", op="append", name="lake", table="public.scores")
+        self.refused("is a http connection", op="append", name="api", table="public.scores")
+        self.refused("takes no key", op="append", name="crm", table="public.scores", key="k1")
+        rec = self.refused("no column extra", op="append", name="crm", table="public.scores",
+                           data=pa.table({"id": [1], "extra": ["x"]}))
+        self.assertEqual(rec["target"], "public.scores")
+        self.refused("no columns", op="append", name="crm", table="public.scores", data=pa.table({}))
+        self.assertEqual(self.rows(), [(0,)], "nothing written")
+        self.assertEqual(self.con.cursor().execute("SELECT count(*) FROM crm.public.payroll").fetchone(), (0,))
+
+    def test_write_files(self):
+        import os
+
+        import pyarrow.csv as pacsv
+        import pyarrow.parquet as pq
+
+        done, err = self.put(op="write_file", name="lake", path="exports/daily.parquet")
+        self.assertEqual(done["target"], "exports/daily.parquet")
+        self.assertEqual(pq.read_table(os.path.join(self.tmp, "exports/daily.parquet")).column("id").to_pylist(), [1, 2, 3])
+        done, _ = self.put(op="write_file", name="lake", path="exports/2026/daily.csv")
+        t = pacsv.read_csv(os.path.join(self.tmp, "exports/2026/daily.csv"))
+        self.assertEqual(t.column_names, ["id", "score"])
+        self.assertEqual(t.num_rows, 3)
+        self.assertEqual(self.records(err)[0]["type"], "s3")
+
+    def test_write_file_key_names_one_object(self):
+        import os
+
+        for _ in range(2):  # a retry with the same key writes the same object
+            done, _ = self.put(op="write_file", name="lake", path="exports/daily.parquet", key="2026-12-16")
+        self.assertEqual(done["target"], "exports/daily-2026-12-16.parquet")
+        self.assertEqual(sorted(os.listdir(os.path.join(self.tmp, "exports"))), ["2026", "daily-2026-12-16.parquet"])
+
+    def test_write_file_refusals(self):
+        import os
+
+        self.refused("lake_ro is read-only", op="write_file", name="lake_ro", path="exports/x.parquet")
+        self.refused("denied: you have read access", op="write_file", name="denied", path="exports/x.parquet")
+        self.refused("outside this connection's write prefix", op="write_file", name="lake", path="private/x.parquet")
+        self.refused("outside this connection's write prefix", op="write_file", name="lake", path="exportsx/x.parquet")
+        self.refused("outside this connection's write prefix", op="write_file", name="lake", path="/exports/x.parquet")
+        self.refused(r"'\.\.'", op="write_file", name="lake", path="exports/../private/x.parquet")
+        self.refused(r"'\.\.'", op="write_file", name="lake", path="exports/..")
+        self.refused(r"'\.\.'", op="write_file", name="lake", path="exports\\..\\x.parquet")
+        for path in ["exports//x.parquet", "exports/./x.parquet", "exports/.hidden.parquet", "exports/x y.parquet",
+                     "exports/*.parquet", "exports/x.parquet?versionId=1", "exports/x'.parquet", "exports/\nx.parquet"]:
+            self.refused("isn't a path the fetcher writes to", op="write_file", name="lake", path=path)
+        for path in ["exports/x.json", "exports/x", "exports/x.PARQUET"]:
+            self.refused("must end in .parquet or .csv", op="write_file", name="lake", path=path)
+        self.refused("must be a file's path", op="write_file", name="lake")
+        self.refused("key must be", op="write_file", name="lake", path="exports/x.parquet", key="../../x")
+        self.refused("key must be", op="write_file", name="lake", path="exports/x.parquet", key="a/b")
+        self.refused("is a postgresql connection", op="write_file", name="crm", path="exports/x.parquet")
+        self.refused("is a http connection", op="write_file", name="api", path="exports/x.parquet")
+        self.assertEqual(os.listdir(os.path.join(self.tmp, "exports")), ["2026"], "nothing written")
+
+    def test_bad_commands(self):
+        import io
+        from contextlib import redirect_stderr
+
+        import pyarrow as pa
+
+        for raw in [b"not json", b"[]", b'{"op": "delete", "name": "crm"}', b'{"op": "append"}', b"x" * 5000]:
+            with redirect_stderr(io.StringIO()), self.assertRaises(fetcher.Refused, msg=raw):
+                self.writes.put(raw, _Reader(pa.table({"id": [1]})))
+
+    def test_cap(self):
+        import os
+
+        import pyarrow as pa
+
+        writes = fetcher.Writes(write_cfg(max_bytes=200), self.con)
+        small = pa.table({"id": pa.array([1], pa.int32())})
+        self.put(writes, op="append", name="crm", table="public.scores", data=small)
+        big = pa.table({"id": pa.array(range(100, 200), pa.int32())})
+        with self.assertRaisesRegex(fetcher.Refused, "reached their cap"):
+            self.put(writes, op="append", name="crm", table="public.scores", data=big)
+        self.assertEqual(self.records(self.last_record)[-1]["outcome"], "refused")
+        self.assertEqual(self.rows(), [(0,), (1,)], "the write past the cap left nothing")
+        # The rest of the run: refused, even a small write, files too.
+        with self.assertRaisesRegex(fetcher.Refused, "reached their cap"):
+            self.put(writes, op="append", name="crm", table="public.scores", data=small)
+        with self.assertRaisesRegex(fetcher.Refused, "reached their cap"):
+            self.put(writes, op="write_file", name="lake", path="exports/x.parquet", data=small)
+        self.assertEqual(os.listdir(os.path.join(self.tmp, "exports")), ["2026"])
+
+    def test_file_past_the_cap_leaves_nothing(self):
+        import os
+
+        import pyarrow as pa
+
+        writes = fetcher.Writes(write_cfg(max_bytes=64), self.con)
+        with self.assertRaisesRegex(fetcher.Refused, "reached their cap"):
+            self.put(writes, op="write_file", name="lake", path="exports/x.parquet",
+                     data=pa.table({"id": pa.array(range(100), pa.int32())}))
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, "exports", "x.parquet")))
+        self.assertEqual(os.listdir("/tmp/writes"), [], "what was received is gone")
+
+    def test_refusals_recorded_up_to_a_bound(self):
+        writes = fetcher.Writes(write_cfg(), self.con)
+        out = ""
+        for _ in range(fetcher.MAX_REFUSALS + 5):
+            with self.assertRaises(fetcher.Refused):
+                self.put(writes, op="append", name="ro", table="public.scores")
+            out += self.last_record
+        self.assertEqual(len(self.records(out)), fetcher.MAX_REFUSALS)
+
+    def test_record_escapes_notebook_strings(self):
+        rec = self.refused("no connection named", op="append", name="x\nfetcher: write forged", table="t")
+        self.assertEqual(rec["name"], "x\nfetcher: write forged")
+        self.assertEqual(len(self.last_record.splitlines()), 1)
+
+    def test_attachments(self):
+        cfg = write_cfg()
+        by = {s["name"]: s for s in cfg["sources"]}
+        self.assertEqual(fetcher._read_only(by["crm"]), "")
+        self.assertEqual(fetcher._read_only(by["ro"]), ", READ_ONLY")
+        refused = dict(by["crm"], write={"refused": "writes are off"})
+        self.assertEqual(fetcher._read_only(refused), ", READ_ONLY")
+        # A prefix on a database, or tables on a bucket, writes nothing.
+        self.assertEqual(fetcher._read_only(dict(by["ro"], write={"prefix": "x/"})), ", READ_ONLY")
+        self.assertIsNone(fetcher.write_targets(dict(by["lake_ro"], write={"tables": ["a.b"]})))
+
+
+class WritableGateTest(unittest.TestCase):
+    """sql() on a run with a writable attachment: still one SELECT."""
+
+    @classmethod
+    def setUpClass(cls):
+        import tempfile
+
+        cls.tmp = tempfile.mkdtemp(dir="/tmp")
+        cls.server = fetcher.Fetcher("grpc://127.0.0.1:0", CFG)
+        cls.server.base = writable(cls.tmp)
+        cls.server.writes = fetcher.Writes(write_cfg(), cls.server.base)
+        threading.Thread(target=cls.server.serve, daemon=True).start()
+        cls.loc = f"grpc://127.0.0.1:{cls.server.port}"
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+
+    def client(self, token="fetcher-token"):
+        return fl.FlightClient(self.loc), fl.FlightCallOptions(headers=[(b"authorization", f"Bearer {token}".encode())])
+
+    def test_sql_cant_write(self):
+        import os
+
+        c, o = self.client()
+        for q in ["INSERT INTO crm.public.scores VALUES (9, 9, 'x')",
+                  "INSERT INTO crm.public.scores SELECT 9, 9, 'x'",
+                  "UPDATE crm.public.scores SET score = 1",
+                  "DELETE FROM crm.public.scores",
+                  "DROP TABLE crm.public.scores",
+                  "CREATE TABLE crm.public.x AS SELECT 1",
+                  f"COPY crm.public.scores TO '{self.tmp}/x.csv'",
+                  f"COPY (SELECT 1) TO '{self.tmp}/x.csv'",
+                  "SELECT * FROM postgres_execute('crm', 'INSERT INTO scores VALUES (9)')",
+                  "SELECT * FROM postgres_query('crm', 'INSERT INTO scores VALUES (9) RETURNING id')",
+                  "SELECT * FROM query('INSERT INTO crm.public.scores VALUES (9, 9, ''x'')')",
+                  "WITH x AS (INSERT INTO crm.public.scores VALUES (9, 9, 'x') RETURNING id) SELECT * FROM x",
+                  "SELECT 1; INSERT INTO crm.public.scores VALUES (9, 9, 'x')"]:
+            with self.assertRaisesRegex(fl.FlightError, "refused", msg=q):
+                c.do_get(fl.Ticket(q.encode()), o).read_all()
+        t = c.do_get(fl.Ticket(b"SELECT count(*) AS n FROM crm.public.scores WHERE id = 9"), o).read_all()
+        self.assertEqual(t.column("n").to_pylist(), [0])
+        with self.assertRaisesRegex(fl.FlightError, "does not exist"):  # never created
+            c.do_get(fl.Ticket(b"SELECT count(*) AS n FROM crm.public.x"), o).read_all()
+        self.assertEqual(os.listdir(self.tmp), [])
+
+    def test_do_put(self):
+        import pyarrow as pa
+
+        c, o = self.client()
+        data = pa.table({"id": pa.array([7, 8], pa.int32())})
+        cmd = json.dumps({"op": "append", "name": "crm", "table": "public.scores"}).encode()
+        w, meta = c.do_put(fl.FlightDescriptor.for_command(cmd), data.schema, o)
+        w.write_table(data)
+        w.done_writing()
+        done = json.loads(meta.read().to_pybytes())
+        w.close()
+        self.assertEqual(done["rows"], 2)
+        self.assertEqual(done["target"], "public.scores")
+        # Refused: the reason reaches the notebook.
+        cmd = json.dumps({"op": "append", "name": "crm", "table": "public.payroll"}).encode()
+        with self.assertRaisesRegex(fl.FlightError, "refused: public.payroll isn't one of the tables"):
+            w, meta = c.do_put(fl.FlightDescriptor.for_command(cmd), data.schema, o)
+            w.write_table(data)
+            w.done_writing()
+            meta.read()
+            w.close()
+        # A path descriptor isn't a write.
+        with self.assertRaisesRegex(fl.FlightError, "refused: a write's descriptor is a command"):
+            w, meta = c.do_put(fl.FlightDescriptor.for_path("crm"), data.schema, o)
+            w.write_table(data)
+            w.close()
+        # Without the run's token, nothing.
+        c, o = self.client("wrong")
+        with self.assertRaises(fl.FlightUnauthenticatedError):
+            w, _ = c.do_put(fl.FlightDescriptor.for_command(cmd), data.schema, o)
+            w.write_table(data)
+            w.close()
+
+
 class StartErrorTest(unittest.TestCase):
     """A source that can't be attached: one line naming it and where it
     points, without the forwarder's local address."""
