@@ -10,13 +10,13 @@ Each release is tested as an upgrade from the one before it, with sessions open 
 2. **Back up first** ([Backup and restore](backup.md)).
 3. **Optional: drain**, so no run is interrupted: no queued run starts, running ones finish, and new runs still queue. No interactive session starts either; open ones keep running through the upgrade and are re-attached ([operate/sessions.md](sessions.md)). Wait until `running_runs` is 0. The drain is stored in the database, so it holds across the restart; resume afterwards (step 7). A long drain may set off the queue-backlog alert.
    ```bash
-   curl -su root -X PUT "https://$HOST/v1/admin/drain" -H 'Content-Type: application/json' -d '{"draining":true,"reason":"upgrade to 0.5.0"}'
+   curl -su root -X PUT "https://$HOST/v1/admin/drain" -H 'Content-Type: application/json' -d '{"draining":true,"reason":"upgrade"}'
    curl -su root "https://$HOST/v1/admin/drain"     # {"draining":true, ..., "queued_runs":3,"running_runs":0}
    ```
-4. Check out the new release and update `NBSANDBOX_IMAGE` and `NBSANDBOX_RUNNER_IMAGE` in `deploy/.env`.
+4. Check out the new release and update `NBSANDBOX_IMAGE` and `NBSANDBOX_RUNNER_IMAGE` in `deploy/.env`, and, if you set them, `NBSANDBOX_PACKAGES_BUILDER_IMAGE` and `NBSANDBOX_FETCHER_IMAGE`: the builder and the fetcher must come from the same release.
 5. Pull and restart:
    ```bash
-   sudo docker pull <new nbsandboxd and runner images>
+   sudo docker pull <new nbsandboxd, runner, builder and fetcher images>
    compose up -d --wait
    ```
    - **Database migrations** run automatically at startup, inside a transaction each.

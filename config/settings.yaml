@@ -1,6 +1,7 @@
-# nbsandbox service settings. Every key is optional except database_url; the
-# values below are the defaults. NBSANDBOX_* environment variables override
-# this file (secrets belong there, not here):
+# nbsandbox service settings. Every key has a default; set database_url for
+# any real deployment. The values below are the defaults. NBSANDBOX_*
+# environment variables override this file (secrets belong there, not here):
+#   this file: NBSANDBOX_CONFIG (its path; also nbsandboxd serve -config)
 #   service:  NBSANDBOX_LISTEN, NBSANDBOX_ROLE, NBSANDBOX_WORKER_ID, NBSANDBOX_DATA_DIR,
 #             NBSANDBOX_USERS_FILE, NBSANDBOX_LOG_LEVEL, NBSANDBOX_SHUTDOWN_GRACE,
 #             NBSANDBOX_DATABASE_URL
@@ -21,6 +22,16 @@
 #             NBSANDBOX_OIDC_INTROSPECTION_CLIENT_ID, NBSANDBOX_OIDC_INTROSPECTION_CLIENT_SECRET,
 #             NBSANDBOX_OIDC_INTROSPECTION_CACHE, NBSANDBOX_LOGIN_LIMIT_FAILURES,
 #             NBSANDBOX_TRUSTED_PROXIES
+#   sessions: NBSANDBOX_SESSIONS_ENABLED, NBSANDBOX_SESSIONS_IDLE, NBSANDBOX_SESSIONS_MAX,
+#             NBSANDBOX_SESSIONS_PER_USER, NBSANDBOX_SESSIONS_PER_WORKER, NBSANDBOX_SESSIONS_SECRET,
+#             NBSANDBOX_SESSIONS_LISTEN, NBSANDBOX_SESSIONS_ADDRESS
+#   schedules: NBSANDBOX_SCHEDULES_ENABLED, NBSANDBOX_SCHEDULES_MIN_INTERVAL,
+#             NBSANDBOX_SCHEDULES_MAX_PER_SPACE, NBSANDBOX_SCHEDULES_MAX_PER_CREATOR
+#   connections: NBSANDBOX_CONNECTIONS_ENABLED, NBSANDBOX_CONNECTIONS_ALLOWED,
+#             NBSANDBOX_CONNECTIONS_PROVIDER, NBSANDBOX_CONNECTIONS_MASTER_KEY,
+#             NBSANDBOX_CONNECTIONS_NAMESPACE, NBSANDBOX_VAULT_ADDRESS, NBSANDBOX_VAULT_TOKEN,
+#             NBSANDBOX_GATEWAY_ADDRESS, NBSANDBOX_GATEWAY_KEY, NBSANDBOX_FETCHER_IMAGE,
+#             NBSANDBOX_CONNECTIONS_WRITES_ENABLED, NBSANDBOX_CONNECTIONS_WRITES_MAX_BYTES
 #   packages: NBSANDBOX_PACKAGES_ENABLED, NBSANDBOX_PACKAGES_INDEX_URL, NBSANDBOX_PACKAGES_ALLOWED,
 #             NBSANDBOX_PACKAGES_TIMEOUT, NBSANDBOX_PACKAGES_BUILDER_IMAGE, NBSANDBOX_PACKAGES_NETWORK
 #   audit:    NBSANDBOX_AUDIT_ENABLED, NBSANDBOX_AUDIT_RETENTION, NBSANDBOX_AUDIT_DOWNLOADS
@@ -182,8 +193,9 @@ packages:
 
 shutdown_grace: 60s                 # wait for active runs on SIGTERM
 
-# Local web UI. It acts as any user WITHOUT a password: keep it
-# off on shared servers, and never expose it beyond this machine.
+# The web UI. With auth: none it acts as any user WITHOUT a password and
+# listens on loopback only; with basic or oidc, people sign in and it can be
+# served to others (docs/auth/web-ui-sign-in.md).
 ui:
   enabled: false                    # NBSANDBOX_UI_ENABLED
   listen: 127.0.0.1:8090            # NBSANDBOX_UI_LISTEN; must differ from listen
@@ -214,15 +226,15 @@ ui:
       - nbsandbox.connections
 
 # Connections (docs/project/plan-data-access.md): a user's data sources, named in
-# their spaces per environment. Being built: they can be created and bound
-# now; notebooks read them in a later release. Off by default.
+# their spaces per environment. Off by default.
 connections:
   enabled: false                    # NBSANDBOX_CONNECTIONS_ENABLED
   allowed: []                       # NBSANDBOX_CONNECTIONS_ALLOWED: where connections may point: host names,
                                     # "*.domain" patterns, CIDR ranges ("10.0.0.0/8"). Empty: nowhere.
                                     # Loopback and link-local (cloud metadata) addresses never.
   secrets:
-    provider: builtin               # NBSANDBOX_CONNECTIONS_PROVIDER: builtin (development) or kubernetes
+    provider: builtin               # NBSANDBOX_CONNECTIONS_PROVIDER: builtin (encrypted in the database; the only
+                                    # one on Docker), kubernetes or vault (Kubernetes backend only)
     master_key: ""                  # NBSANDBOX_CONNECTIONS_MASTER_KEY: builtin only; openssl rand -base64 32.
                                     # Losing it loses every stored secret.
     namespace: ""                   # NBSANDBOX_CONNECTIONS_NAMESPACE: kubernetes only; default: the runs
@@ -238,7 +250,8 @@ connections:
       references: []                # path prefixes connections may reference
       ca_file: ""                   # Vault's CA, if not publicly trusted
       token: ""                     # NBSANDBOX_VAULT_TOKEN: instead of Kubernetes auth (testing)
-  gateway:                          # the egress gateway, runs' fetchers' only way out (docs/connect/setup.md)
+  gateway:                          # the egress gateway, runs' fetchers' only way out (docs/connect/setup.md);
+                                    # the gateway process itself listens on NBSANDBOX_GATEWAY_LISTEN (:3128)
     address: nbsandbox-gateway:3128 # NBSANDBOX_GATEWAY_ADDRESS: host:port; on Docker, host is its container
     key: ""                         # NBSANDBOX_GATEWAY_KEY: signs run tokens, the gateway's key too;
                                     # openssl rand -base64 32

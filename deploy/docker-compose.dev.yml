@@ -1,12 +1,12 @@
 # Copyright 2026 The nbsandbox Authors
 # SPDX-License-Identifier: Apache-2.0
 #
-# Development stack: nbsandboxd, PostgreSQL and the Docker socket proxy, no
-# TLS. Use `make up`, which sets NBSANDBOX_DATA_DIR and installs the demo
-# users file first. Works on Docker Desktop and on Linux. The database lives
-# and the file contents (RustFS) in the volumes nbsandbox-dev_pgdata and
-# nbsandbox-dev_objects: `make down` keeps them, `make wipe-dev` removes them
-# (the data folder is left to you).
+# Development stack: nbsandboxd, PostgreSQL, RustFS (the object store), the
+# Docker socket proxy and the egress gateway, no TLS. Use `make up`, which
+# sets NBSANDBOX_DATA_DIR and installs the demo users file first. Works on
+# Docker Desktop and on Linux. The database and the file contents live in
+# the volumes nbsandbox-dev_pgdata and nbsandbox-dev_objects: `make down`
+# keeps them, `make wipe-dev` removes them (the data folder is left to you).
 
 name: nbsandbox-dev
 

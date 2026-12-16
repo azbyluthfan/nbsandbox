@@ -53,7 +53,8 @@ runs:
   memory: 2GiB
   cpus: 1
   # Run sizes a run may choose (docs/operate/capacity.md#run-sizes): each sets what differs from
-  # the three above; another than defaultSize needs the scope
+  # the three above (memory, cpus, timeout), and may also set pids, tmp_size
+  # and shm_size; another than defaultSize needs the scope
   # nbsandbox.size.<name>. Sessions use the default. Pod requests follow
   # each run's size; a worker's concurrency still counts runs.
   #   sizes: {small: {}, large: {memory: 8GiB, cpus: 4, timeout: 30m}}

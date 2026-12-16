@@ -14,6 +14,8 @@ sudo scripts/backup.sh /var/backups/nbsandbox
 
 It writes two files: `nbsandbox-<time>.dump`, a consistent snapshot of the database (`pg_dump`), and `objects-<time>.tar.gz`, the object store's volume. It's safe while nbsandbox runs. Copy the backups off the host.
 
+Keep the deployment's own files too, which the script doesn't copy: `deploy/.env` (the passwords and keys), the settings file and `users.yaml` (`/etc/nbsandbox/` in the deployment guide). With connections on, `deploy/.env` holds `NBSANDBOX_CONNECTIONS_MASTER_KEY`, which encrypts every connection's stored secret: a backup without it can't read them. Store it apart from the backups, so whoever gets a backup doesn't also get the key.
+
 With your own services instead, back up each with its own tools: a managed PostgreSQL with its snapshots or `pg_dump`, an S3 bucket with versioning or replication, Azure Blob Storage with soft delete or object replication.
 
 ## Restore
