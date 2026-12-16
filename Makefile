@@ -517,6 +517,21 @@ test-integration: dev-data ## Integration tests against the dev stack (Docker ne
 	NBSANDBOX_SHUTDOWN_GRACE=5s NBSANDBOX_RUN_TIMEOUT=60s NBSANDBOX_SESSIONS_PER_USER=0 $(COMPOSE) up -d --build
 	NBSANDBOX_SHUTDOWN_GRACE=5s NBSANDBOX_RUN_TIMEOUT=60s $(GO) test -tags integration -count=1 -timeout 30m $(TESTFLAGS) ./tests/integration/
 
+# Schedules end to end: every minute allowed (schedules.min_interval 1m) and
+# a 2 s poll, so a fire comes within seconds of its minute. Slow (each test
+# waits for minute boundaries): about 10 minutes. The stack goes back to its
+# defaults afterwards.
+SCHEDULES_ENV := NBSANDBOX_SCHEDULES_MIN_INTERVAL=1m NBSANDBOX_SCHEDULES_POLL=2s
+
+.PHONY: test-schedules
+test-schedules: dev-data ## Scheduled runs end to end against the dev stack (about 10 minutes; restarts the stack)
+	@$(STOP_KIND)
+	-@$(CLUSTER) stop >/dev/null 2>&1
+	$(SCHEDULES_ENV) NBSANDBOX_SHUTDOWN_GRACE=5s NBSANDBOX_RUN_TIMEOUT=60s NBSANDBOX_SESSIONS_PER_USER=0 $(COMPOSE) up -d --build
+	$(SCHEDULES_ENV) NBSANDBOX_TEST_SCHEDULES=1 NBSANDBOX_SHUTDOWN_GRACE=5s NBSANDBOX_RUN_TIMEOUT=60s \
+		$(GO) test -tags integration -count=1 -timeout 30m -run '^TestSchedules' $(TESTFLAGS) ./tests/integration/; \
+		status=$$?; $(COMPOSE) up -d; exit $$status
+
 .PHONY: test-connections
 test-connections: dev-data fetcher-image ## Reading external data, end to end: the dev stack with connections on, sources on the gateway's network
 	@$(STOP_KIND)

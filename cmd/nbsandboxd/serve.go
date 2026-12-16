@@ -37,6 +37,7 @@ import (
 	"github.com/azbyluthfan/nbsandbox/internal/obs"
 	"github.com/azbyluthfan/nbsandbox/internal/packages"
 	"github.com/azbyluthfan/nbsandbox/internal/runs"
+	"github.com/azbyluthfan/nbsandbox/internal/schedules"
 	"github.com/azbyluthfan/nbsandbox/internal/sessions"
 	"github.com/azbyluthfan/nbsandbox/internal/spaces"
 	"github.com/azbyluthfan/nbsandbox/internal/store"
@@ -324,8 +325,21 @@ func run(ctx context.Context, args []string, opt serveOptions) error {
 	recorder := audit.New(audit.Config{Enabled: cfg.Audit.Enabled, Retention: cfg.Audit.Retention, Downloads: cfg.Audit.Downloads},
 		db, logger, metrics.AuditFailures)
 	go recorder.Run(ctx, cfg.Runs.CleanupEvery)
+	// Schedules (docs/use/schedules.md): API nodes fire them; off
+	// (schedules.enabled: false), they can still be listed, paused and
+	// deleted, and none fires.
+	var sched *schedules.Service
+	if cfg.Serves() {
+		sched = schedules.New(schedules.Config{Enabled: cfg.Schedules.Enabled, MinInterval: cfg.Schedules.MinInterval,
+			MaxPerSpace: cfg.Schedules.MaxPerSpace, MaxPerCreator: cfg.Schedules.MaxPerCreator, Poll: cfg.Schedules.Poll},
+			schedules.Deps{DB: db, Spaces: spaceSvc, Runs: mgr, Audit: recorder, Log: logger})
+		if cfg.Schedules.Enabled {
+			sched.Start(ctx)
+		}
+	}
 	deps := api.Deps{
 		Connections: conns,
+		Schedules:   sched,
 		Auth:        authn, Users: users, Health: health, Metrics: metrics, Logger: logger, Spaces: spaceSvc, Audit: recorder,
 		MaxUpload:  int64(cfg.Uploads.MaxSpace) + 1<<20, // quota plus multipart overhead
 		MaxRunBody: int64(cfg.Runs.MaxParameters) + 64<<10,
@@ -378,6 +392,7 @@ func run(ctx context.Context, args []string, opt serveOptions) error {
 	handler := withGRPC(api.NewHandler(deps), grpcapi.Handler(grpcapi.Deps{
 		Auth: authn, Spaces: spaceSvc, Runs: mgr, Runtime: runtime, Logger: logger, Shutdown: shuttingDown,
 		Completions: deps.Completions, Audit: recorder, Sessions: sess, Connections: conns, Workers: deps.Workers,
+		Schedules: sched,
 	}))
 	if !cfg.Serves() {
 		handler = workerHandler(health, metrics)
@@ -441,6 +456,9 @@ func run(ctx context.Context, args []string, opt serveOptions) error {
 		if err := s.Shutdown(shutdownCtx); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			logger.Warn("http shutdown", "error", err)
 		}
+	}
+	if sched != nil {
+		sched.Stop() // no fire is left half-submitted; a pending one is taken again
 	}
 	mgr.Shutdown(cfg.ShutdownGrace)
 	sess.Shutdown(shutdownCtx) // sessions keep running; the next start re-attaches

@@ -130,6 +130,16 @@ runs:
 functions:
   require_schemas: false            # NBSANDBOX_REQUIRE_SCHEMAS; true: refuse a function without input and output schemas
 
+# Schedules: runs started at set times, as their creator (docs/use/schedules.md,
+# docs/operate/schedules.md). API processes (role all or api) fire them.
+schedules:
+  enabled: true                     # NBSANDBOX_SCHEDULES_ENABLED; false: none fires, and none can be created,
+                                    # changed, resumed or fired now (listing, pausing and deleting still work)
+  min_interval: 5m                  # NBSANDBOX_SCHEDULES_MIN_INTERVAL: a cron expression firing closer than this is
+                                    # refused; 1m to 24h
+  max_per_space: 20                 # NBSANDBOX_SCHEDULES_MAX_PER_SPACE (0: no limit)
+  max_per_creator: 100              # NBSANDBOX_SCHEDULES_MAX_PER_CREATOR: across their spaces (0: no limit)
+
 # Who did what, and when (docs/operate/audit-log.md): every change, every
 # download and every administrative operation, refused ones included. Read
 # with GET /v1/admin/audit; each row also goes to the log (msg=audit).

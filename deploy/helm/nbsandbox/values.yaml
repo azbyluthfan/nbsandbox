@@ -211,6 +211,14 @@ connections:
       limits: { memory: 256Mi }
     podLabels: {}
 
+# Schedules: runs started at set times, as their creator (docs/use/schedules.md).
+# The API Pods fire them.
+schedules:
+  enabled: true
+  minInterval: 5m           # a cron expression firing closer than this is refused
+  maxPerSpace: 20           # 0: no limit
+  maxPerCreator: 100        # across their spaces; 0: no limit
+
 # The audit log (docs/operate/audit-log.md).
 audit:
   enabled: true
