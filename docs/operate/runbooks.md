@@ -63,4 +63,4 @@ With Let's Encrypt, Caddy renews certificates automatically; its state lives in 
 
 ---
 
-Operating nbsandbox: [Monitoring](monitoring.md) · [The audit log](audit-log.md) · [Backup and restore](backup.md) · [Upgrading](upgrade.md) · [Capacity and run sizes](capacity.md) · [Operating connections](connections.md) · [Operating sessions](sessions.md) · **Runbooks**
+Operating nbsandbox: [Monitoring](monitoring.md) · [The audit log](audit-log.md) · [Backup and restore](backup.md) · [Upgrading](upgrade.md) · [Capacity and run sizes](capacity.md) · [Operating connections](connections.md) · [Operating sessions](sessions.md) · [Operating schedules](schedules.md) · **Runbooks**

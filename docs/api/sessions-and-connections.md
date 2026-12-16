@@ -66,4 +66,4 @@ With `default_environment`, an owner declares the space's names from these bindi
 
 ---
 
-The API guide: [The HTTP API](overview.md) · [Spaces and files](spaces-and-files.md) · [Runs](runs.md) · **Sessions and connections** · [Errors and retries](errors.md) · [gRPC](grpc.md)
+The API guide: [The HTTP API](overview.md) · [Spaces and files](spaces-and-files.md) · [Runs](runs.md) · [Schedules](schedules.md) · **Sessions and connections** · [Errors and retries](errors.md) · [gRPC](grpc.md)

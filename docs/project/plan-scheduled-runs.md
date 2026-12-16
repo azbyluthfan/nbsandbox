@@ -2,7 +2,16 @@
 
 # Plan: scheduled runs
 
-**Status (2026-12-16):** decided (S2 to S4 as written); not built.
+**Status (2026-12-16):** built (2026-12-16), except the web UI of S5, which comes next. Where the build settles what this plan left open, or differs from it:
+
+- **Fire-time rules:** the "quarter of the interval (at most an hour)" window (missed fires, waiting for the write slot) has a floor of two polls (30 s), so a schedule at the minimum interval can still wait and catch up a little. A waiting fire retries every 30 s (two polls).
+- **Daylight saving:** a time skipped by the clocks going forward fires once when the jump ends; a time repeated when they go back fires once, the first time.
+- **Who may do what:** changing a schedule, resuming it and firing it now are its creator's; pausing and deleting, the creator's or an owner's. Resuming makes the fire-time checks again and fires next from now (missed times don't fire). The name can't change, and follows the rules of function names.
+- **Fire now** never waits for a busy space (it is skipped at once), fires a paused schedule too, and is recorded with `manual` and who fired it; a failed access check pauses the schedule as a fire at its time would.
+- **An unreadable schedule** (its time zone gone from the database) is paused with the reason, as an access failure is.
+- **Turned off** (`schedules.enabled: false`): schedules can still be listed, paused and deleted; creating, changing, resuming and firing answer `409`. Limits answer `413`, as a space's file limits do.
+- **The run limit** a scheduled run counts toward is the one runs already use: `quotas.max_runs` per space creator, `quotas.max_calls` per caller of a function (the schedule's creator).
+- **Tests:** `NBSANDBOX_SCHEDULES_POLL` (no settings-file key) lets the integration tests poll every 2 s; `min_interval` can be as low as 1 minute (the tests and the soak use it).
 
 ## Why
 

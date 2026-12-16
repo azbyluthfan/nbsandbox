@@ -52,10 +52,11 @@ nb() { curl -sS -u "$NBSANDBOX_USER:$NBSANDBOX_PASSWORD" "$@"; }
 | Run outputs | `…/output.ipynb`, `…/output.html`, `…/artifacts`, `…/artifacts/{path}`, `POST …/promote`, `…/log`, `…/log/stream` (SSE) |
 | Status streams (SSE) | `GET …/runs/{run_id}/events`, `GET /v1/spaces/{id}/events` |
 | Functions | `GET …/functions`, `GET/DELETE …/functions/{name}`, `POST …/functions/{name}/versions` (publish), `GET …/versions/{version}`, `GET …/contract`, `POST …/invoke`, `POST …/versions/{version}/invoke` |
+| Schedules | `GET/POST …/schedules`, `GET/PATCH/DELETE …/schedules/{name}`, `POST …/pause`, `…/resume`, `…/fire`, `GET …/fires`; runs started by one: `GET …/runs?schedule=` ([schedules.md](schedules.md)) |
 | Packages | `GET/POST /v1/spaces/{id}/packages`: the space's package set, and building it now ([use/packages.md](../use/packages.md)) |
 | Connections | `POST/GET /v1/connections`, `GET/PATCH/DELETE /v1/connections/{connection_id}`, `GET/PUT /v1/spaces/{id}/connections` (your bindings), `GET/PUT /v1/spaces/{id}/names` (the declarations) |
 | Sessions | `POST/GET …/sessions`, `GET/DELETE …/sessions/{session_id}`, `POST …/interrupt`, `…/restart`, `…/sync`, `GET …/channel` (WebSocket) ([use/sessions.md](../use/sessions.md)) |
-| Administration (`nbsandbox.admin`) | `GET /v1/admin/spaces`, `PATCH/DELETE /v1/admin/spaces/{id}`, `GET /v1/admin/runs` (`?worker=` among others), `POST /v1/admin/runs/{run_id}/cancel`, `GET/PUT /v1/admin/drain`, `GET /v1/admin/audit`, `GET /v1/admin/sessions` (`?worker=`), `POST /v1/admin/sessions/{session_id}/end` ([auth/admin.md](../auth/admin.md)) |
+| Administration (`nbsandbox.admin`) | `GET /v1/admin/spaces`, `PATCH/DELETE /v1/admin/spaces/{id}`, `GET /v1/admin/runs` (`?worker=` among others), `POST /v1/admin/runs/{run_id}/cancel`, `GET/PUT /v1/admin/drain`, `GET /v1/admin/audit`, `GET /v1/admin/sessions` (`?worker=`), `POST /v1/admin/sessions/{session_id}/end`, `POST /v1/admin/schedules/{schedule_id}/pause` ([auth/admin.md](../auth/admin.md)) |
 
 ## Viewing the spec
 
@@ -86,4 +87,4 @@ Then open http://127.0.0.1:8088.
 
 ---
 
-The API guide: **The HTTP API** · [Spaces and files](spaces-and-files.md) · [Runs](runs.md) · [Sessions and connections](sessions-and-connections.md) · [Errors and retries](errors.md) · [gRPC](grpc.md)
+The API guide: **The HTTP API** · [Spaces and files](spaces-and-files.md) · [Runs](runs.md) · [Schedules](schedules.md) · [Sessions and connections](sessions-and-connections.md) · [Errors and retries](errors.md) · [gRPC](grpc.md)

@@ -13,4 +13,4 @@ With connections on ([connect/setup.md](../connect/setup.md)):
 
 ---
 
-Operating nbsandbox: [Monitoring](monitoring.md) · [The audit log](audit-log.md) · [Backup and restore](backup.md) · [Upgrading](upgrade.md) · [Capacity and run sizes](capacity.md) · **Operating connections** · [Operating sessions](sessions.md) · [Runbooks](runbooks.md)
+Operating nbsandbox: [Monitoring](monitoring.md) · [The audit log](audit-log.md) · [Backup and restore](backup.md) · [Upgrading](upgrade.md) · [Capacity and run sizes](capacity.md) · **Operating connections** · [Operating sessions](sessions.md) · [Operating schedules](schedules.md) · [Runbooks](runbooks.md)

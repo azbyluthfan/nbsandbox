@@ -19,4 +19,4 @@ The commands use the `compose` function from [Operating nbsandbox](README.md).
 
 ---
 
-Operating nbsandbox: **Monitoring** · [The audit log](audit-log.md) · [Backup and restore](backup.md) · [Upgrading](upgrade.md) · [Capacity and run sizes](capacity.md) · [Operating connections](connections.md) · [Operating sessions](sessions.md) · [Runbooks](runbooks.md)
+Operating nbsandbox: **Monitoring** · [The audit log](audit-log.md) · [Backup and restore](backup.md) · [Upgrading](upgrade.md) · [Capacity and run sizes](capacity.md) · [Operating connections](connections.md) · [Operating sessions](sessions.md) · [Operating schedules](schedules.md) · [Runbooks](runbooks.md)

@@ -3,7 +3,7 @@
 # The audit log
 
 nbsandboxd records who did what, when, and how it ended:
-- **every change:** spaces, files, folders, functions, invocations, runs, promoted artifacts, connections and a space's names, and a shared space's members (grants, changes, revocations, hand-overs);
+- **every change:** spaces, files, folders, functions, invocations, runs, promoted artifacts, connections and a space's names, schedules (and every pause nbsandbox makes itself, by the actor `nbsandbox`: [schedules.md](schedules.md)), and a shared space's members (grants, changes, revocations, hand-overs);
 - **every download:** files, and a run's notebook, HTML, artifacts and log (`audit.downloads`);
 - **every administrative operation,** reading the audit log included;
 - **web UI sign-ins and sign-outs.**
@@ -23,4 +23,4 @@ Rows are kept for `audit.retention` (90 days by default) and removed by the hour
 
 ---
 
-Operating nbsandbox: [Monitoring](monitoring.md) · **The audit log** · [Backup and restore](backup.md) · [Upgrading](upgrade.md) · [Capacity and run sizes](capacity.md) · [Operating connections](connections.md) · [Operating sessions](sessions.md) · [Runbooks](runbooks.md)
+Operating nbsandbox: [Monitoring](monitoring.md) · **The audit log** · [Backup and restore](backup.md) · [Upgrading](upgrade.md) · [Capacity and run sizes](capacity.md) · [Operating connections](connections.md) · [Operating sessions](sessions.md) · [Operating schedules](schedules.md) · [Runbooks](runbooks.md)
