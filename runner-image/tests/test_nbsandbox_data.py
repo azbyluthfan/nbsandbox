@@ -30,6 +30,7 @@ class _Auth(fl.ServerMiddlewareFactory):
 class StandIn(fl.FlightServerBase):
     def __init__(self):
         super().__init__("grpc://127.0.0.1:0", middleware={"auth": _Auth()})
+        self.puts = []
 
     def do_get(self, context, ticket):
         sql = ticket.ticket.decode()
@@ -41,6 +42,15 @@ class StandIn(fl.FlightServerBase):
 
     def do_action(self, context, action):
         yield fl.Result(json.dumps([{"name": "crm", "type": "postgresql"}]).encode())
+
+    def do_put(self, context, descriptor, reader, writer):
+        cmd = json.loads(descriptor.command)
+        t = reader.read_all()
+        self.puts.append((cmd, t))
+        if cmd["name"] == "ro":
+            raise fl.FlightServerError("refused: ro is read-only")
+        writer.write(pa.py_buffer(json.dumps({"rows": t.num_rows, "bytes": t.nbytes,
+                                               "target": cmd.get("table") or cmd.get("path")}).encode()))
 
 
 class DataTest(unittest.TestCase):
@@ -108,6 +118,37 @@ class DataTest(unittest.TestCase):
                     call()
                 self.assertIn("the fetcher can't be reached", str(e.exception))
                 self.assertNotIn("127.0.0.1", str(e.exception))
+
+    def test_write_file_and_append(self):
+        import pandas as pd
+
+        self.env()
+        self.server.puts.clear()
+        df = pd.DataFrame({"id": [1, 2], "score": [0.5, 0.7]}, index=[10, 11])
+        done = nbsandbox.write_file(df, "lake", "exports/daily.parquet", key="2026-12-16")
+        self.assertEqual(done, {"rows": 2, "bytes": done["bytes"], "target": "exports/daily.parquet"})
+        cmd, t = self.server.puts[-1]
+        self.assertEqual(cmd, {"op": "write_file", "name": "lake", "path": "exports/daily.parquet", "key": "2026-12-16"})
+        self.assertEqual(t.column_names, ["id", "score"])  # not the index
+        done = nbsandbox.append(pa.table({"id": [3]}), "crm", "public.scores")
+        self.assertEqual(done["rows"], 1)
+        self.assertEqual(self.server.puts[-1][0], {"op": "append", "name": "crm", "table": "public.scores"})
+
+    def test_write_refused(self):
+        self.env()
+        with self.assertRaises(nbsandbox.WriteError) as e:
+            nbsandbox.append(pa.table({"id": [3]}), "ro", "public.scores")
+        self.assertIn("refused: ro is read-only", str(e.exception))
+        self.assertNotIn("gRPC", str(e.exception))
+        self.assertIsInstance(e.exception, nbsandbox.QueryError)
+        with self.assertRaisesRegex(TypeError, "DataFrame or a pyarrow Table"):
+            nbsandbox.append([{"id": 1}], "crm", "public.scores")
+        with self.assertRaisesRegex(TypeError, "key must be a string"):
+            nbsandbox.write_file(pa.table({"id": [3]}), "lake", "exports/x.csv", key=5)
+        nbsandbox._flight.clear()
+        self.env(token="nope")
+        with self.assertRaises(nbsandbox.WriteError):
+            nbsandbox.append(pa.table({"id": [3]}), "crm", "public.scores")
 
     def test_no_fetcher(self):
         with mock.patch.dict(os.environ, {"NBSANDBOX_FETCHER": ""}):

@@ -58,6 +58,19 @@ never a host or a password (docs/connect/overview.md):
 One SELECT per call; the run's fetcher holds the credentials and answers
 over Arrow Flight (NBSANDBOX_FETCHER, NBSANDBOX_FETCHER_TOKEN).
 
+Through a connection its owner made writable, a run whose caller may write
+in the space writes back (docs/connect/writes.md):
+
+    nbsandbox.write_file(df, "lake", "exports/daily.parquet")   # or .csv: one object, replaced if it exists
+    nbsandbox.write_file(df, "lake", "exports/daily.parquet", key="2026-12-16")   # exports/daily-2026-12-16.parquet
+    nbsandbox.append(df, "crm", "public.scores")                 # rows into a listed table, all or none
+
+Both take a pandas DataFrame (its index isn't written) or a pyarrow Table,
+and return what was written: {"rows": ..., "bytes": ..., "target": ...}.
+A refused or failed write raises nbsandbox.WriteError, saying why. Writes
+aren't idempotent: a retried run appends its rows again (key= makes a
+file's retry overwrite the same object).
+
 HTTP APIs are called by the notebook's own code, through the fetcher, which
 adds the credential (NBSANDBOX_FETCHER_HTTP):
 
@@ -79,7 +92,7 @@ import os as _os
 import time as _time
 
 __all__ = ["parameters", "output", "emit", "progress", "sql", "stream", "connections", "connection", "http",
-           "QueryError", "APIError", "Connection"]
+           "write_file", "append", "QueryError", "WriteError", "APIError", "Connection"]
 
 _MAX_DEPTH = 64
 
@@ -308,8 +321,65 @@ def stream(query):
         raise QueryError(_flight_message(e)) from None
 
 
+class WriteError(QueryError):
+    """A write the fetcher refused (a read-only connection, a target not
+    listed, a path outside the prefix, the caller can't write in the space,
+    writes off, the run's cap reached) or its source failed; the message
+    says why."""
+
+
+def _arrow_table(data, fn):
+    import pyarrow as pa
+
+    if isinstance(data, pa.Table):
+        return data
+    if isinstance(data, pa.RecordBatch):
+        return pa.Table.from_batches([data])
+    if (type(data).__module__ or "").startswith("pandas") and type(data).__name__ == "DataFrame":
+        return pa.Table.from_pandas(data, preserve_index=False)
+    raise TypeError(f"nbsandbox.{fn}: data must be a pandas DataFrame or a pyarrow Table, got {type(data).__name__}")
+
+
+def _put(fn, data, command):
+    for k, v in command.items():
+        if v is not None and not isinstance(v, str):
+            raise TypeError(f"nbsandbox.{fn}: {k} must be a string")
+    if not command.get("name"):
+        raise TypeError(f"nbsandbox.{fn}: name must be a connection's name")
+    table = _arrow_table(data, fn)
+    fl, client, opts = _fetcher()
+    cmd = _json.dumps({k: v for k, v in command.items() if v is not None}).encode()
+    try:
+        writer, meta = client.do_put(fl.FlightDescriptor.for_command(cmd), table.schema, opts)
+        writer.write_table(table, max_chunksize=65536)
+        writer.done_writing()
+        answer = meta.read()
+        writer.close()
+    except fl.FlightError as e:
+        raise WriteError(_flight_message(e)) from None
+    if answer is None:
+        raise WriteError("the fetcher didn't say what it wrote")
+    return _json.loads(answer.to_pybytes())
+
+
+def write_file(data, name, path, key=None):
+    """Write data as one file (.parquet or .csv, from path's name) to the
+    object storage connection called name, at path (under its write prefix).
+    An existing object is replaced. With key, the key goes into the file's
+    name, so a retry with the same key replaces the same object."""
+    return _put("write_file", data, {"op": "write_file", "name": name, "path": path, "key": key})
+
+
+def append(data, name, table, key=None):
+    """Append data's rows to table (schema.table, one the connection lists)
+    of the database connection called name, in one transaction: all of them
+    or none. Columns match by name; the table's defaults fill the others."""
+    return _put("append", data, {"op": "append", "name": name, "table": table, "key": key})
+
+
 def connections():
-    """The names this run can read, and their type: [{"name": ..., "type": ...}]."""
+    """The names this run can read, and their type: [{"name": ..., "type": ...}];
+    "write": true on those it may also write."""
     if not _os.environ.get("NBSANDBOX_FETCHER") and _os.environ.get("NBSANDBOX_FETCHER_HTTP"):
         # A fetcher for HTTP APIs only (no SQL, no Arrow Flight): it lists
         # the run's names on its HTTP port.
