@@ -557,6 +557,19 @@ test-cluster-schedules: cluster-data ## Scheduled runs through the cluster stack
 	$(CLUSTER_TEST_ENV) $(SCHEDULES_ENV) NBSANDBOX_TEST_SCHEDULES=1 $(GO) test -tags integration -count=1 -timeout 40m \
 		-run '^TestSchedules' $(TESTFLAGS) ./tests/integration/
 
+# Expiring spaces end to end: expiries of seconds (a test-only knob) and a
+# cleanup every 10 s (its shortest). About 2 minutes. The stack goes back to
+# its defaults afterwards.
+EXPIRY_ENV := NBSANDBOX_SPACES_MIN_EXPIRY=5s NBSANDBOX_CLEANUP_EVERY=10s NBSANDBOX_SHUTDOWN_GRACE=5s
+
+.PHONY: test-expiry
+test-expiry: dev-data ## Expiring spaces end to end against the dev stack (about 2 minutes; restarts the stack)
+	@$(STOP_KIND)
+	-@$(CLUSTER) stop >/dev/null 2>&1
+	$(EXPIRY_ENV) NBSANDBOX_SESSIONS_PER_USER=0 $(COMPOSE) up -d --build --force-recreate nbsandboxd
+	$(EXPIRY_ENV) NBSANDBOX_TEST_EXPIRY=1 $(GO) test -tags integration -count=1 -timeout 10m -run '^TestSpaceExpiry$$' $(TESTFLAGS) ./tests/integration/; \
+		status=$$?; $(COMPOSE) up -d --force-recreate nbsandboxd; exit $$status
+
 .PHONY: test-connections
 test-connections: dev-data fetcher-image ## Reading external data, end to end: the dev stack with connections on, sources on the gateway's network
 	@$(STOP_KIND)

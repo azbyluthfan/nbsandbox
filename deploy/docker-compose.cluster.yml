@@ -45,6 +45,7 @@ x-env: &env
   # every 2 s ("" = the settings file's).
   NBSANDBOX_SCHEDULES_MIN_INTERVAL: ${NBSANDBOX_SCHEDULES_MIN_INTERVAL:-}
   NBSANDBOX_SCHEDULES_POLL: ${NBSANDBOX_SCHEDULES_POLL:-}
+  NBSANDBOX_SPACES_MIN_EXPIRY: ${NBSANDBOX_SPACES_MIN_EXPIRY:-}
   # API nodes reach a worker's interactive sessions on its internal port
   # (8091), with this secret. A development value: use a long random one.
   NBSANDBOX_SESSIONS_SECRET: ${NBSANDBOX_SESSIONS_SECRET:-nbsandbox-dev-sessions-secret}
