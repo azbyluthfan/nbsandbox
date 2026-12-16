@@ -430,6 +430,11 @@ func TestOpenChecks(t *testing.T) {
 			t.Errorf("%+v: opened", tc)
 		}
 	}
+	var ie *InvalidError
+	if _, _, err := e.m.Open(ctx, "alice", e.space, "jobs/report.py", "", ""); !errors.As(err, &ie) ||
+		ie.Msg != "jobs/report.py is a Python script: interactive sessions are for notebooks (.ipynb); start a run to execute a script" {
+		t.Errorf("a script: %v", err)
+	}
 	e.drain.Store(true)
 	if _, _, err := e.m.Open(ctx, "alice", e.space, "a.ipynb", "", ""); !errors.Is(err, ErrDraining) {
 		t.Fatalf("draining: %v", err)

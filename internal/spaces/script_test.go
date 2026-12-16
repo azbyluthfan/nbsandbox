@@ -74,10 +74,15 @@ func TestScriptNotebook(t *testing.T) {
 	if w.Cells[0].Source != "" {
 		t.Errorf("the parameters cell holds %q", w.Cells[0].Source)
 	}
-	for _, want := range []string{`__file__ = "/space/jobs/report.py"`, "_nbsandbox_sys.argv = [__file__]",
-		`_nbsandbox_sys.path.insert(0, "/space/jobs")`, "del _nbsandbox_sys"} {
+	for _, want := range []string{`__file__ = "/space/jobs/report.py"`, `__import__("sys").argv = [__file__]`,
+		`__import__("sys").path.insert(0, "/space/jobs")`} {
 		if !strings.Contains(w.Cells[1].Source, want) {
 			t.Errorf("the prelude lacks %q:\n%s", want, w.Cells[1].Source)
+		}
+	}
+	for _, line := range strings.Split(w.Cells[1].Source, "\n") {
+		if strings.HasPrefix(line, "import ") || strings.HasPrefix(line, "from ") {
+			t.Errorf("the prelude imports (dependency checks would read it): %q", line)
 		}
 	}
 	if w.Cells[2].Source != src {

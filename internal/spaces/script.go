@@ -57,11 +57,9 @@ func ScriptNotebook(p string, src []byte) ([]byte, error) {
 	}
 	prelude := strings.Join([]string{
 		"# nbsandbox runs " + strings.ReplaceAll(p, "\n", " ") + " as a script",
-		"import sys as _nbsandbox_sys",
 		"__file__ = " + quote(file),
-		"_nbsandbox_sys.argv = [__file__]",
-		"_nbsandbox_sys.path.insert(0, " + quote(path.Dir(file)) + ")",
-		"del _nbsandbox_sys",
+		"__import__(\"sys\").argv = [__file__]", // no import statement: no name left behind, none for checkers to read
+		"__import__(\"sys\").path.insert(0, " + quote(path.Dir(file)) + ")",
 	}, "\n")
 	type cell struct {
 		CellType       string `json:"cell_type"`

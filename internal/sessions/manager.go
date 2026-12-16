@@ -247,6 +247,10 @@ func (m *Manager) OpenWith(ctx context.Context, owner, spaceID string, req OpenR
 	default:
 		return store.Session{}, false, &InvalidError{Msg: `mode must be "read-write" or "read-only"`}
 	}
+	if spaces.IsScript(notebook) {
+		return store.Session{}, false, &InvalidError{Msg: notebook + " is a Python script: interactive sessions are for notebooks (.ipynb); " +
+			"start a run to execute a script"}
+	}
 	if !strings.HasSuffix(notebook, ".ipynb") {
 		return store.Session{}, false, &InvalidError{Msg: "notebook must be a .ipynb file in the space"}
 	}

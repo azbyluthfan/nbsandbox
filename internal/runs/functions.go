@@ -93,7 +93,8 @@ type PublishRequest struct {
 	Notebook string
 	Files    []string
 	// Contract, if given, is used instead of the one in the notebook's
-	// metadata (the notebook file is not changed).
+	// metadata (the notebook file is not changed). A Python script has no
+	// metadata: its contract comes from here only.
 	Contract *contract.Spec
 }
 
@@ -128,8 +129,12 @@ func (m *Manager) Publish(ctx context.Context, owner, spaceID, name string, req 
 		return VersionView{}, err
 	}
 	if m.cfg.RequireSchemas && (!c.HasInput() || !c.HasOutput()) {
+		where := "add a contract to the notebook's metadata or the publish request"
+		if spaces.IsScript(req.Notebook) {
+			where = "give the script's contract in the publish request"
+		}
 		return VersionView{}, &contract.Error{Msg: "this server requires every function to declare input and output schemas " +
-			"(functions.require_schemas); add a contract to the notebook's metadata or the publish request"}
+			"(functions.require_schemas); " + where}
 	}
 	// The version keeps the exact packages the space has now: wait for
 	// them to be built (before taking the publish lock).
