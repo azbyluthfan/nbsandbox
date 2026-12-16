@@ -18,10 +18,10 @@ Before v1.0, a minor version may change behaviour; changes are listed in the cha
 
 ## Checklist
 
-1. **Main is green:** the PR and main pipelines, and the weekly one (start it from the Actions tab: "weekly" → "Run workflow"). Weekly runs Docker with runc and gVisor (backend conformance, the isolation report, a 45-minute soak, the upgrade test, reading external data under gVisor), Kubernetes with both runtimes (the isolation report, Vault, the Helm upgrade), the integration suite on Calico, Keycloak, fuzzing, the security scan and the published-release check. Reading external data is tested only there, not by the release workflow (step 9): the main pipeline's connections step, and in the weekly run its Docker (gVisor), Kubernetes, Calico and Vault jobs.
+1. **Main is green:** the PR and main pipelines, and the weekly one (start it from the Actions tab: "weekly" → "Run workflow"). Weekly runs Docker with runc and gVisor (backend conformance, the isolation report, a 45-minute soak, the upgrade test, reading external data under gVisor), Kubernetes with both runtimes (the isolation report, Vault, the Helm upgrade), the integration suite on Calico, Keycloak, scheduled runs and packages on Docker (`make test-schedules`, `test-packages`), fuzzing, the security scan and the published-release check. Reading external data is tested only there, not by the release workflow (step 9): the main pipeline's connections step, and in the weekly run its Docker (gVisor), Kubernetes, Calico and Vault jobs.
 2. **Suites no pipeline runs:** run them by hand (Docker needed; they restart the dev stack, or stop it for the cluster one):
    ```bash
-   make test-schedules test-packages test-worker-memory
+   make test-worker-memory
    make test-cluster-schedules
    ```
 3. **Soak:** for a minor or major release, a 12 h soak (6 h at least) on a host with Docker Engine or Docker Desktop (the recorded soaks ran on Docker Desktop):
