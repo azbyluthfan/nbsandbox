@@ -75,7 +75,7 @@ func (s *Service) BundleFiles(ctx context.Context, spaceID, notebook string, fil
 		case !found:
 			return nil, 0, invalid("%s does not exist in the space", p)
 		case i == 0 && r.Kind != "file":
-			return nil, 0, invalid("%s is not a notebook file", p)
+			return nil, 0, invalid("%s is not a file", p)
 		case r.Kind == "file":
 			if err := add(r); err != nil {
 				return nil, 0, err
@@ -93,7 +93,8 @@ func (s *Service) BundleFiles(ctx context.Context, spaceID, notebook string, fil
 	return out, total, nil
 }
 
-// ReadBundleNotebook reads a published version's notebook.
+// ReadBundleNotebook reads a published version's notebook (a script: the
+// notebook that runs it).
 func (s *Service) ReadBundleNotebook(ctx context.Context, spaceID, function string, version int, notebook string) ([]byte, error) {
 	if !ValidFunctionName(function) || ValidatePath(notebook) != nil {
 		return nil, ErrNotFound
@@ -104,7 +105,11 @@ func (s *Service) ReadBundleNotebook(ctx context.Context, spaceID, function stri
 	}
 	for _, r := range refs {
 		if r.Path == notebook {
-			return s.readContent(ctx, r.SHA256, min(r.Size, s.cfg.MaxFile+1))
+			b, err := s.readContent(ctx, r.SHA256, min(r.Size, s.cfg.MaxFile+1))
+			if err != nil || !IsScript(notebook) {
+				return b, err
+			}
+			return ScriptNotebook(notebook, b)
 		}
 	}
 	return nil, ErrNotFound

@@ -37,7 +37,7 @@ type writeFileInput struct {
 
 type runNotebookInput struct {
 	SpaceID     string         `json:"space_id" jsonschema:"the space's ID"`
-	Notebook    string         `json:"notebook" jsonschema:"path of the .ipynb file in the space"`
+	Notebook    string         `json:"notebook" jsonschema:"path of the notebook (.ipynb) or Python script (.py) in the space"`
 	Parameters  map[string]any `json:"parameters,omitempty" jsonschema:"values for the notebook's parameters cell (any JSON)"`
 	ReadOnly    bool           `json:"read_only,omitempty" jsonschema:"mount the space read-only, so the run can't change its files"`
 	WaitSeconds *int           `json:"wait_seconds,omitempty" jsonschema:"how long to wait for the result, 0 to 600 (default 120); if the run is still going, call get_run_result later"`
@@ -254,6 +254,7 @@ const waitText = "This call waits up to wait_seconds (default 120, at most 600).
 func (t *tools) registerLimited(s *mcp.Server) {
 	mcp.AddTool(s, &mcp.Tool{Name: "run_notebook", Annotations: changes("Run a notebook", false),
 		Description: "Run a notebook of the space in a fresh sandbox, with parameters, and wait for its result: the status, the error with the failing cell if it failed, and the value it returned with nbsandbox.output(...). " +
+			"A Python script (.py) runs the same way: its parameters are globals set before it starts (or read them with nbsandbox.parameters()), and a failure names its line. " +
 			"A run works on a copy of the space; its changes to the files are written back when it ends (unless read_only). Files it writes under its artifacts folder are listed by list_artifacts. " +
 			t.limitsText(false) + " " + waitText + " If the run isn't finished by then, the result says so (finished: false): that is not an error; call get_run_result to keep waiting."},
 		func(ctx context.Context, req *mcp.CallToolRequest, in runNotebookInput) (*mcp.CallToolResult, any, error) {

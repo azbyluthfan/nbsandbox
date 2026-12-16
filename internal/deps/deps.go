@@ -97,7 +97,7 @@ func normalize(name string) string { return normRE.ReplaceAllString(strings.ToLo
 // Warning is one dependency the image doesn't provide.
 type Warning struct {
 	Module string `json:"module"`
-	Cell   *int   `json:"cell,omitempty"` // 0-based code-cell position in the notebook
+	Cell   *int   `json:"cell,omitempty"` // 0-based code-cell position in the notebook (none for a script)
 	Source string `json:"source"`         // "notebook" or "requirements.txt"
 }
 
@@ -117,7 +117,8 @@ var (
 // returns what the image doesn't provide. It is best effort: imports built at
 // run time (importlib, exec) aren't seen, and imports guarded by try/except
 // are reported even though the notebook may handle their absence. That is
-// why the default policy only warns.
+// why the default policy only warns. A Python script (.py) is checked as
+// the notebook that runs it, and its warnings name no cell.
 func Check(m *Manifest, files Files, spaceID, notebookPath string, notebook []byte) []Warning {
 	var nb struct {
 		Cells []struct {
@@ -129,6 +130,7 @@ func Check(m *Manifest, files Files, spaceID, notebookPath string, notebook []by
 		return nil
 	}
 	nbDir := path.Dir(notebookPath)
+	script := strings.HasSuffix(strings.ToLower(notebookPath), ".py")
 	local := func(mod string) bool {
 		for _, p := range []string{mod + ".py", mod} {
 			if files.SpaceEntryExists(spaceID, p) || (nbDir != "." && files.SpaceEntryExists(spaceID, nbDir+"/"+p)) {
@@ -152,8 +154,12 @@ func Check(m *Manifest, files Files, spaceID, notebookPath string, notebook []by
 				continue
 			}
 			seen[mod] = true
-			cell := codeCell
-			out = append(out, Warning{Module: mod, Cell: &cell, Source: "notebook"})
+			w := Warning{Module: mod, Source: "notebook"}
+			if !script {
+				cell := codeCell
+				w.Cell = &cell
+			}
+			out = append(out, w)
 		}
 	}
 	if req, ok := files.ReadSpaceFile(spaceID, "requirements.txt", 256<<10); ok {

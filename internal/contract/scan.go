@@ -11,9 +11,12 @@ import (
 )
 
 // Calls are the cells (0-based, counting every cell, as error cell_index
-// does) that call nbsandbox.output and nbsandbox.emit.
+// does) that call nbsandbox.output and nbsandbox.emit. Script is the path of
+// the Python script the notebook wraps (metadata.nbsandbox.script), if it
+// does: messages name the script rather than its cells.
 type Calls struct {
 	Output, Emit []int
+	Script       string
 }
 
 var (
@@ -33,6 +36,11 @@ func Scan(nb []byte) (Calls, error) {
 			CellType string          `json:"cell_type"`
 			Source   json.RawMessage `json:"source"`
 		} `json:"cells"`
+		Metadata struct {
+			Nbsandbox struct {
+				Script any `json:"script"`
+			} `json:"nbsandbox"`
+		} `json:"metadata"`
 	}
 	if err := json.Unmarshal(nb, &doc); err != nil {
 		return Calls{}, &Error{Msg: "notebook is not valid JSON"}
@@ -40,6 +48,7 @@ func Scan(nb []byte) (Calls, error) {
 	modules := map[string]bool{} // names the module is bound to
 	funcs := map[string]string{} // name -> output | emit
 	var calls Calls
+	calls.Script, _ = doc.Metadata.Nbsandbox.Script.(string)
 	for i, c := range doc.Cells {
 		if c.CellType != "code" {
 			continue
@@ -169,25 +178,36 @@ func Resolve(c *Contract, calls Calls) (*Contract, error) {
 	}
 	out := *c
 	switch {
+	case len(calls.Output) > 0 && len(calls.Emit) > 0 && calls.Script != "":
+		return nil, &Error{Msg: fmt.Sprintf("%s calls nbsandbox.output and nbsandbox.emit: "+
+			"a script returns either one value or a stream of items, not both", calls.Script)}
 	case len(calls.Output) > 0 && len(calls.Emit) > 0:
 		return nil, &Error{Msg: fmt.Sprintf("the notebook calls nbsandbox.output (%s) and nbsandbox.emit (%s): "+
 			"a notebook returns either one value or a stream of items, not both", cells(calls.Output), cells(calls.Emit))}
 	case c.ModeDeclared && c.Mode == ModeStream && len(calls.Output) > 0:
 		return nil, &Error{Msg: fmt.Sprintf("the contract's output mode is stream, but %s calls nbsandbox.output; "+
-			"send each item with nbsandbox.emit", cells(calls.Output))}
+			"send each item with nbsandbox.emit", calls.where(calls.Output))}
 	case c.ModeDeclared && c.Mode == ModeSingle && len(calls.Emit) > 0:
 		return nil, &Error{Msg: fmt.Sprintf("the contract's output mode is single, but %s calls nbsandbox.emit; "+
-			"return the value with nbsandbox.output, or declare {\"mode\": \"stream\", \"item\": ...}", cells(calls.Emit))}
+			"return the value with nbsandbox.output, or declare {\"mode\": \"stream\", \"item\": ...}", calls.where(calls.Emit))}
 	case !c.ModeDeclared && len(calls.Emit) > 0:
 		if c.HasOutput() {
 			return nil, &Error{Msg: fmt.Sprintf("%s calls nbsandbox.emit, but the contract's output is a schema for one value; "+
-				"declare {\"mode\": \"stream\", \"item\": <schema of each item>}", cells(calls.Emit))}
+				"declare {\"mode\": \"stream\", \"item\": <schema of each item>}", calls.where(calls.Emit))}
 		}
 		out.Mode = ModeStream
 	case !c.ModeDeclared:
 		out.Mode = ModeSingle
 	}
 	return &out, nil
+}
+
+// where names the cells, or the script.
+func (c Calls) where(idx []int) string {
+	if c.Script != "" {
+		return c.Script
+	}
+	return cells(idx)
 }
 
 func cells(idx []int) string {

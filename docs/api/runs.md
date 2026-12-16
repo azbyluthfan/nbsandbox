@@ -27,6 +27,7 @@ nb -H 'Content-Type: application/json' \
  "created_at": "…"}
 ```
 
+- **A notebook or a Python script:** `notebook` is the path of a `.ipynb` file, or of a `.py` script (UTF-8), which runs as a notebook would; its parameters are global variables set before its first line, and a failure names its line ([use/runs.md](../use/runs.md#python-scripts)).
 - **Python only:** a notebook whose kernel is another language (R, Julia, …) is refused with `400 bad_request`, before anything runs. Publishing one is refused the same way.
 - **`parameters`** is a JSON object. Each top-level key becomes a Python variable after the cell tagged `parameters`, so keys must be valid Python names. Values can be any JSON (nested objects and arrays, `null`), up to 32 levels deep and 1 MiB in total by default.
 - **The notebook is snapshotted** when you submit: editing it afterwards doesn't change this run. `notebook_sha256` says which version ran.
@@ -138,7 +139,7 @@ The items are exactly the list in the result's `output` (item *i* is `output[i-1
 
 **What a run reports while it works,** with `?include=` (data: `RunEvent` in the spec):
 - **`progress`:** `nbsandbox.progress(fraction, message)`: `{"kind":"progress","fraction":0.4,"message":"3 of 8 regions"}`.
-- **`cell`:** a code cell started or finished: `{"kind":"cell","cell_index":3,"state":"finished","outcome":"ok","duration_seconds":1.2}`, numbered as in the uploaded notebook.
+- **`cell`:** a code cell started or finished: `{"kind":"cell","cell_index":3,"state":"finished","outcome":"ok","duration_seconds":1.2}`, numbered as in the uploaded notebook (none for a Python script).
 
 They come from the notebook, so treat them as information, not as facts about the run.
 

@@ -78,7 +78,11 @@ func (m *Manager) CheckScheduled(ctx context.Context, owner, spaceID string, t S
 		nb, err := m.d.Spaces.ReadNotebook(ctx, spaceID, t.Notebook)
 		if err != nil {
 			if _, ferr := m.d.DB.GetFile(ctx, spaceID, t.Notebook); errors.Is(ferr, store.ErrNotFound) {
-				return "", &AccessError{Reason: fmt.Sprintf("the notebook %s no longer exists", t.Notebook), Err: err}
+				what := "notebook"
+				if spaces.IsScript(t.Notebook) {
+					what = "script"
+				}
+				return "", &AccessError{Reason: fmt.Sprintf("the %s %s no longer exists", what, t.Notebook), Err: err}
 			}
 			return "", err
 		}

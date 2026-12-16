@@ -52,6 +52,15 @@ func TestScan(t *testing.T) {
 	if _, err := Scan([]byte("{")); err == nil {
 		t.Error("invalid JSON scanned")
 	}
+	// A wrapped script: the script's path comes along for the messages.
+	script := `{"metadata": {"nbsandbox": {"script": "jobs/a.py"}}, "cells": [{"cell_type": "code", "source": ""},
+		{"cell_type": "code", "source": "import sys as _s"}, {"cell_type": "code", "source": "import nbsandbox\nnbsandbox.output(1)\n"}]}`
+	if got, err := Scan([]byte(script)); err != nil || got.Script != "jobs/a.py" || !slices.Equal(got.Output, []int{2}) {
+		t.Errorf("a script: %+v %v", got, err)
+	}
+	if got, err := Scan([]byte(`{"metadata": {"nbsandbox": {"script": 1}}, "cells": []}`)); err != nil || got.Script != "" {
+		t.Errorf("a non-string script: %+v %v", got, err)
+	}
 }
 
 func TestResolveModes(t *testing.T) {
@@ -73,6 +82,9 @@ func TestResolveModes(t *testing.T) {
 		"single declared, emit":    {single, Calls{Emit: []int{0}}, "", "mode is single, but cell 0 calls nbsandbox.emit"},
 		"plain schema, emit":       {plain, Calls{Emit: []int{1}}, "", "a schema for one value"},
 		"plain schema, output":     {plain, Calls{Output: []int{1}}, ModeSingle, ""},
+		"script, both":             {nil, Calls{Output: []int{2}, Emit: []int{2}, Script: "a.py"}, "", "a.py calls nbsandbox.output and nbsandbox.emit: a script returns"},
+		"script, stream, output":   {stream, Calls{Output: []int{2}, Script: "a.py"}, "", "mode is stream, but a.py calls nbsandbox.output"},
+		"script, plain, emit":      {plain, Calls{Emit: []int{2}, Script: "j/a.py"}, "", "j/a.py calls nbsandbox.emit, but"},
 	} {
 		got, err := Resolve(c.c, c.calls)
 		switch {

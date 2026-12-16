@@ -562,6 +562,8 @@ dialog.publish::backdrop { background: rgba(10, 12, 16, .45); }
 dialog.publish .choices { list-style: none; padding: 4px; max-height: 40vh; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
 dialog.publish .choices li { padding: 3px 8px; }
 dialog.publish .choices label { display: inline-flex; align-items: center; gap: 8px; color: var(--text); }
+dialog.publish label:has(textarea) { display: block; margin-top: 12px; }
+dialog.publish label textarea { display: block; width: 100%; margin-top: 4px; font: 12px var(--mono); resize: vertical; }
 
 /* ---------- editor (CodeMirror) ---------- */
 

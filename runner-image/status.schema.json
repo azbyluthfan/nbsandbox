@@ -24,10 +24,12 @@
     "error": {
       "type": "object",
       "properties": {
-        "cell_index": { "type": ["integer", "null"], "description": "0-based, in the user's notebook (papermill's injected cell is not counted)" },
+        "cell_index": { "type": ["integer", "null"], "description": "0-based, in the user's notebook (papermill's injected cell is not counted); null for a script" },
         "execution_count": { "type": ["integer", "null"] },
         "ename": { "type": "string" },
-        "evalue": { "type": "string" }
+        "evalue": { "type": "string" },
+        "script": { "type": "string", "description": "A script's run: the script's path in the space" },
+        "line": { "type": ["integer", "null"], "description": "A script's run: the script's line that raised, when the traceback names one" }
       }
     },
     "cgroup": {

@@ -3719,7 +3719,7 @@ type PublishFunctionRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	SpaceId       string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
 	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Notebook      string                 `protobuf:"bytes,3,opt,name=notebook,proto3" json:"notebook,omitempty"`
+	Notebook      string                 `protobuf:"bytes,3,opt,name=notebook,proto3" json:"notebook,omitempty"` // a notebook (.ipynb) or a Python script (.py)
 	Files         []string               `protobuf:"bytes,4,rep,name=files,proto3" json:"files,omitempty"`
 	Contract      *ContractSpec          `protobuf:"bytes,5,opt,name=contract,proto3" json:"contract,omitempty"` // instead of the notebook's
 	unknownFields protoimpl.UnknownFields
@@ -4500,7 +4500,7 @@ type CreateScheduleRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	SpaceId       string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
 	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Notebook      string                 `protobuf:"bytes,3,opt,name=notebook,proto3" json:"notebook,omitempty"` // a notebook, or
+	Notebook      string                 `protobuf:"bytes,3,opt,name=notebook,proto3" json:"notebook,omitempty"` // a notebook (.ipynb or a .py script), or
 	Function      string                 `protobuf:"bytes,4,opt,name=function,proto3" json:"function,omitempty"` // a function
 	Version       int32                  `protobuf:"varint,5,opt,name=version,proto3" json:"version,omitempty"`  // 0 = the latest at each fire
 	Parameters    *structpb.Value        `protobuf:"bytes,6,opt,name=parameters,proto3" json:"parameters,omitempty"`
@@ -7515,7 +7515,7 @@ func (x *RuntimeCompletions) GetBytes() int64 {
 type CreateRunRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	SpaceId        string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
-	Notebook       string                 `protobuf:"bytes,2,opt,name=notebook,proto3" json:"notebook,omitempty"`
+	Notebook       string                 `protobuf:"bytes,2,opt,name=notebook,proto3" json:"notebook,omitempty"` // a notebook (.ipynb) or a Python script (.py)
 	Parameters     *structpb.Value        `protobuf:"bytes,3,opt,name=parameters,proto3" json:"parameters,omitempty"`
 	ReadOnlySpace  bool                   `protobuf:"varint,4,opt,name=read_only_space,json=readOnlySpace,proto3" json:"read_only_space,omitempty"`
 	IdempotencyKey string                 `protobuf:"bytes,5,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`

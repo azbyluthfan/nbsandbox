@@ -189,6 +189,62 @@ class RunnerTest(unittest.TestCase):
         self.run_main(execute)
         self.assertEqual(self.status()["error"]["cell_index"], 0)
 
+    def write_script_input(self, script="jobs/report.py"):
+        cells = [{"cell_type": "code", "metadata": {"tags": t}, "source": "", "outputs": []}
+                 for t in (["parameters"], ["nbsandbox-script"], ["nbsandbox-script-source"])]
+        with open(os.path.join(self.run_dir, "input.ipynb"), "w") as f:
+            json.dump({"nbformat": 4, "cells": cells, "metadata": {"nbsandbox": {"script": script}}}, f)
+
+    def test_script_failure_names_its_line(self):
+        self.write_script_input()
+        tb = ["\x1b[0;31mValueError\x1b[0m   Traceback (most recent call last)",
+              "Cell \x1b[0;32mIn[3], line 7\x1b[0m\n----> 7 f(3)",
+              "Cell \x1b[0;32mIn[3], line 5\x1b[0m, in \x1b[0;36mf\x1b[0;34m(x)\x1b[0m\n----> 5 raise ValueError('bad')",
+              "\x1b[0;31mValueError\x1b[0m: bad"]
+
+        def execute(inp, out, **kw):
+            write_output([["parameters"], ["injected-parameters"], ["nbsandbox-script"], ["nbsandbox-script-source"]])(inp, out)
+            e = PapermillExecutionError(3, 3, "ValueError", "bad")
+            e.traceback = tb
+            raise e
+        self.assertEqual(self.run_main(execute), nr.EXIT_EXEC_ERROR)
+        self.assertEqual(self.status()["error"], {"cell_index": None, "execution_count": 3, "ename": "ValueError", "evalue": "bad",
+                                                  "script": "jobs/report.py", "line": 5})
+
+    def test_script_failure_without_a_line(self):
+        self.write_script_input("job.py")
+
+        def execute(inp, out, **kw):
+            write_output([["parameters"], ["injected-parameters"], ["nbsandbox-script"], ["nbsandbox-script-source"]])(inp, out)
+            e = PapermillExecutionError(3, 3, "SystemExit", "1")
+            e.traceback = ["An exception has occurred, use %tb to see the full traceback.\n", "SystemExit: 1"]
+            raise e
+        self.run_main(execute)
+        self.assertEqual(self.status()["error"], {"cell_index": None, "execution_count": 3, "ename": "SystemExit", "evalue": "1",
+                                                  "script": "job.py", "line": None})
+
+    def test_script_prelude_failure_has_no_line(self):
+        self.write_script_input("job.py")
+
+        def execute(inp, out, **kw):
+            write_output([["parameters"], ["injected-parameters"], ["nbsandbox-script"], ["nbsandbox-script-source"]])(inp, out)
+            e = PapermillExecutionError(2, 2, "MemoryError", "")
+            e.traceback = ["Cell In[2], line 3"]
+            raise e
+        self.run_main(execute)
+        err = self.status()["error"]
+        self.assertEqual((err["cell_index"], err["script"], err["line"]), (None, "job.py", None))
+
+    def test_script_line_picks_the_scripts_cell(self):
+        tb = ["Cell In[4], line 2\n", "File /usr/lib/x.py:10, in g()", "Cell In[3], line 9, in h()"]
+        self.assertEqual(nr.script_line(tb, 4), 2)
+        self.assertEqual(nr.script_line(tb, None), 9)
+        self.assertIsNone(nr.script_line(tb, 7))
+        self.assertIsNone(nr.script_line(None, 1))
+        self.assertIsNone(nr.script_of({"metadata": {"nbsandbox": {"script": 3}}}))
+        self.assertIsNone(nr.script_of({}))
+        self.assertEqual(nr.script_of({"metadata": {"nbsandbox": {"script": "a.py"}}}), "a.py")
+
     def test_dead_kernel(self):
         def execute(inp, out, **kw):
             raise DeadKernelError("Kernel died")
@@ -254,6 +310,12 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual(rec.getMessage(), "hello")
         for noise in ["\n", "   ", "x Kernel is running over TCP without encryption y"]:
             self.assertFalse(nr._clean_log_record(logging.LogRecord("p", 20, "", 0, noise, None, None)))
+        # A script's parameters are all "unknown" to papermill: quiet only then.
+        unknown = "Passed unknown parameter: region"
+        self.assertTrue(nr._clean_log_record(logging.LogRecord("p", 30, "", 0, unknown, None, None)))
+        with mock.patch.dict(nr._quiet, {"script": True}):
+            self.assertFalse(nr._clean_log_record(logging.LogRecord("p", 30, "", 0, unknown, None, None)))
+            self.assertTrue(nr._clean_log_record(logging.LogRecord("p", 20, "", 0, "hello", None, None)))
 
 
 class CellEventsTest(unittest.TestCase):
@@ -289,6 +351,18 @@ class CellEventsTest(unittest.TestCase):
         self.assertEqual(got, [(1, "started", None), (1, "finished", "ok"), (2, "started", None), (2, "finished", "ok"),
                                (3, "started", None), (3, "finished", "error")])
         self.assertIn("duration_seconds", events[1])
+
+    def test_a_script_reports_no_cells(self):
+        import asyncio
+        path = os.path.join(tempfile.mkdtemp(), "events.jsonl")
+
+        async def orig(self, cell, index, *a, **kw):
+            return "ran"
+        run = nr.make_cell_events(orig, path)
+        nb = types.SimpleNamespace(cells=[{"cell_type": "code"}], metadata={"nbsandbox": {"script": "a.py"}})
+        nb.get = lambda k, d=None: getattr(nb, k, d)
+        self.assertEqual(asyncio.run(run(types.SimpleNamespace(nb=nb), nb.cells[0], 0)), "ran")
+        self.assertFalse(os.path.exists(path))
 
     def test_append_event_never_raises(self):
         nr.append_event("/nonexistent/dir/events.jsonl", {"kind": "cell"})

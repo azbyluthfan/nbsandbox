@@ -6,7 +6,7 @@
 
 import { el, clear, toast, badge, timeAgo, formatBytes } from "./dom.js";
 import { encodePath } from "./api.js";
-import { codeBlock } from "./viewers.js";
+import { codeBlock, isScript } from "./viewers.js";
 import { renderUsage } from "./charts.js";
 
 const ACTIVE = new Set(["queued", "running"]);
@@ -103,7 +103,7 @@ export function showRun(main, api, space, runId, onChange) {
     const r = run.result;
     if (!r) return;
     if (r.error) {
-      const cell = r.error.cell_index != null ? `cell ${r.error.cell_index}` : "a cell";
+      const cell = r.error.cell_index != null ? `cell ${r.error.cell_index}` : !run.function && isScript(run.notebook || "") ? run.notebook : "a cell";
       result.append(el("p", { class: "message bad" }, `${r.error.exception_type} in ${cell}: ${r.error.exception_message}`));
     }
     // What a caller gets: the returned value, or the error object.

@@ -33,7 +33,34 @@ for i, region in enumerate(regions):
 
 **Cancel:** `scripts/nbsandbox.sh runs cancel "$ID" "$RUN"`. The kernel gets 5 seconds to stop, then it's killed. An optional body `{"reason": "..."}` is recorded with the result, along with who cancelled.
 
+**Python scripts:** a `.py` file of the space runs where a notebook does: start a run of it, publish it as a function, or schedule it, giving its path as `notebook` ([Python scripts](#python-scripts)).
+
 **Waiting for the end:** `GET .../runs/{id}/result?wait=30s` holds the request until the run finishes (at most 60 s). `GET .../runs/{id}/events` streams its status changes (Server-Sent Events), and `GET .../spaces/{id}/events` streams those of every run in the space. See [api/functions-call.md](../api/functions-call.md#6-follow-status-server-sent-events).
+
+## Python scripts
+
+A Python script (`.py`, UTF-8) runs as a notebook would, in the same runner image and with the same limits, log, result and artifacts:
+
+```bash
+scripts/nbsandbox.sh runs start "$ID" jobs/report.py '{"region":"EU","months":6}'
+```
+
+```python
+# jobs/report.py
+import sys
+import nbsandbox
+
+months = nbsandbox.parameters().get("months", 3)   # a default for a parameter that may be absent
+print("report for", region, "from", __file__)       # region: a parameter, set before the script starts
+nbsandbox.output({"region": region, "months": months})
+```
+
+- **Parameters** are global variables set **before** the script's first line, as papermill sets a notebook's after its `parameters` cell. A script has no such cell, so an assignment in the script (`months = 3`) replaces the value sent; for a default, read `nbsandbox.parameters()`, which returns the parameters exactly as sent, or `globals().get("months", 3)`.
+- **As `python jobs/report.py` would:** `__file__` is `/space/jobs/report.py`, `sys.argv` is `[__file__]`, `__name__` is `"__main__"`, the script's folder is first on `sys.path` (modules beside it import), and the working directory is `/space`. `sys.exit(0)` ends it successfully; any other exit status fails the run.
+- **The log** is its stdout and stderr, as a notebook's. **The result**: `nbsandbox.output()` or `nbsandbox.emit()`, and files in `NBSANDBOX_OUTPUT_DIR`, as for a notebook.
+- **A failure names its line:** the run's message is `line 5 of jobs/report.py raised ValueError: …` (just `jobs/report.py raised SystemExit: 1` when there is no line), and `result.error.cell_index` is null: a script has no cells. Run events report no `cell` steps for a script.
+- **Under the hood** nbsandbox wraps the script as a notebook of three cells (an empty `parameters` cell, a few lines setting `__file__`, `sys.argv` and `sys.path`, then the script unchanged), so `output.ipynb` and `output.html` show that notebook, with the script's own output under it.
+- **What differs from a notebook:** interactive [sessions](sessions.md) open notebooks only. A script has no metadata, so a function's contract is given when publishing it ([api/functions.md](../api/functions.md#2-the-contract)). IPython syntax (`%magic`, `!command`) works, as in a cell, though a plain script shouldn't need it.
 
 ## What a run gets
 

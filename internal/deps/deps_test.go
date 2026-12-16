@@ -74,6 +74,16 @@ func TestCheck(t *testing.T) {
 	}
 }
 
+func TestCheckScript(t *testing.T) {
+	m, _ := ParseManifest(label)
+	// A script, wrapped: its imports are checked, beside it too, with no cell.
+	nb := notebook("", "import sys as _s", "import pandas, torch\nimport helper\n")
+	got := Check(m, fakeFiles{"jobs/helper.py": ""}, "s", "jobs/run.py", nb)
+	if len(got) != 1 || got[0].Module != "torch" || got[0].Cell != nil || got[0].Source != "notebook" {
+		t.Fatalf("got %+v", got)
+	}
+}
+
 func TestCheckIgnoresBrokenNotebook(t *testing.T) {
 	m, _ := ParseManifest(label)
 	if w := Check(m, fakeFiles{}, "s", "x.ipynb", []byte("not json")); w != nil {
