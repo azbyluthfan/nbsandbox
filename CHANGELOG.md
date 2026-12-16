@@ -46,6 +46,7 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 - **Write records survive a long fetcher line.** A fetcher output line over nbsandboxd's limit (a notebook could cause one with a long HTTP path) stopped the reading of later write records, so writes went unrecorded; long lines are now read in pieces, and the fetcher shortens its request log lines.
 - **The web UI with OIDC sign-in starts without users.yaml,** as the settings check already allowed; the Helm chart (which mounts users.yaml only for basic auth) failed to start with `ui.enabled: true` and `ui.auth: oidc`.
 - **`nbsandbox.emit()` raised in an interactive session** ("this notebook returns one value"): a session has no contract to fix the output mode. It now shows its items under the cell, as `output()` does ([use/sessions.md](docs/use/sessions.md#notebooks-written-for-runs)).
+- **A session's kernel completed with Jedi,** which the interactive design had turned off for speed (2–5 ms without it, 36 ms median with it): the kernel's completer now runs without Jedi; columns and keys still complete ([perf/runs-and-sessions.md](docs/perf/runs-and-sessions.md)).
 
 ### Not yet
 

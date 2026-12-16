@@ -95,6 +95,11 @@ class BridgeTest(unittest.TestCase):
         self.assertIn("revenue", matches)
         self.assertIn("region", matches)
 
+    def test_completer_without_jedi(self):
+        _, msgs = self.s.execute("print(get_ipython().Completer.use_jedi)")
+        text = "".join(m["content"]["text"] for m in msgs if m["header"]["msg_type"] == "stream")
+        self.assertEqual(text, "False\n")
+
     def test_inspect_gives_docs(self):
         mid = self.s.send("shell", "inspect_request", {"code": "len(", "cursor_pos": 4, "detail_level": 0})
         self.assertTrue(self.s.reply(mid)["content"]["found"])

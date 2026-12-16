@@ -419,6 +419,19 @@ class KernelStartupTest(unittest.TestCase):
             sent = self.run_startup(cap)
             self.assertEqual(sum(map(len, sent["out"] + sent["err"])), 200)
 
+    def test_jedi_off(self):
+        completer = types.SimpleNamespace(use_jedi=True)
+        shell = types.SimpleNamespace(Completer=completer)
+        ipython = types.ModuleType("IPython")
+        ipython.get_ipython = lambda: shell
+        path = os.path.join(os.path.dirname(__file__), "..", "kernel_startup.py")
+        with mock.patch.dict(sys.modules, {"IPython": ipython}):
+            ns = {}
+            with open(path) as f:
+                exec(compile(f.read(), path, "exec"), ns)
+        self.assertFalse(completer.use_jedi)
+        self.assertNotIn("_nbsandbox_no_jedi", ns)
+
     def test_installed_in_ipythondir(self):
         with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"IPYTHONDIR": d}):
             nr.install_kernel_startup()
