@@ -2,7 +2,15 @@
 
 # Plan: writes to external sources
 
-**Status (2026-12-16):** decided; not built.
+**Status:** built (2026-12-16), unreleased ([connect/writes.md](../connect/writes.md)). Where the build differs from the plan below:
+
+- **HTTP connections take no access,** so the operator's connections (`connections.defined`) and per-run credentials, which are HTTP only today, are not made writable either: a notebook's requests through its fetcher may already use any method, and the API's credential decides.
+- **The caller's role is checked when the run's fetcher starts,** not when the run is submitted; a refused write says why.
+- **A run's `writes` lists the writes that were made;** refused and failed ones are in the audit log only. A session's writes are in the audit log only (sessions have no view to list them on).
+- **The fetcher receives a write whole before writing it** (to a file in its spill folder or `/tmp`, counted against the cap), so a write broken off or over the cap leaves nothing. A write that fails at the source can still leave an empty or partial blob on Azure Blob Storage (S3 leaves none; databases roll back).
+- **Nothing is added to `allowed_directories`:** the bucket or container root is there already for reads, and DuckDB's own file access stays off; the fetcher reads the received data from Python.
+- **A key goes into the object's name as `stem-key.ext`** (`exports/daily.csv`, key `2026-12-16`: `exports/daily-2026-12-16.csv`).
+- **Write records are signed:** the fetcher prints each write (and each refusal, at most 100 per run) with an HMAC of a key of the run's own, and nbsandboxd records only those whose signature matches.
 
 ## Why
 
