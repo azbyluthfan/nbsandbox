@@ -12,7 +12,6 @@ import (
 	"path"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -28,11 +27,6 @@ type spaceInput struct {
 
 type createSpaceInput struct {
 	Name string `json:"name" jsonschema:"a name for the space"`
-}
-
-type fileInput struct {
-	SpaceID string `json:"space_id" jsonschema:"the space's ID"`
-	Path    string `json:"path" jsonschema:"the file's path in the space, e.g. analysis.ipynb or data/input.csv"`
 }
 
 type writeFileInput struct {
@@ -130,47 +124,11 @@ func (t *tools) register(s *mcp.Server) {
 			return nil, v, err
 		})
 
-	mcp.AddTool(s, &mcp.Tool{Name: "read_file", Annotations: readOnly("Read a file"),
-		Description: fmt.Sprintf("A text file of the space (a notebook's JSON, a CSV, code). The first %d KiB at most.", MaxText>>10)},
-		func(ctx context.Context, req *mcp.CallToolRequest, in fileInput) (*mcp.CallToolResult, any, error) {
-			body, err := t.text(ctx, req, "/v1/spaces/"+seg(in.SpaceID)+"/files/"+filePath(in.Path))
-			if err != nil {
-				return nil, nil, err
-			}
-			return textResult(body, false), nil, nil
-		})
-
 	mcp.AddTool(s, &mcp.Tool{Name: "write_file", Annotations: changes("Write a file", true),
 		Description: "Write a text file into the space (a notebook as nbformat 4 JSON, a CSV, a Python module), replacing a file with the same path. Notebooks must be Python notebooks."},
 		func(ctx context.Context, req *mcp.CallToolRequest, in writeFileInput) (*mcp.CallToolResult, any, error) {
 			v, err := t.upload(ctx, req, in.SpaceID, in.Path, []byte(in.Content))
 			return nil, v, err
-		})
-
-	mcp.AddTool(s, &mcp.Tool{Name: "run_notebook", Annotations: changes("Run a notebook", false),
-		Description: "Run a notebook of the space in a fresh sandbox, with parameters, and wait for its result: the status, the error with the failing cell if it failed, and the value it returned with nbsandbox.output(...). " +
-			"A run works on a copy of the space; its changes to the files are written back when it ends (unless read_only). Files it writes under its artifacts folder are listed by list_artifacts."},
-		func(ctx context.Context, req *mcp.CallToolRequest, in runNotebookInput) (*mcp.CallToolResult, any, error) {
-			body := map[string]any{"notebook": in.Notebook}
-			if in.Parameters != nil {
-				body["parameters"] = in.Parameters
-			}
-			if in.ReadOnly {
-				body["space"] = "read-only"
-			}
-			if in.Environment != "" {
-				body["environment"] = in.Environment
-			}
-			v, _, err := t.call(ctx, req, "POST", "/v1/spaces/"+seg(in.SpaceID)+"/runs", body, http.StatusCreated, http.StatusOK)
-			if err != nil {
-				return nil, nil, err
-			}
-			id, _ := v.(map[string]any)["id"].(string)
-			if id == "" {
-				return nil, v, nil
-			}
-			out, err := t.waitResult(ctx, req, in.SpaceID, id, in.WaitSeconds)
-			return nil, out, err
 		})
 
 	mcp.AddTool(s, &mcp.Tool{Name: "get_run_result", Annotations: readOnly("Get a run's result"),
@@ -222,16 +180,6 @@ func (t *tools) register(s *mcp.Server) {
 			return nil, v, err
 		})
 
-	mcp.AddTool(s, &mcp.Tool{Name: "read_artifact", Annotations: readOnly("Read an artifact"),
-		Description: fmt.Sprintf("A text artifact of a run (CSV, JSON, Markdown). The first %d KiB at most; binary files are described, not returned.", MaxText>>10)},
-		func(ctx context.Context, req *mcp.CallToolRequest, in artifactInput) (*mcp.CallToolResult, any, error) {
-			body, err := t.text(ctx, req, "/v1/spaces/"+seg(in.SpaceID)+"/runs/"+seg(in.RunID)+"/artifacts/"+filePath(in.Path))
-			if err != nil {
-				return nil, nil, err
-			}
-			return textResult(body, false), nil, nil
-		})
-
 	mcp.AddTool(s, &mcp.Tool{Name: "list_functions", Annotations: readOnly("List functions"),
 		Description: "The space's published functions: notebooks callable with an input and an output contract."},
 		func(ctx context.Context, req *mcp.CallToolRequest, in spaceInput) (*mcp.CallToolResult, any, error) {
@@ -272,7 +220,45 @@ func (t *tools) register(s *mcp.Server) {
 			return nil, out, err
 		})
 
+	t.registerFiles(s)
 	t.registerSessions(s)
+	t.registerLimited(s)
+}
+
+// waitText is the wait cap, for the run tools' descriptions.
+const waitText = "This call waits up to wait_seconds (default 120, at most 600)."
+
+// registerLimited adds the tools whose descriptions state the limits; it
+// runs again, replacing them, once the limits are known.
+func (t *tools) registerLimited(s *mcp.Server) {
+	mcp.AddTool(s, &mcp.Tool{Name: "run_notebook", Annotations: changes("Run a notebook", false),
+		Description: "Run a notebook of the space in a fresh sandbox, with parameters, and wait for its result: the status, the error with the failing cell if it failed, and the value it returned with nbsandbox.output(...). " +
+			"A run works on a copy of the space; its changes to the files are written back when it ends (unless read_only). Files it writes under its artifacts folder are listed by list_artifacts. " +
+			t.limitsText(false) + " " + waitText + " If the run isn't finished by then, the result says so (finished: false): that is not an error; call get_run_result to keep waiting."},
+		func(ctx context.Context, req *mcp.CallToolRequest, in runNotebookInput) (*mcp.CallToolResult, any, error) {
+			body := map[string]any{"notebook": in.Notebook}
+			if in.Parameters != nil {
+				body["parameters"] = in.Parameters
+			}
+			if in.ReadOnly {
+				body["space"] = "read-only"
+			}
+			if in.Environment != "" {
+				body["environment"] = in.Environment
+			}
+			v, _, err := t.call(ctx, req, "POST", "/v1/spaces/"+seg(in.SpaceID)+"/runs", body, http.StatusCreated, http.StatusOK)
+			if err != nil {
+				return nil, nil, err
+			}
+			id, _ := v.(map[string]any)["id"].(string)
+			if id == "" {
+				return nil, v, nil
+			}
+			out, err := t.waitResult(ctx, req, in.SpaceID, id, in.WaitSeconds)
+			return nil, out, err
+		})
+
+	t.registerSessionRuns(s)
 }
 
 // waitResult waits for the run's result, in steps of the API's longest
@@ -300,14 +286,14 @@ func (t *tools) waitResult(ctx context.Context, req *mcp.CallToolRequest, spaceI
 				return nil, err
 			}
 			return map[string]any{"run_id": runID, "finished": false, "run": run,
-				"note": "still running: call get_run_result again to keep waiting, get_run_log to follow it, or cancel_run"}, nil
+				"note": "still running (not an error: the run goes on): call get_run_result to keep waiting, get_run_log to follow it, or cancel_run to stop it"}, nil
 		}
 	}
 }
 
 // upload writes one file, creating its folder.
 func (t *tools) upload(ctx context.Context, req *mcp.CallToolRequest, spaceID, p string, content []byte) (any, error) {
-	who, err := t.who(req)
+	who, err := t.who(ctx, req)
 	if err != nil {
 		return nil, err
 	}
@@ -344,13 +330,4 @@ func (t *tools) upload(ctx context.Context, req *mcp.CallToolRequest, spaceID, p
 		return nil, err
 	}
 	return v, nil
-}
-
-// textResult returns a file's text, or a note when it isn't text.
-func textResult(body string, _ bool) *mcp.CallToolResult {
-	if !utf8.ValidString(body) {
-		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{
-			Text: fmt.Sprintf("[a binary file of %d bytes: not shown]", len(body))}}}
-	}
-	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: cut(body, MaxText, false)}}}
 }

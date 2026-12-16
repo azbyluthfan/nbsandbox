@@ -7,8 +7,12 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os/exec"
+	"regexp"
+	"sort"
 	"strings"
 	"sync"
 	"testing"
@@ -25,6 +29,33 @@ type fakeSessions struct {
 	mu    sync.Mutex
 	paths []string
 	auth  []string
+	// The kernel's side of OUTPUT_DIR and run_command.
+	outFiles map[string][]byte // what the cell leaves in its OUTPUT_DIR
+	reads    int               // chunks read
+	commands []string          // commands run, as the kernel decoded them
+	silent   []bool            // each execute_request's silent flag
+}
+
+var (
+	helperArgs  = regexp.MustCompile(`_nbsandbox_mcp_run\("([A-Za-z0-9+/=]*)"\)`)
+	commandArgs = regexp.MustCompile(`_nbsandbox_command\("([A-Za-z0-9+/=]*)"\)`)
+)
+
+// args decodes the base64 JSON a helper or command request carries.
+func args(re *regexp.Regexp, code string) map[string]any {
+	m := re.FindStringSubmatch(code)
+	if m == nil {
+		return nil
+	}
+	b, err := base64.StdEncoding.DecodeString(m[1])
+	if err != nil {
+		return nil
+	}
+	var v map[string]any
+	if json.Unmarshal(b, &v) != nil {
+		return nil
+	}
+	return v
 }
 
 var pngBytes = []byte("\x89PNG fake image")
@@ -80,6 +111,25 @@ func (f *fakeSessions) channel(w http.ResponseWriter, r *http.Request) {
 			send("iopub", "status", "other", map[string]any{"execution_state": "busy"}) // another client's: ignored
 			send("shell", "complete_reply", id, map[string]any{"matches": []string{"amount", "month"}, "cursor_start": 4, "cursor_end": 4})
 		case "execute_request":
+			f.mu.Lock()
+			silent, _ := m.Content["silent"].(bool)
+			f.silent = append(f.silent, silent)
+			f.mu.Unlock()
+			if a := args(helperArgs, code); a != nil {
+				f.helper(send, id, a)
+				continue
+			}
+			if a := args(commandArgs, code); a != nil {
+				f.mu.Lock()
+				f.commands = append(f.commands, fmt.Sprint(a["command"]))
+				f.mu.Unlock()
+				send("iopub", "status", id, map[string]any{"execution_state": "busy"})
+				send("iopub", "stream", id, map[string]any{"name": "stdout", "text": "out\n"})
+				send("iopub", "stream", id, map[string]any{"name": "stderr", "text": "err\n"})
+				send("iopub", "status", id, map[string]any{"execution_state": "idle"})
+				send("shell", "execute_reply", id, expressionReply(`{"exit_code":3,"stdout_bytes":4,"stderr_bytes":4}`))
+				continue
+			}
 			send("iopub", "status", id, map[string]any{"execution_state": "busy"})
 			send("iopub", "execute_input", id, map[string]any{"execution_count": 7})
 			switch {
@@ -104,11 +154,53 @@ func (f *fakeSessions) channel(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// expressionReply is an execute_reply whose user_expressions["v"] is text.
+func expressionReply(text string) map[string]any {
+	return map[string]any{"status": "ok", "user_expressions": map[string]any{
+		"v": map[string]any{"status": "ok", "data": map[string]any{"text/plain": text}, "metadata": map[string]any{}}}}
+}
+
+// helper answers the helper's operations on the cell's OUTPUT_DIR.
+func (f *fakeSessions) helper(send func(channel, typ, parent string, content map[string]any), id string, a map[string]any) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out any
+	switch a["op"] {
+	case "prepare":
+		out = map[string]any{"dir": "/tmp/nbsandbox-session/out/" + fmt.Sprint(a["prefix"]) + "x1"}
+	case "list":
+		var files []map[string]any
+		for name, b := range f.outFiles {
+			files = append(files, map[string]any{"name": name, "size": len(b)})
+		}
+		sort.Slice(files, func(i, j int) bool { return fmt.Sprint(files[i]["name"]) < fmt.Sprint(files[j]["name"]) })
+		out = map[string]any{"files": files, "more": 0}
+	case "read":
+		f.reads++
+		b := f.outFiles[fmt.Sprint(a["name"])]
+		off, _ := a["offset"].(float64)
+		size, _ := a["size"].(float64)
+		b = b[min(int(off), len(b)):min(int(off+size), len(b))]
+		out = map[string]any{"data": base64.StdEncoding.EncodeToString(b)}
+	}
+	text, _ := json.Marshal(out)
+	send("iopub", "status", id, map[string]any{"execution_state": "busy"})
+	send("iopub", "status", id, map[string]any{"execution_state": "idle"})
+	send("shell", "execute_reply", id, expressionReply(string(text)))
+}
+
 func connectSessions(t *testing.T, f *fakeSessions) *mcp.ClientSession {
+	t.Helper()
+	cs, _ := connectSessionsWith(t, f, Options{})
+	return cs
+}
+
+func connectSessionsWith(t *testing.T, f *fakeSessions, o Options) (*mcp.ClientSession, string) {
 	t.Helper()
 	api := httptest.NewServer(f)
 	t.Cleanup(api.Close)
-	s := New(Options{Client: &apiclient.Client{BaseURL: api.URL, HTTP: api.Client()}, Identity: &apiclient.Identity{Token: "tok"}, Version: "test"})
+	o.Client, o.Identity, o.Version = &apiclient.Client{BaseURL: api.URL, HTTP: api.Client()}, &apiclient.Identity{Token: "tok"}, "test"
+	s := New(o)
 	st, ct := mcp.NewInMemoryTransports()
 	if _, err := s.Connect(context.Background(), st, nil); err != nil {
 		t.Fatal(err)
@@ -118,7 +210,7 @@ func connectSessions(t *testing.T, f *fakeSessions) *mcp.ClientSession {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = cs.Close() })
-	return cs
+	return cs, api.URL
 }
 
 func TestSessionTools(t *testing.T) {
@@ -181,5 +273,133 @@ func TestSessionTools(t *testing.T) {
 		if a != "Bearer tok" {
 			t.Errorf("auth %q", a)
 		}
+	}
+}
+
+func TestRunCellReturnsItsOutputFiles(t *testing.T) {
+	defer func(c, w int) { outChunk, outWindow = c, w }(outChunk, outWindow)
+	outChunk, outWindow = 7, 2 // many chunks, a few at a time
+	f := &fakeSessions{outFiles: map[string][]byte{
+		"chart.png": pngBytes,
+		"data.csv":  []byte("month,total\n1,42\n"),
+		"model.bin": []byte("\x00\x01\x02 a binary model"),
+		"huge.bin":  make([]byte, 200),
+	}}
+	cs, _ := connectSessionsWith(t, f, Options{MaxEmbed: 100})
+	res, text := callTool(t, cs, "run_cell", map[string]any{"space_id": "s1", "session_id": "k1", "code": "save()"})
+	if res.IsError || !strings.Contains(text, "[OUTPUT_DIR /tmp/nbsandbox-session/out/cell-x1: 4 files]") {
+		t.Fatalf("run_cell: %s", text)
+	}
+	if !strings.Contains(text, "huge.bin: 200 bytes, over what is left of the 100 bytes this server returns: not returned. It stays at /tmp/nbsandbox-session/out/cell-x1/huge.bin") {
+		t.Errorf("a file over the limit: %s", text)
+	}
+	var images, resources int
+	for _, c := range res.Content {
+		switch c := c.(type) {
+		case *mcp.ImageContent:
+			images++
+		case *mcp.EmbeddedResource:
+			resources++
+			switch c.Resource.URI {
+			case "nbsandbox://spaces/s1/sessions/k1/tmp/nbsandbox-session/out/cell-x1/data.csv":
+				if c.Resource.Text != "month,total\n1,42\n" || c.Resource.MIMEType != "text/csv" {
+					t.Errorf("the CSV: %+v", c.Resource)
+				}
+			case "nbsandbox://spaces/s1/sessions/k1/tmp/nbsandbox-session/out/cell-x1/model.bin":
+				if string(c.Resource.Blob) != "\x00\x01\x02 a binary model" || c.Resource.MIMEType != "application/octet-stream" {
+					t.Errorf("the model: %+v", c.Resource)
+				}
+			default:
+				t.Errorf("resource %s", c.Resource.URI)
+			}
+		}
+	}
+	// The cell's own chart, and chart.png from OUTPUT_DIR.
+	if images != 2 || resources != 2 {
+		t.Errorf("%d images, %d resources: %+v", images, resources, res.Content)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.reads != 3+3+3 { // 16, 17 and 18 bytes in chunks of 7
+		t.Errorf("%d chunks read", f.reads)
+	}
+	// The cell is a cell; everything around it is silent.
+	if len(f.silent) < 2 || !f.silent[0] || f.silent[1] || !slicesAll(f.silent[2:], true) {
+		t.Errorf("silent flags %v", f.silent)
+	}
+}
+
+func slicesAll(l []bool, v bool) bool {
+	for _, x := range l {
+		if x != v {
+			return false
+		}
+	}
+	return true
+}
+
+// A command reaches the kernel as data: quotes, newlines and anything a
+// shell or Python would read specially arrive as they were sent.
+func TestRunCommand(t *testing.T) {
+	f := &fakeSessions{outFiles: map[string][]byte{"report.txt": []byte("ok\n")}}
+	cs := connectSessions(t, f)
+	command := "printf '%s\\n' \"a'b\" 'c\"d' \"\"\"x\"\"\" \\\n  && echo $OUTPUT_DIR; python -c 'print(1)'\n# \")); import os; os.system('boom')"
+	res, text := callTool(t, cs, "run_command", map[string]any{"space_id": "s1", "session_id": "k1", "command": command})
+	if res.IsError || !strings.HasPrefix(text, `{"exit_code":3,"status":"ok"}`) || !strings.Contains(text, "[stdout]\nout\n") || !strings.Contains(text, "[stderr]\nerr\n") ||
+		!strings.Contains(text, "[OUTPUT_DIR /tmp/nbsandbox-session/out/cmd-x1: 1 files]") {
+		t.Errorf("run_command: %s", text)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.commands) != 1 || f.commands[0] != command {
+		t.Errorf("the kernel got %q, want %q", f.commands, command)
+	}
+	if res, text := callTool(t, cs, "run_command", map[string]any{"space_id": "s1", "session_id": "k1", "command": "  "}); !res.IsError {
+		t.Errorf("an empty command: %s", text)
+	}
+}
+
+// The code sent to the kernel runs as Python (3.9 and later) as it is.
+func TestKernelCodeRunsInPython(t *testing.T) {
+	py, err := exec.LookPath("python3")
+	if err != nil {
+		t.Skip("no python3")
+	}
+	dir := t.TempDir()
+	command := "printf '%s\\n' \"a'b\" 'c\"d' '\"\"\"' && echo \"$OUTPUT_DIR\" > \"$OUTPUT_DIR/where.txt\"\necho to-stderr >&2; exit 5"
+	stub := "class _Shell:\n    user_ns = {}\ndef get_ipython():\n    return _Shell\n" // what IPython gives a cell
+	run := func(code string) string {
+		t.Helper()
+		out, err := exec.Command(py, "-c", code).CombinedOutput()
+		if err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
+		return string(out)
+	}
+	t.Setenv("NBSANDBOX_RUN_DIR", dir)
+	prep := run(stub + withArgs(helperCode, map[string]any{"op": "prepare", "prefix": "cmd-"}) + "\nprint(_nbsandbox_mcp_out)\nprint(_Shell.user_ns['OUTPUT_DIR'])")
+	var v struct {
+		Dir string `json:"dir"`
+	}
+	lines := strings.Split(strings.TrimSpace(prep), "\n")
+	if err := json.Unmarshal([]byte(lines[0]), &v); err != nil || !strings.HasPrefix(v.Dir, dir+"/out/cmd-") || lines[1] != v.Dir {
+		t.Fatalf("prepare: %q", prep)
+	}
+	t.Setenv("OUTPUT_DIR", v.Dir)
+	out := run(withArgs(commandCode, map[string]any{"command": command, "cwd": dir, "keep": 1 << 10}) + "\nprint(_nbsandbox_command_result)")
+	if !strings.Contains(out, "a'b\nc\"d\n\"\"\"\n") || !strings.Contains(out, "to-stderr\n") || !strings.Contains(out, `{"exit_code": 5, "stdout_bytes": 12, "stderr_bytes": 10}`) {
+		t.Errorf("command: %q", out)
+	}
+	out = run(withArgs(helperCode, map[string]any{"op": "list", "dir": v.Dir, "max": 10}) + "\nprint(_nbsandbox_mcp_out)")
+	if strings.TrimSpace(out) != `{"files": [{"name": "where.txt", "size": `+fmt.Sprint(len(v.Dir)+1)+`}], "more": 0}` {
+		t.Errorf("list: %q", out)
+	}
+	out = run(withArgs(helperCode, map[string]any{"op": "read", "dir": v.Dir, "name": "where.txt", "offset": 1, "size": 4}) + "\nprint(_nbsandbox_mcp_out)")
+	if want, _ := json.Marshal(map[string]string{"data": base64.StdEncoding.EncodeToString([]byte(v.Dir[1:5]))}); strings.ReplaceAll(strings.TrimSpace(out), " ", "") != string(want) {
+		t.Errorf("read: %q, want %s", out, want)
+	}
+	out = run(withArgs(helperCode, map[string]any{"op": "read", "dir": v.Dir, "name": "../x", "offset": 0, "size": 1}) + "\nprint(_nbsandbox_mcp_out)")
+	if !strings.Contains(out, "not a file name") {
+		t.Errorf("a path, not a name: %q", out)
 	}
 }

@@ -65,14 +65,25 @@ func TestRunRefusesBadSettings(t *testing.T) {
 			}
 			t.Setenv("NBSANDBOX_TOKEN", "")
 			t.Setenv("NBSANDBOX_PASSWORD", "")
-			if err := run("", log); err == nil {
+			if err := run("", 0, log); err == nil {
 				t.Error("accepted")
 			}
 		})
 	}
 	t.Setenv("NBSANDBOX_URL", "https://nbsandbox.example.com")
 	t.Setenv("NBSANDBOX_TOKEN", "tok")
-	if err := run("127.0.0.1:0", log); err == nil {
+	if err := run("127.0.0.1:0", 0, log); err == nil {
 		t.Error("HTTP mode with a server-wide token must be refused")
+	}
+}
+
+func TestParseEmbed(t *testing.T) {
+	for in, want := range map[string]int64{"10MiB": 10 << 20, "1048576": 1 << 20, "0": -1} {
+		if n, err := parseEmbed(in); err != nil || n != want {
+			t.Errorf("%s: %d %v, want %d", in, n, err, want)
+		}
+	}
+	if _, err := parseEmbed("ten"); err == nil {
+		t.Error("a bad size must be refused")
 	}
 }

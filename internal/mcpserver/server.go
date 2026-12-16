@@ -17,6 +17,8 @@ import (
 	"net/url"
 	"path"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -33,7 +35,18 @@ type Options struct {
 	Identity *apiclient.Identity
 	// Version is reported to MCP clients.
 	Version string
+	// MaxEmbed is the most file content one tool result returns (a binary
+	// file, the files a cell or command wrote): larger files are linked or
+	// described. 0 means DefaultMaxEmbed; negative, none.
+	MaxEmbed int64
+	// Limits are the runner's limits, for the run tools' descriptions. Nil:
+	// read from GET /v1/runtime on the first call with credentials (the
+	// descriptions say less until then).
+	Limits *Limits
 }
+
+// DefaultMaxEmbed is Options.MaxEmbed's default: 10 MiB.
+const DefaultMaxEmbed = 10 << 20
 
 // MaxText is the most text a tool returns in one answer (a log tail, a
 // file); more is cut, with a note saying so.
@@ -44,7 +57,7 @@ func New(o Options) *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: "nbsandbox", Title: "nbsandbox", Version: o.Version}, &mcp.ServerOptions{
 		Instructions: instructions,
 	})
-	t := &tools{o: o}
+	t := &tools{o: o, limits: o.Limits, server: s}
 	t.register(s)
 	return s
 }
@@ -58,23 +71,43 @@ To explore step by step, open a session on a notebook (open_session): a live ker
 Runs can't reach the internet: everything a notebook needs must be in the space or in the runner image (nbsandbox_runtime lists its packages).`
 
 // tools implements the handlers.
-type tools struct{ o Options }
+type tools struct {
+	o      Options
+	server *mcp.Server
 
-func (t *tools) who(req *mcp.CallToolRequest) (*apiclient.Identity, error) {
-	if t.o.Identity != nil {
-		return t.o.Identity, nil
+	mu          sync.Mutex
+	limits      *Limits
+	triedLimits time.Time
+}
+
+func (t *tools) who(ctx context.Context, req *mcp.CallToolRequest) (*apiclient.Identity, error) {
+	var who *apiclient.Identity
+	switch {
+	case t.o.Identity != nil:
+		who = t.o.Identity
+	case req != nil && req.Extra != nil && req.Extra.Header.Get("Authorization") != "":
+		who = &apiclient.Identity{Header: req.Extra.Header.Get("Authorization")}
+	default:
+		return nil, errors.New("no credentials: send an Authorization header (Bearer token or Basic) with each request")
 	}
-	if req != nil && req.Extra != nil {
-		if h := req.Extra.Header.Get("Authorization"); h != "" {
-			return &apiclient.Identity{Header: h}, nil
-		}
+	t.learnLimits(ctx, who)
+	return who, nil
+}
+
+// maxEmbed is the most file content one result returns (0: none).
+func (t *tools) maxEmbed() int64 {
+	switch {
+	case t.o.MaxEmbed == 0:
+		return DefaultMaxEmbed
+	case t.o.MaxEmbed < 0:
+		return 0
 	}
-	return nil, errors.New("no credentials: send an Authorization header (Bearer token or Basic) with each request")
+	return t.o.MaxEmbed
 }
 
 // call does one API request and decodes a JSON answer into a generic value.
 func (t *tools) call(ctx context.Context, req *mcp.CallToolRequest, method, p string, body any, okCodes ...int) (any, int, error) {
-	who, err := t.who(req)
+	who, err := t.who(ctx, req)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -102,7 +135,7 @@ func (t *tools) call(ctx context.Context, req *mcp.CallToolRequest, method, p st
 
 // text does one API request whose answer is text (a log, a file).
 func (t *tools) text(ctx context.Context, req *mcp.CallToolRequest, p string) (string, error) {
-	who, err := t.who(req)
+	who, err := t.who(ctx, req)
 	if err != nil {
 		return "", err
 	}

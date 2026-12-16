@@ -118,10 +118,10 @@ func TestToolsAreListedWithHints(t *testing.T) {
 	for _, tool := range res.Tools {
 		byName[tool.Name] = tool
 	}
-	for _, name := range []string{"nbsandbox_runtime", "list_spaces", "create_space", "list_files", "read_file", "write_file",
+	for _, name := range []string{"nbsandbox_runtime", "list_spaces", "create_space", "list_files", "read_file", "write_file", "edit_file",
 		"run_notebook", "get_run_result", "get_run", "list_runs", "get_run_log", "cancel_run", "list_artifacts", "read_artifact",
 		"list_functions", "get_function", "invoke_function",
-		"open_session", "list_sessions", "run_cell", "complete_code", "interrupt_session", "end_session"} {
+		"open_session", "list_sessions", "run_cell", "run_command", "complete_code", "interrupt_session", "end_session"} {
 		tool := byName[name]
 		if tool == nil || tool.Description == "" || tool.Annotations == nil {
 			t.Errorf("tool %s missing or undescribed", name)
@@ -208,8 +208,9 @@ func TestCallerCredentialsPassThrough(t *testing.T) {
 	if res, text := callTool(t, cs, "list_spaces", nil); res.IsError || !strings.Contains(text, "demo") {
 		t.Fatalf("list_spaces: %s", text)
 	}
-	if len(f.auth) != 1 || f.auth[0] != "Bearer caller-token" {
-		t.Errorf("nbsandbox saw %q", f.auth)
+	// The first call with credentials also reads the limits (/v1/runtime).
+	if len(f.auth) != 2 || f.auth[0] != "Bearer caller-token" || f.auth[1] != "Bearer caller-token" || f.paths[0] != "GET /v1/runtime" {
+		t.Errorf("nbsandbox saw %q %q", f.paths, f.auth)
 	}
 }
 

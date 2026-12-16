@@ -13,6 +13,9 @@
 // carries its caller's own Authorization header and nbsandbox checks it:
 //
 //	NBSANDBOX_URL=http://nbsandbox-api:8080 nbsandbox-mcp -http 127.0.0.1:8095
+//
+// -max-embed (NBSANDBOX_MCP_MAX_EMBED) bounds the file content one tool
+// result returns (default 10MiB); larger files are linked or described.
 package main
 
 import (
@@ -33,6 +36,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/azbyluthfan/nbsandbox/internal/apiclient"
+	"github.com/azbyluthfan/nbsandbox/internal/config"
 	"github.com/azbyluthfan/nbsandbox/internal/mcpserver"
 )
 
@@ -40,6 +44,8 @@ var version = "dev"
 
 func main() {
 	httpAddr := flag.String("http", "", "serve MCP over streamable HTTP on this address (e.g. 127.0.0.1:8095) instead of stdio; each request must carry its caller's Authorization header")
+	maxEmbed := flag.String("max-embed", envOr("NBSANDBOX_MCP_MAX_EMBED", "10MiB"),
+		"the most file content one tool result returns (a binary file, the files a cell wrote), e.g. 10MiB; larger files are linked or described; 0: none (env NBSANDBOX_MCP_MAX_EMBED)")
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
 	if *showVersion {
@@ -48,13 +54,36 @@ func main() {
 	}
 	// stdout is the protocol on stdio: logs go to stderr.
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
-	if err := run(*httpAddr, log); err != nil {
+	embed, err := parseEmbed(*maxEmbed)
+	if err == nil {
+		err = run(*httpAddr, embed, log)
+	}
+	if err != nil {
 		log.Error("nbsandbox-mcp", "error", err)
 		os.Exit(1)
 	}
 }
 
-func run(httpAddr string, log *slog.Logger) error {
+// parseEmbed reads -max-embed: a size; 0 means none (Options.MaxEmbed -1).
+func parseEmbed(s string) (int64, error) {
+	n, err := config.ParseSize(s)
+	if err != nil {
+		return 0, fmt.Errorf("-max-embed: %w", err)
+	}
+	if n == 0 {
+		return -1, nil
+	}
+	return int64(n), nil
+}
+
+func envOr(k, def string) string {
+	if v := os.Getenv(k); v != "" {
+		return v
+	}
+	return def
+}
+
+func run(httpAddr string, maxEmbed int64, log *slog.Logger) error {
 	base := strings.TrimSuffix(os.Getenv("NBSANDBOX_URL"), "/")
 	u, err := url.Parse(base)
 	if base == "" || err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
@@ -72,14 +101,23 @@ func run(httpAddr string, log *slog.Logger) error {
 		if err != nil {
 			return err
 		}
-		s := mcpserver.New(mcpserver.Options{Client: client, Identity: who, Version: version})
+		// The run tools' descriptions state the limits: read them now, so
+		// the first tools/list has them (if this fails, the first call
+		// tries again).
+		lctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		limits, err := mcpserver.FetchLimits(lctx, client, who)
+		cancel()
+		if err != nil {
+			log.Warn("couldn't read the runner's limits for the tools' descriptions", "error", err)
+		}
+		s := mcpserver.New(mcpserver.Options{Client: client, Identity: who, Version: version, MaxEmbed: maxEmbed, Limits: limits})
 		return s.Run(ctx, &mcp.StdioTransport{})
 	}
 
 	if os.Getenv("NBSANDBOX_TOKEN") != "" || os.Getenv("NBSANDBOX_PASSWORD") != "" {
 		return errors.New("over HTTP each caller sends its own credentials: unset NBSANDBOX_TOKEN and NBSANDBOX_PASSWORD")
 	}
-	s := mcpserver.New(mcpserver.Options{Client: client, Version: version})
+	s := mcpserver.New(mcpserver.Options{Client: client, Version: version, MaxEmbed: maxEmbed})
 	mcpHandler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return s },
 		&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true, Logger: log})
 	mux := http.NewServeMux()
