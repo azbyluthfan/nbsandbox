@@ -101,7 +101,16 @@ func run(httpAddr string, maxEmbed int64, log *slog.Logger) error {
 		if err != nil {
 			return err
 		}
-		s := mcpserver.New(mcpserver.Options{Client: client, Identity: who, Version: version, MaxEmbed: maxEmbed})
+		// The run tools' descriptions state the limits: read them now, so
+		// the first tools/list has them (if this fails, the first call
+		// tries again).
+		lctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		limits, err := mcpserver.FetchLimits(lctx, client, who)
+		cancel()
+		if err != nil {
+			log.Warn("couldn't read the runner's limits for the tools' descriptions", "error", err)
+		}
+		s := mcpserver.New(mcpserver.Options{Client: client, Identity: who, Version: version, MaxEmbed: maxEmbed, Limits: limits})
 		return s.Run(ctx, &mcp.StdioTransport{})
 	}
 

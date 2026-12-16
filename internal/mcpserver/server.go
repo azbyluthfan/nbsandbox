@@ -17,6 +17,8 @@ import (
 	"net/url"
 	"path"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -37,6 +39,10 @@ type Options struct {
 	// file, the files a cell or command wrote): larger files are linked or
 	// described. 0 means DefaultMaxEmbed; negative, none.
 	MaxEmbed int64
+	// Limits are the runner's limits, for the run tools' descriptions. Nil:
+	// read from GET /v1/runtime on the first call with credentials (the
+	// descriptions say less until then).
+	Limits *Limits
 }
 
 // DefaultMaxEmbed is Options.MaxEmbed's default: 10 MiB.
@@ -51,7 +57,7 @@ func New(o Options) *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: "nbsandbox", Title: "nbsandbox", Version: o.Version}, &mcp.ServerOptions{
 		Instructions: instructions,
 	})
-	t := &tools{o: o}
+	t := &tools{o: o, limits: o.Limits, server: s}
 	t.register(s)
 	return s
 }
@@ -65,9 +71,16 @@ To explore step by step, open a session on a notebook (open_session): a live ker
 Runs can't reach the internet: everything a notebook needs must be in the space or in the runner image (nbsandbox_runtime lists its packages).`
 
 // tools implements the handlers.
-type tools struct{ o Options }
+type tools struct {
+	o      Options
+	server *mcp.Server
 
-func (t *tools) who(_ context.Context, req *mcp.CallToolRequest) (*apiclient.Identity, error) {
+	mu          sync.Mutex
+	limits      *Limits
+	triedLimits time.Time
+}
+
+func (t *tools) who(ctx context.Context, req *mcp.CallToolRequest) (*apiclient.Identity, error) {
 	var who *apiclient.Identity
 	switch {
 	case t.o.Identity != nil:
@@ -77,6 +90,7 @@ func (t *tools) who(_ context.Context, req *mcp.CallToolRequest) (*apiclient.Ide
 	default:
 		return nil, errors.New("no credentials: send an Authorization header (Bearer token or Basic) with each request")
 	}
+	t.learnLimits(ctx, who)
 	return who, nil
 }
 

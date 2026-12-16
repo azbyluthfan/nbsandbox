@@ -53,39 +53,11 @@ type completeInput struct {
 const maxImages = 4
 
 func (t *tools) registerSessions(s *mcp.Server) {
-	mcp.AddTool(s, &mcp.Tool{Name: "open_session", Annotations: changes("Open a session", false),
-		Description: "Start (or get) a notebook's live kernel: an interactive session. Then run_cell runs code in it one cell at a time, and the variables stay between cells, " +
-			"so a slow step (loading data, training) runs once. Same sandbox as a run: no network, the same limits, only this space's files. " +
-			"A read-write session writes the files its kernel changes back to the space. End it with end_session when done; one left idle with nobody connected ends by itself (30 minutes by default)."},
-		func(ctx context.Context, req *mcp.CallToolRequest, in openSessionInput) (*mcp.CallToolResult, any, error) {
-			mode := "read-write"
-			if in.ReadOnly {
-				mode = "read-only"
-			}
-			body := map[string]string{"notebook": in.Notebook, "mode": mode}
-			if in.Environment != "" {
-				body["environment"] = in.Environment
-			}
-			v, _, err := t.call(ctx, req, "POST", "/v1/spaces/"+seg(in.SpaceID)+"/sessions", body, http.StatusCreated, http.StatusOK)
-			return nil, v, err
-		})
-
 	mcp.AddTool(s, &mcp.Tool{Name: "list_sessions", Annotations: readOnly("List sessions"),
 		Description: "The space's open sessions: notebook, mode and status."},
 		func(ctx context.Context, req *mcp.CallToolRequest, in spaceInput) (*mcp.CallToolResult, any, error) {
 			v, _, err := t.call(ctx, req, "GET", "/v1/spaces/"+seg(in.SpaceID)+"/sessions", nil, http.StatusOK)
 			return nil, v, err
-		})
-
-	mcp.AddTool(s, &mcp.Tool{Name: "run_cell", Annotations: changes("Run code in a session", false),
-		Description: "Run Python code in a session's kernel and return what it printed, its result (the last expression), the error with its traceback if it failed, and charts as images. " +
-			"The session's variables, imports and loaded data stay for the next call."},
-		func(ctx context.Context, req *mcp.CallToolRequest, in runCellInput) (*mcp.CallToolResult, any, error) {
-			wait := 120
-			if in.WaitSeconds != nil {
-				wait = min(max(*in.WaitSeconds, 1), 600)
-			}
-			return t.runCell(ctx, req, in.SpaceID, in.SessionID, in.Code, time.Duration(wait)*time.Second)
 		})
 
 	mcp.AddTool(s, &mcp.Tool{Name: "complete_code", Annotations: readOnly("Complete code in a session"),
@@ -131,6 +103,44 @@ func (t *tools) registerSessions(s *mcp.Server) {
 				http.StatusOK, http.StatusNoContent)
 			return nil, v, err
 		})
+}
+
+// registerSessionRuns adds the session tools whose descriptions state the
+// limits (registerLimited).
+func (t *tools) registerSessionRuns(s *mcp.Server) {
+	mcp.AddTool(s, &mcp.Tool{Name: "open_session", Annotations: changes("Open a session", false),
+		Description: "Start (or get) a notebook's live kernel: an interactive session. Then run_cell runs code in it one cell at a time, and the variables stay between cells, " +
+			"so a slow step (loading data, training) runs once. Same sandbox as a run: no network, the same limits, only this space's files. " + t.limitsText(true) + " " +
+			"A read-write session writes the files its kernel changes back to the space. End it with end_session when done; one left idle with nobody connected ends by itself (30 minutes by default)."},
+		func(ctx context.Context, req *mcp.CallToolRequest, in openSessionInput) (*mcp.CallToolResult, any, error) {
+			mode := "read-write"
+			if in.ReadOnly {
+				mode = "read-only"
+			}
+			body := map[string]string{"notebook": in.Notebook, "mode": mode}
+			if in.Environment != "" {
+				body["environment"] = in.Environment
+			}
+			v, _, err := t.call(ctx, req, "POST", "/v1/spaces/"+seg(in.SpaceID)+"/sessions", body, http.StatusCreated, http.StatusOK)
+			return nil, v, err
+		})
+
+	mcp.AddTool(s, &mcp.Tool{Name: "run_cell", Annotations: changes("Run code in a session", false),
+		Description: "Run Python code in a session's kernel and return what it printed, its result (the last expression), the error with its traceback if it failed, and charts as images. " +
+			"The session's variables, imports and loaded data stay for the next call. " + t.limitsText(true) + " " + waitText +
+			" A cell still running then goes on in the session, and the result says so (status running): that is not an error; its later output is not returned. Run another cell to wait for it (it runs once this one ends), or interrupt_session to stop it."},
+		func(ctx context.Context, req *mcp.CallToolRequest, in runCellInput) (*mcp.CallToolResult, any, error) {
+			return t.runCell(ctx, req, in.SpaceID, in.SessionID, in.Code, waitFor(in.WaitSeconds))
+		})
+}
+
+// waitFor is a call's wait: wait_seconds, 1 to 600, default 120.
+func waitFor(seconds *int) time.Duration {
+	wait := 120
+	if seconds != nil {
+		wait = min(max(*seconds, 1), 600)
+	}
+	return time.Duration(wait) * time.Second
 }
 
 // connect opens the session's channel as the caller.
@@ -249,7 +259,8 @@ func (t *tools) runCell(ctx context.Context, req *mcp.CallToolRequest, spaceID, 
 	head, _ := json.Marshal(map[string]any{"status": status, "execution_count": count})
 	text := string(head) + "\n" + cut(out.String(), MaxText, true)
 	if !finished {
-		text += fmt.Sprintf("\n[still running after %s: it goes on in the session; interrupt_session stops it; its later output is not returned]", wait)
+		text += fmt.Sprintf("\n[still running after %s; this is not an error: the cell goes on in the session. Its later output is not returned; "+
+			"run another cell to wait for it (it runs once this one ends), or interrupt_session to stop it.]", wait)
 	}
 	if dropped > 0 {
 		text += fmt.Sprintf("\n[%d more images not shown]", dropped)

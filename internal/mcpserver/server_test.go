@@ -208,8 +208,9 @@ func TestCallerCredentialsPassThrough(t *testing.T) {
 	if res, text := callTool(t, cs, "list_spaces", nil); res.IsError || !strings.Contains(text, "demo") {
 		t.Fatalf("list_spaces: %s", text)
 	}
-	if len(f.auth) != 1 || f.auth[0] != "Bearer caller-token" {
-		t.Errorf("nbsandbox saw %q", f.auth)
+	// The first call with credentials also reads the limits (/v1/runtime).
+	if len(f.auth) != 2 || f.auth[0] != "Bearer caller-token" || f.auth[1] != "Bearer caller-token" || f.paths[0] != "GET /v1/runtime" {
+		t.Errorf("nbsandbox saw %q %q", f.paths, f.auth)
 	}
 }
 

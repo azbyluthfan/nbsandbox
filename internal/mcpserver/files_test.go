@@ -355,10 +355,58 @@ func TestUnifiedDiffEdges(t *testing.T) {
 	}
 }
 
-func TestSizesForPeople(t *testing.T) {
+func TestLimitsInDescriptions(t *testing.T) {
+	describe := func(cs *mcp.ClientSession) map[string]string {
+		res, err := cs.ListTools(context.Background(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := map[string]string{}
+		for _, tool := range res.Tools {
+			m[tool.Name] = tool.Description
+		}
+		return m
+	}
+	limits := &Limits{MemoryBytes: 2 << 30, CPUs: 1, TmpBytes: 512 << 20, TimeoutSeconds: 600}
+	cs, _ := connectTo(t, http.NotFoundHandler(), Options{Limits: limits})
+	d := describe(cs)
+	if !strings.Contains(d["run_notebook"], "Limits of a run: 2 GiB memory, 1 CPU, 512 MiB in /tmp, stopped after 10 minutes; no network") ||
+		!strings.Contains(d["run_notebook"], "waits up to wait_seconds (default 120, at most 600)") {
+		t.Errorf("run_notebook: %s", d["run_notebook"])
+	}
+	for _, name := range []string{"run_cell", "open_session"} {
+		if !strings.Contains(d[name], "Limits of a session (a run's): 2 GiB memory, 1 CPU, 512 MiB in /tmp; no network") {
+			t.Errorf("%s: %s", name, d[name])
+		}
+	}
+
+	// Unknown at first: learnt on the first call, as its caller.
+	runtime := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/runtime" {
+			_, _ = w.Write([]byte(`{"python_version":"3.13","limits":{"memory_bytes":1073741824,"cpus":0.5,"timeout_seconds":90}}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"items":[]}`))
+	})
+	cs, _ = connectTo(t, runtime, Options{})
+	if d := describe(cs); !strings.Contains(d["run_cell"], "nbsandbox_runtime reports; no network") {
+		t.Errorf("before: %s", d["run_cell"])
+	}
+	callTool(t, cs, "list_spaces", nil)
+	if d := describe(cs); !strings.Contains(d["run_cell"], "1 GiB memory, 0.5 CPU;") || !strings.Contains(d["run_notebook"], "stopped after 90 seconds") {
+		t.Errorf("after: %s / %s", d["run_cell"], d["run_notebook"])
+	}
+}
+
+func TestSizesAndTimesForPeople(t *testing.T) {
 	for n, want := range map[int64]string{512: "512 bytes", 1536: "1.5 KiB", 10 << 20: "10 MiB", 3 << 30: "3 GiB"} {
 		if got := bytesText(n); got != want {
 			t.Errorf("%d: %q", n, got)
+		}
+	}
+	for d, want := range map[time.Duration]string{time.Hour: "1 hour", 2 * time.Hour: "2 hours", 10 * time.Minute: "10 minutes", 90 * time.Second: "90 seconds"} {
+		if got := durationText(d); got != want {
+			t.Errorf("%s: %q", d, got)
 		}
 	}
 	if !bytes.Equal([]byte(mimeType("Chart.PNG")), []byte("image/png")) || mimeType("x.unknownext") != "application/octet-stream" {

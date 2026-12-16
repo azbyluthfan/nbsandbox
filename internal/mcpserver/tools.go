@@ -131,32 +131,6 @@ func (t *tools) register(s *mcp.Server) {
 			return nil, v, err
 		})
 
-	mcp.AddTool(s, &mcp.Tool{Name: "run_notebook", Annotations: changes("Run a notebook", false),
-		Description: "Run a notebook of the space in a fresh sandbox, with parameters, and wait for its result: the status, the error with the failing cell if it failed, and the value it returned with nbsandbox.output(...). " +
-			"A run works on a copy of the space; its changes to the files are written back when it ends (unless read_only). Files it writes under its artifacts folder are listed by list_artifacts."},
-		func(ctx context.Context, req *mcp.CallToolRequest, in runNotebookInput) (*mcp.CallToolResult, any, error) {
-			body := map[string]any{"notebook": in.Notebook}
-			if in.Parameters != nil {
-				body["parameters"] = in.Parameters
-			}
-			if in.ReadOnly {
-				body["space"] = "read-only"
-			}
-			if in.Environment != "" {
-				body["environment"] = in.Environment
-			}
-			v, _, err := t.call(ctx, req, "POST", "/v1/spaces/"+seg(in.SpaceID)+"/runs", body, http.StatusCreated, http.StatusOK)
-			if err != nil {
-				return nil, nil, err
-			}
-			id, _ := v.(map[string]any)["id"].(string)
-			if id == "" {
-				return nil, v, nil
-			}
-			out, err := t.waitResult(ctx, req, in.SpaceID, id, in.WaitSeconds)
-			return nil, out, err
-		})
-
 	mcp.AddTool(s, &mcp.Tool{Name: "get_run_result", Annotations: readOnly("Get a run's result"),
 		Description: "Wait for a run to finish (up to wait_seconds) and return its result: status, error and the notebook's output. If it is still going, returns the run as it is."},
 		func(ctx context.Context, req *mcp.CallToolRequest, in runResultInput) (*mcp.CallToolResult, any, error) {
@@ -248,6 +222,43 @@ func (t *tools) register(s *mcp.Server) {
 
 	t.registerFiles(s)
 	t.registerSessions(s)
+	t.registerLimited(s)
+}
+
+// waitText is the wait cap, for the run tools' descriptions.
+const waitText = "This call waits up to wait_seconds (default 120, at most 600)."
+
+// registerLimited adds the tools whose descriptions state the limits; it
+// runs again, replacing them, once the limits are known.
+func (t *tools) registerLimited(s *mcp.Server) {
+	mcp.AddTool(s, &mcp.Tool{Name: "run_notebook", Annotations: changes("Run a notebook", false),
+		Description: "Run a notebook of the space in a fresh sandbox, with parameters, and wait for its result: the status, the error with the failing cell if it failed, and the value it returned with nbsandbox.output(...). " +
+			"A run works on a copy of the space; its changes to the files are written back when it ends (unless read_only). Files it writes under its artifacts folder are listed by list_artifacts. " +
+			t.limitsText(false) + " " + waitText + " If the run isn't finished by then, the result says so (finished: false): that is not an error; call get_run_result to keep waiting."},
+		func(ctx context.Context, req *mcp.CallToolRequest, in runNotebookInput) (*mcp.CallToolResult, any, error) {
+			body := map[string]any{"notebook": in.Notebook}
+			if in.Parameters != nil {
+				body["parameters"] = in.Parameters
+			}
+			if in.ReadOnly {
+				body["space"] = "read-only"
+			}
+			if in.Environment != "" {
+				body["environment"] = in.Environment
+			}
+			v, _, err := t.call(ctx, req, "POST", "/v1/spaces/"+seg(in.SpaceID)+"/runs", body, http.StatusCreated, http.StatusOK)
+			if err != nil {
+				return nil, nil, err
+			}
+			id, _ := v.(map[string]any)["id"].(string)
+			if id == "" {
+				return nil, v, nil
+			}
+			out, err := t.waitResult(ctx, req, in.SpaceID, id, in.WaitSeconds)
+			return nil, out, err
+		})
+
+	t.registerSessionRuns(s)
 }
 
 // waitResult waits for the run's result, in steps of the API's longest
@@ -275,7 +286,7 @@ func (t *tools) waitResult(ctx context.Context, req *mcp.CallToolRequest, spaceI
 				return nil, err
 			}
 			return map[string]any{"run_id": runID, "finished": false, "run": run,
-				"note": "still running: call get_run_result again to keep waiting, get_run_log to follow it, or cancel_run"}, nil
+				"note": "still running (not an error: the run goes on): call get_run_result to keep waiting, get_run_log to follow it, or cancel_run to stop it"}, nil
 		}
 	}
 }
