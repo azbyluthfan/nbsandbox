@@ -62,7 +62,7 @@ Set at least the following:
 - **`NBSANDBOX_TLS`:** your e-mail address, for Let's Encrypt (ports 80 and 443 must be reachable from the internet). For a private host without public DNS, use `internal`: Caddy then uses its own certificate authority, and clients need `-k` or Caddy's root certificate.
 - **`DOCKER_GID`.**
 - **`NBSANDBOX_DB_PASSWORD`:** the password of the bundled PostgreSQL, long and random (`openssl rand -hex 24`; hex, because it goes into a URL). The database lives in the Docker volume `nbsandbox_pgdata`. To use your own PostgreSQL instead, remove the `postgres` service and set `NBSANDBOX_DATABASE_URL` for nbsandboxd.
-- **`NBSANDBOX_S3_SECRET_KEY`:** the secret key of the bundled object store, long and random (`openssl rand -hex 24`). File contents live in the Docker volume `nbsandbox_objects`. To use your own S3 store or Azure Blob Storage instead, remove the `rustfs` service and set `NBSANDBOX_STORAGE` and its settings for nbsandboxd (`storage:` in `settings.yaml` documents them).
+- **`NBSANDBOX_S3_SECRET_KEY`:** the secret key of the bundled object store, long and random (`openssl rand -hex 24`). File contents live in the Docker volume `nbsandbox_objects`. To use your own S3 store or Azure Blob Storage instead, remove the `rustfs` service and set `NBSANDBOX_STORAGE` and its settings for nbsandboxd (`storage:` in `settings.yaml` documents them). ([Object storage](object-storage.md))
 
 Per-run limits, concurrency, retention and the rest are in `/etc/nbsandbox/settings.yaml`, which documents each setting.
 
