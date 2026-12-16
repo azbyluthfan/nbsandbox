@@ -67,7 +67,7 @@ export function icon(name, extra = "") {
 
 /** The icon for a file, by kind. */
 export function fileIcon(kind) {
-  return icon(kind === "notebook" ? "notebook" : kind === "table" ? "table" : kind === "text" ? "code" : "file");
+  return icon(kind === "notebook" ? "notebook" : kind === "table" || kind === "sheet" ? "table" : kind === "text" ? "code" : "file");
 }
 
 /**

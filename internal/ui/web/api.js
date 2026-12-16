@@ -363,4 +363,11 @@ export class Api {
   runUrl(space, id, rest) {
     return this.url(`/spaces/${enc(space)}/runs/${enc(id)}${rest}`);
   }
+
+  /** An artifact's bytes. */
+  async artifactBytes(space, id, path) {
+    const r = await send(this.runUrl(space, id, "/artifacts/" + encodePath(path)));
+    if (!r.ok) throw new ApiError(r.status, "", `cannot open ${path}`, null);
+    return new Uint8Array(await r.arrayBuffer());
+  }
 }

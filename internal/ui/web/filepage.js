@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // A file opened in the UI: highlighted and editable when it is text or a
-// notebook, with the version it was opened at.
+// notebook, with the version it was opened at; a preview when it is an
+// image, a PDF, a workbook or a deck (previews.js).
 //
 // Versions: the page works on the version it loaded. If the file changes
 // elsewhere (another tab, another client, a run), a notice says so and the
@@ -14,6 +15,7 @@ import { ApiError } from "./api.js";
 import { el, clear, toast, formatBytes, timeAgo, icon, fileIcon } from "./dom.js";
 import { kindOf, looksLikeText, decode, renderTable, MAX_PREVIEW_BYTES } from "./viewers.js";
 import { createEditor, languageFor } from "./editor.js";
+import { previewKind, renderPreview, MAX_BINARY_PREVIEW_BYTES } from "./previews.js";
 import { NotebookEditor } from "./notebook.js";
 
 const CHECK_EVERY_MS = 30000;
@@ -30,13 +32,15 @@ export function openFilePage(main, ctx) {
   let version = file ? file.version : "";
   let savedAt = file ? file.modified : ""; // shown as "saved 3m ago"; the version is in the tooltip
   let doc = null; // {text(): string, destroy()}
+  let preview = null; // {node, dispose()}: an image, PDF, workbook or deck
   let saved = ""; // text as last loaded or saved
   let stopped = false;
   let timer = 0;
   let inConflict = false; // a save was refused: the choices stay until one is made
 
   const status = el("span", { class: "doc-status muted" });
-  const saveBtn = el("button", { type: "button", disabled: true, title: "Save (Ctrl/⌘-S)" }, icon("save"), "Save");
+  // A previewed file (an image, a PDF, a workbook or a deck) isn't edited here.
+  const saveBtn = el("button", { type: "button", disabled: true, hidden: previewKind(path) !== "", title: "Save (Ctrl/⌘-S)" }, icon("save"), "Save");
   const reloadBtn = el("button", { type: "button", class: "icon-button", title: "Reload from the space", "aria-label": "Reload" }, icon("refresh"));
   const download = el("a", { href: api.fileUrl(space, path), download: path.split("/").pop(), class: "icon-button", title: "Download", "aria-label": "Download" }, icon("download"));
   const banner = el("div", { class: "banner", hidden: true });
@@ -80,9 +84,14 @@ export function openFilePage(main, ctx) {
       doc.destroy();
       doc = null;
     }
+    if (preview) {
+      preview.dispose();
+      preview = null;
+    }
     clear(body);
-    if (file.size > MAX_PREVIEW_BYTES) {
-      body.append(el("p", { class: "muted" }, "Too large to open here; use Download."));
+    const previewed = previewKind(path) !== "";
+    if (file.size > (previewed ? MAX_BINARY_PREVIEW_BYTES : MAX_PREVIEW_BYTES)) {
+      body.append(el("p", { class: "muted" }, `Too large to ${previewed ? "preview" : "open"} here (over ${formatBytes(previewed ? MAX_BINARY_PREVIEW_BYTES : MAX_PREVIEW_BYTES)}); use Download.`));
       return;
     }
     let got;
@@ -95,7 +104,12 @@ export function openFilePage(main, ctx) {
     if (stopped) return;
     version = got.version;
     const kind = kindOf(path);
-    if (kind === "notebook") {
+    if (previewed) {
+      const p = await renderPreview(got.bytes, path);
+      if (stopped) return p.dispose();
+      preview = p;
+      body.append(p.node);
+    } else if (kind === "notebook") {
       doc = new NotebookEditor(body, decode(got.bytes), { modules: ctx.modules, onChange: showState, kernel: ctx.kernel, startKernel: ctx.startKernel });
     } else if (kind === "table" && !ctx.editTables) {
       body.append(
@@ -211,6 +225,7 @@ export function openFilePage(main, ctx) {
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("beforeunload", onUnload);
       if (doc) doc.destroy();
+      if (preview) preview.dispose();
     },
   };
 }

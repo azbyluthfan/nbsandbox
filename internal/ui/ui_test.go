@@ -15,7 +15,7 @@ import (
 
 func TestStaticServesEmbeddedApp(t *testing.T) {
 	h := Static()
-	for _, name := range []string{"index.html", "app.css", "app.js", "api.js", "dom.js", "viewers.js", "run.js"} {
+	for _, name := range []string{"index.html", "app.css", "app.js", "api.js", "dom.js", "viewers.js", "run.js", "previews.js", "zip.js"} {
 		if _, err := fs.Stat(webFS, "web/"+name); err != nil {
 			t.Errorf("%s not embedded", name)
 		}
