@@ -31,7 +31,7 @@ func killFetcher(t *testing.T, id string) {
 		kubectl(t, "-n", "nbsandbox-runs", "delete", "pod", "nbsandbox-fetch-"+id, "--timeout=60s")
 		return
 	}
-	docker(t, "rm", "-f", "nbsandbox-fetch-"+id)
+	docker(t, "rm", "-fv", "nbsandbox-fetch-"+id) // with its spill volume, as nbsandboxd removes it
 }
 
 // restartGateway restarts the gateway, as a crash or a rollout would, and
