@@ -55,9 +55,26 @@ SimpleDocTemplate(os.path.join(out, "report.pdf"), pagesize=A4).build(
 
 A chart goes into a deck, a Word document or a PDF as a PNG: save the matplotlib figure into `out` first, then `slide.shapes.add_picture(...)`, `doc.add_picture(...)` or reportlab's `Image(...)`. [tests/workloads/documents.ipynb](../../tests/workloads/documents.ipynb) builds one of each.
 
-**Fonts.** The image has no system fonts. Decks, Word documents and workbooks name their fonts and the program that opens them draws the text, so they look as usual. In what the run draws itself:
-- **reportlab's built-in fonts** (Helvetica, Times, Courier) cover Western European text only: `Łódź` or `東京` comes out as black boxes. For other Latin, Greek or Cyrillic text, register the DejaVu font matplotlib ships: `pdfmetrics.registerFont(TTFont("DejaVuSans", os.path.join(matplotlib.get_data_path(), "fonts/ttf/DejaVuSans.ttf")))`.
-- **Charts** use DejaVu Sans, which has no Chinese, Japanese or Korean characters (they come out as empty boxes, with a warning).
+**Fonts.** The image has the Noto fonts: every script but Chinese, Japanese and Korean in `/usr/share/fonts/truetype/noto/` (TrueType: `NotoSans-Regular.ttf`, `NotoSans-Bold.ttf`, `NotoSansArabic-Regular.ttf`, `NotoSansHebrew-Regular.ttf`, `NotoSansDevanagari-Regular.ttf`, `NotoSansThai-Regular.ttf`, `NotoSerif-Regular.ttf` and so on), and Noto Sans CJK (regular weight only) for those, in `/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc`. Decks, Word documents and workbooks name their fonts and the program that opens them draws the text, so they look as usual. In what the run draws itself:
+- **Charts** (matplotlib, seaborn) draw any of these scripts, mixed in one label: the default font is DejaVu Sans as before, and each character it lacks comes from a Noto font (`rcParams["font.family"]` lists them), shaped and right to left where the script needs it. Chinese, Japanese and Korean use Noto Sans CJK SC's forms; to prefer another region's, put its family first: `plt.rcParams["font.family"] = ["Noto Sans CJK JP", *plt.rcParams["font.family"]]` (or `KR`, `TC`, `HK`). seaborn's `set_theme()` replaces the list with its own fonts, so give it the image's: `sns.set_theme(font=matplotlib.rcParamsDefault["font.family"])`.
+- **reportlab's built-in fonts** (Helvetica, Times, Courier) cover Western European text only: `Łódź` or `東京` comes out as black boxes. Register a Noto font and name it, per paragraph or per run with `<font name="…">`:
+
+```python
+from reportlab.lib.styles import ParagraphStyle
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.cidfonts import UnicodeCIDFont
+from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.platypus import Paragraph
+
+noto = "/usr/share/fonts/truetype/noto/"
+pdfmetrics.registerFont(TTFont("NotoSans", noto + "NotoSans-Regular.ttf"))   # Latin, Greek, Cyrillic
+pdfmetrics.registerFont(TTFont("NotoSansThai", noto + "NotoSansThai-Regular.ttf"))
+pdfmetrics.registerFont(UnicodeCIDFont("STSong-Light"))  # Chinese; HeiseiKakuGo-W5 Japanese, HYGothic-Medium Korean
+style = ParagraphStyle("body", fontName="NotoSans", fontSize=11)
+Paragraph('Łódź, Ελληνικά, Кириллица, <font name="NotoSansThai">ไทย</font>, <font name="STSong-Light">中文</font>', style)
+```
+
+  reportlab can't embed Noto Sans CJK (its outlines are PostScript, which reportlab refuses): for Chinese, Japanese and Korean use its CID fonts as above, which PDF viewers draw with their own fonts. reportlab also doesn't shape text: Arabic and Hebrew come out unjoined and left to right, and Devanagari and other Indic scripts without their ligatures. For those, draw the text with matplotlib (it shapes them) and place the image.
 
 ## Live logs
 

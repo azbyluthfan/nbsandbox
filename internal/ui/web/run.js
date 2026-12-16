@@ -4,9 +4,10 @@
 // The run view: status, cancel, the live log through the SSE
 // stream, and the result when the run ends.
 
-import { el, clear, toast, badge, timeAgo, formatBytes } from "./dom.js";
+import { el, clear, toast, badge, timeAgo, formatBytes, icon } from "./dom.js";
 import { encodePath } from "./api.js";
-import { codeBlock, isScript } from "./viewers.js";
+import { codeBlock, isScript, kindOf, decode, renderNotebook, renderTable, renderText, MAX_PREVIEW_BYTES } from "./viewers.js";
+import { renderPreview, MAX_BINARY_PREVIEW_BYTES } from "./previews.js";
 import { renderUsage } from "./charts.js";
 
 const ACTIVE = new Set(["queued", "running"]);
@@ -20,6 +21,7 @@ export function showRun(main, api, space, runId, onChange) {
   let source = null;
   let poll = 0;
   let usagePoll = 0;
+  let shown = null; // the artifact preview on screen: {node, dispose()}
 
   const header = el("div", { class: "run-head" });
   const meta = el("div", { class: "run-meta" });
@@ -144,21 +146,71 @@ export function showRun(main, api, space, runId, onChange) {
     try {
       const arts = await api.artifacts(space, runId);
       if (arts.length) {
+        const panel = el("div", { class: "artifact-preview", hidden: true });
         result.append(
           el("h2", {}, "Artifacts"),
           el(
             "ul",
-            {},
-            arts.map((a) =>
-              el("li", {}, el("a", { href: api.runUrl(space, runId, "/artifacts/" + encodePath(a.path)), download: a.path.split("/").pop() }, a.path), ` (${formatBytes(a.size)})`),
-            ),
+            { class: "artifacts" },
+            arts.map((a) => {
+              const cap = previewCap(a.path);
+              return el(
+                "li",
+                {},
+                el("a", { href: api.runUrl(space, runId, "/artifacts/" + encodePath(a.path)), download: a.path.split("/").pop() }, a.path),
+                ` (${formatBytes(a.size)})`,
+                cap && a.size <= cap ? el("button", { type: "button", class: "secondary small", onclick: () => previewArtifact(panel, a) }, "Preview") : null,
+              );
+            }),
           ),
+          panel,
         );
       }
     } catch {
       /* no artifacts */
     }
 
+  }
+
+  // Artifacts the UI previews, and the largest size it fetches for each.
+  function previewCap(path) {
+    const kind = kindOf(path);
+    if (kind === "unknown") return 0;
+    return kind === "notebook" || kind === "table" || kind === "text" ? MAX_PREVIEW_BYTES : MAX_BINARY_PREVIEW_BYTES;
+  }
+
+  async function previewArtifact(panel, a) {
+    if (shown) shown.dispose();
+    shown = null;
+    const url = api.runUrl(space, runId, "/artifacts/" + encodePath(a.path));
+    const close = el("button", { type: "button", class: "icon-button", title: "Close the preview", "aria-label": "Close the preview", onclick: () => {
+      if (shown) shown.dispose();
+      shown = null;
+      panel.hidden = true;
+      clear(panel);
+    } }, icon("x"));
+    const body = el("div", {}, el("p", { class: "muted" }, "Loading…"));
+    clear(panel).append(
+      el("div", { class: "preview-head" }, el("strong", {}, a.path), el("span", { class: "spacer" }),
+        el("a", { href: url, download: a.path.split("/").pop(), class: "button-link" }, icon("download"), "Download"), close),
+      body,
+    );
+    panel.hidden = false;
+    let p;
+    try {
+      const bytes = await api.artifactBytes(space, runId, a.path);
+      const kind = kindOf(a.path);
+      const none = () => {};
+      if (kind === "notebook") p = { node: renderNotebook(decode(bytes)), dispose: none };
+      else if (kind === "table") p = { node: renderTable(decode(bytes), a.path), dispose: none };
+      else if (kind === "text") p = { node: renderText(decode(bytes), a.path), dispose: none };
+      else p = await renderPreview(bytes, a.path);
+    } catch (e) {
+      p = { node: el("p", { class: "message bad" }, e.message), dispose: () => {} };
+    }
+    if (stopped || !panel.contains(body)) return p.dispose(); // closed, or another preview opened meanwhile
+    shown = p;
+    clear(body).append(p.node);
   }
 
   async function refresh() {
@@ -231,6 +283,7 @@ export function showRun(main, api, space, runId, onChange) {
 
   return () => {
     stopped = true;
+    if (shown) shown.dispose();
     clearInterval(poll);
     clearInterval(usagePoll);
     if (frame) cancelAnimationFrame(frame);

@@ -426,6 +426,40 @@ class KernelStartupTest(unittest.TestCase):
                 self.assertIn("_nbsandbox_bound_output", f.read())
 
 
+class SeedFontCacheTest(unittest.TestCase):
+    """seed_font_cache copies the image's matplotlib font list into $MPLCONFIGDIR."""
+
+    def test_copies_font_list(self):
+        with tempfile.TemporaryDirectory() as src, tempfile.TemporaryDirectory() as tmp:
+            for name, body in (("fontlist-v390.json", "{}"), ("other.json", "x")):
+                with open(os.path.join(src, name), "w") as f:
+                    f.write(body)
+            dst = os.path.join(tmp, "matplotlib")
+            with mock.patch.dict(os.environ, {"MPLCONFIGDIR": dst}):
+                nr.seed_font_cache(src)
+            self.assertEqual(os.listdir(dst), ["fontlist-v390.json"])
+
+    def test_keeps_an_existing_list(self):
+        with tempfile.TemporaryDirectory() as src, tempfile.TemporaryDirectory() as dst:
+            for d, body in ((src, "image"), (dst, "kept")):
+                with open(os.path.join(d, "fontlist-v390.json"), "w") as f:
+                    f.write(body)
+            with mock.patch.dict(os.environ, {"MPLCONFIGDIR": dst}):
+                nr.seed_font_cache(src)
+            with open(os.path.join(dst, "fontlist-v390.json")) as f:
+                self.assertEqual(f.read(), "kept")
+
+    def test_nothing_without_a_source_or_target(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dst = os.path.join(tmp, "matplotlib")
+            with mock.patch.dict(os.environ, {"MPLCONFIGDIR": dst}):
+                nr.seed_font_cache(os.path.join(tmp, "missing"))
+            self.assertFalse(os.path.exists(dst))
+            env = {k: v for k, v in os.environ.items() if k != "MPLCONFIGDIR"}
+            with mock.patch.dict(os.environ, env, clear=True):
+                nr.seed_font_cache(tmp)  # no error
+
+
 class FullWritesTest(unittest.TestCase):
     """FullWrites retries short writes (gVisor returns them on large writes)."""
 

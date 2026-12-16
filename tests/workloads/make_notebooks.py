@@ -143,6 +143,7 @@ NOTEBOOKS = {
     ],
     # The document libraries in the runner image: a deck, a Word document,
     # two workbooks, a PDF and two charts as artifacts; the PDF read back.
+    # Then the image's fonts: a chart and a PDF in many scripts.
     "documents.ipynb": [
         params_cell("title = 'Quarterly report'"),
         new_code_cell("""\
@@ -162,7 +163,8 @@ chart = os.path.join(out, 'chart.png')
 fig.savefig(chart, dpi=120, bbox_inches='tight')
 plt.close(fig)
 
-sns.set_theme(style='whitegrid')
+# seaborn's theme names its own fonts; the image's keep every script.
+sns.set_theme(style='whitegrid', font=matplotlib.rcParamsDefault['font.family'])
 ax = sns.barplot(data=df, x='month', y='units')
 ax.set_title('Units per month')
 ax.figure.savefig(os.path.join(out, 'seaborn.png'), dpi=120, bbox_inches='tight')
@@ -231,6 +233,48 @@ SimpleDocTemplate(pdf, pagesize=A4).build([
     Image(chart, width=15 * cm, height=8.75 * cm),
 ])"""),
         new_code_cell("""\
+import warnings
+from reportlab.lib.styles import ParagraphStyle
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.cidfonts import UnicodeCIDFont
+from reportlab.pdfbase.ttfonts import TTFont
+
+# A word in each script, with the font a PDF draws it in: Noto from the
+# image (TrueType), or one of reportlab's CID fonts for Chinese, Japanese
+# and Korean (the image's Noto CJK has PostScript outlines reportlab can't embed).
+words = [('Łódź', 'NotoSans'), ('Ελληνικά', 'NotoSans'), ('Кириллица', 'NotoSans'),
+         ('العربية', 'NotoSansArabic'), ('עברית', 'NotoSansHebrew'), ('हिन्दी', 'NotoSansDevanagari'),
+         ('ไทย', 'NotoSansThai'), ('中文', 'STSong-Light'), ('日本語', 'HeiseiKakuGo-W5'), ('한국어', 'HYGothic-Medium')]
+
+# Every character drawn from some font: matplotlib warns "Glyph … missing
+# from font(s)" for each it can't. With the image's defaults, and with
+# seaborn's theme given them.
+matplotlib.rcdefaults()
+with warnings.catch_warnings(record=True) as caught:
+    warnings.simplefilter('always')
+    fig, ax = plt.subplots(figsize=(8, 4))
+    ax.barh([w for w, _ in words], range(1, len(words) + 1))
+    ax.set_title(' '.join(w for w, _ in words[:5]))
+    fig.savefig(os.path.join(out, 'scripts.png'), dpi=100, bbox_inches='tight')
+    plt.close(fig)
+    sns.set_theme(font=matplotlib.rcParamsDefault['font.family'])
+    ax = sns.barplot(x=[w for w, _ in words], y=range(len(words)))
+    ax.figure.canvas.draw()
+    plt.close(ax.figure)
+glyph_warnings = [str(w.message) for w in caught if 'missing from font' in str(w.message)]
+
+noto = '/usr/share/fonts/truetype/noto/'
+glyphs_missing = []
+for name in sorted({f for _, f in words if f.startswith('Noto')}):
+    font = TTFont(name, noto + name + '-Regular.ttf')
+    pdfmetrics.registerFont(font)
+    glyphs_missing += [c for w, f in words if f == name for c in w if ord(c) not in font.face.charToGlyph]
+for name in sorted({f for _, f in words if not f.startswith('Noto')}):
+    pdfmetrics.registerFont(UnicodeCIDFont(name))
+scripts_pdf = os.path.join(out, 'scripts.pdf')
+SimpleDocTemplate(scripts_pdf, pagesize=A4).build(
+    [Paragraph(' '.join(f'<font name="{f}">{w}</font>' for w, f in words), ParagraphStyle('w', fontName='NotoSans', fontSize=14, leading=20))])"""),
+        new_code_cell("""\
 import nbsandbox
 from docx import Document
 from openpyxl import load_workbook
@@ -239,6 +283,9 @@ from pypdf import PdfReader
 
 text = PdfReader(pdf).pages[0].extract_text()
 assert title in text and 'café' in text, text
+# reportlab lays right-to-left text out left to right: Arabic and Hebrew
+# come back reversed.
+scripts_text = PdfReader(scripts_pdf).pages[0].extract_text()
 files = sorted(os.listdir(out))
 print('artifacts:', files)
 nbsandbox.output({
@@ -248,6 +295,9 @@ nbsandbox.output({
     'xlsx_total': load_workbook(os.path.join(out, 'workbook.xlsx'))['Sales']['B6'].value,
     'pdf_pages': len(PdfReader(pdf).pages),
     'pdf_title': title in text,
+    'glyph_warnings': glyph_warnings,
+    'pdf_glyphs_missing': glyphs_missing,
+    'pdf_words_missing': [w for w, _ in words if w not in scripts_text and w[::-1] not in scripts_text],
 })"""),
     ],
 }

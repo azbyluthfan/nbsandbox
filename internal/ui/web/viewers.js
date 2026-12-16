@@ -1,10 +1,12 @@
 // Copyright 2026 The nbsandbox Authors
 // SPDX-License-Identifier: Apache-2.0
 //
-// Read-only viewers: notebooks, delimited data, plain text.
+// Read-only viewers: notebooks, delimited data, plain text. Images, PDFs,
+// workbooks and decks are previews.js.
 
 import { el } from "./dom.js";
 import { highlighted, languageFor } from "./editor.js";
+import { previewKind } from "./previews.js";
 
 export const MAX_PREVIEW_BYTES = 2 * 1024 * 1024;
 export const MAX_TABLE_ROWS = 200;
@@ -20,12 +22,13 @@ export function extension(path) {
   return i > 0 ? base.slice(i + 1).toLowerCase() : "";
 }
 
+/** "notebook", "table", "text", a preview's kind ("image", "pdf", "sheet", "slides") or "unknown". */
 export function kindOf(path) {
   const ext = extension(path);
   if (ext === "ipynb") return "notebook";
   if (ext === "csv" || ext === "tsv") return "table";
   if (TEXT_EXT.has(ext)) return "text";
-  return "unknown";
+  return previewKind(path) || "unknown";
 }
 
 /** True for a Python script (.py): it runs, and publishes, as a notebook does. */
