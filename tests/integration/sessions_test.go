@@ -284,6 +284,21 @@ func TestSessionEndToEnd(t *testing.T) {
 	if m := k.complete("df.rev"); !contains(m, "revenue") {
 		t.Fatalf("df.rev completes to %v", m)
 	}
+	// Without Jedi: IPython's own completer is the fast one.
+	if out, _ := k.run("print(get_ipython().Completer.use_jedi)"); out != "False\n" {
+		t.Fatalf("use_jedi: %q", out)
+	}
+	// A notebook written for runs: emit() and output() show what a run would return.
+	shown, reply := k.run("import nbsandbox\nnbsandbox.emit({'n': 1})\nnbsandbox.output({'done': True})")
+	if reply.Content["status"] != "ok" || !strings.Contains(shown, "[nbsandbox.emit") || !strings.Contains(shown, "[nbsandbox.output") {
+		t.Fatalf("emit and output in a session: %v %q", reply.Content["status"], shown)
+	}
+	// The space's list says whose the session is.
+	var open struct{ Items []struct{ ID, Owner string } }
+	call(t, "GET", "/v1/spaces/"+sp+"/sessions", "alice", nil, nil).json(t, &open)
+	if len(open.Items) != 1 || open.Items[0].ID != s.ID || open.Items[0].Owner != "alice" {
+		t.Fatalf("open sessions: %+v", open.Items)
+	}
 	// Docs.
 	id := k.send("shell", "inspect_request", map[string]any{"code": "pd.read_csv(", "cursor_pos": 12, "detail_level": 0})
 	if m := k.next(func(m kmsg) bool { return m.Parent["msg_id"] == id && m.typ() == "inspect_reply" }); m.Content["found"] != true {
