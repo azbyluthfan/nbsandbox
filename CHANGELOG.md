@@ -38,12 +38,17 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 
 - **A worker on Docker starts runs by their memory:** `runs.worker_memory` (`NBSANDBOX_RUN_WORKER_MEMORY`) is the memory a worker's runs have together, each counted at its size's limit; a run starts when its size fits, and `runs.concurrency` still bounds the number. Runs start in queue order, so a large run is never passed over by smaller ones behind it. Sessions and fetchers aren't counted ([operate/capacity.md](docs/operate/capacity.md#run-sizes)).
 - **A SQL fetcher spills to disk, not memory:** past three quarters of `connections.fetcher_memory`, DuckDB spills to a folder of the fetcher's own on disk (Docker: an anonymous volume, removed with the fetcher; Kubernetes: an emptyDir with a size limit and ephemeral storage to match), up to the new `connections.fetcher_spill` (4 GiB; `0` keeps the spill in `/tmp`, in memory). Before, it spilled into the fetcher's `/tmp`, a tmpfs counted toward the same limit, so a query needing more than the limit was killed; now it slows down, and one that would spill more than `fetcher_spill` fails saying so ([perf/fetchers.md](docs/perf/fetchers.md#a-fetcher-that-serves-sql)).
+- **The docs are a tree:** pages live in folders by task (`docs/start/`, `docs/use/`, `docs/connect/`, `docs/api/`, `docs/auth/`, `docs/deploy/`, `docs/operate/` and the others), and [docs/README.md](docs/README.md) maps every page. New pages: [deploy/object-storage.md](docs/deploy/object-storage.md) and [start/architecture.md](docs/start/architecture.md) (#104).
 
 ### Not yet
 
 - **CPUs aren't counted** when a worker on Docker starts runs: a run's CPUs are a cap, so runs that share cores run slower.
 - **Nobody is notified** when a fire is refused or a schedule paused: read its fires (the schedule's page in the web UI, or the API).
 - **Azure Blob Storage with Entra ID** (a managed identity or workload identity): connections use an account key, a SAS token or a connection string.
+- **`append` takes no key yet:** a run that runs again appends its rows again. Upserts come later ([connect/writes.md](docs/connect/writes.md)).
+- **SQL Server connections can't be verified** (`tls: verify` is refused), as before.
+- **Shared spaces' principals are caller IDs only;** an identity provider's groups come later.
+- **Replacing a session's credential needs Kubernetes:** on Docker a session keeps the credentials it was opened with.
 
 ### Security
 

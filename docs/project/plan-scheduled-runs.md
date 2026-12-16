@@ -2,7 +2,7 @@
 
 # Plan: scheduled runs
 
-**Status (2026-12-16):** built (2026-12-16), except the web UI of S5, which comes next. Where the build settles what this plan left open, or differs from it:
+**Status (2026-12-16):** built (2026-12-16), the web UI of S5 included. Where the build settles what this plan left open, or differs from it:
 
 - **Fire-time rules:** the "quarter of the interval (at most an hour)" window (missed fires, waiting for the write slot) has a floor of two polls (30 s), so a schedule at the minimum interval can still wait and catch up a little. A waiting fire retries every 30 s (two polls).
 - **Daylight saving:** a time skipped by the clocks going forward fires once when the jump ends; a time repeated when they go back fires once, the first time.
@@ -11,6 +11,7 @@
 - **An unreadable schedule** (its time zone gone from the database) is paused with the reason, as an access failure is.
 - **Turned off** (`schedules.enabled: false`): schedules can still be listed, paused and deleted; creating, changing, resuming and firing answer `409`. Limits answer `413`, as a space's file limits do.
 - **The run limit** a scheduled run counts toward is the one runs already use: `quotas.max_runs` per space creator, `quotas.max_calls` per caller of a function (the schedule's creator).
+- **The web UI** differs from S5: the cron field offers common presets (every hour, every day at 08:00…), not a plain-language preview of the expression; schedules are made from the space's Schedules section, and a notebook's run menu has no "Schedule…" entry; the form has no size field (a schedule made there runs at the default size). Users signed in to the web UI with OIDC need `nbsandbox.schedules` added to `ui.oidc.scopes`, which doesn't ask for it by default.
 - **Tests:** `NBSANDBOX_SCHEDULES_POLL` (no settings-file key) lets the integration tests poll every 2 s; `min_interval` can be as low as 1 minute (the tests and the soak use it).
 
 ## Why

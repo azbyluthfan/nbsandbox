@@ -9,10 +9,12 @@ Run Jupyter notebooks headless, each in its own isolated sandbox, with live logs
 - **Functions:** publish a notebook as a versioned function that other services call with JSON and get JSON back, items streamed as they are produced ([docs/api/functions.md](docs/api/functions.md)).
 - **Two APIs, one model:** REST with an OpenAPI spec, and gRPC (Connect) for the same operations.
 - **For AI agents:** an MCP server (`nbsandbox-mcp`) lets Claude and other agents write notebooks, run them in the sandbox and read the results, as their user ([docs/api/mcp.md](docs/api/mcp.md)).
-- **Web editor:** browse spaces, edit notebooks and files with completion from the runner's packages, run, follow the log, see charts and maps in the results. Users sign in with your identity provider (or a users file) ([docs/auth/web-ui-sign-in.md](docs/auth/web-ui-sign-in.md)).
+- **Web editor:** browse spaces, edit notebooks and files with completion from the runner's packages, run, follow the log, see charts and maps in the results, and preview images, PDFs, workbooks and decks. Users sign in with your identity provider (or a users file) ([docs/auth/web-ui-sign-in.md](docs/auth/web-ui-sign-in.md)).
 - **Interactive sessions:** run a notebook's cells one by one in a live kernel, as in Jupyter, with a run's isolation. Completion comes from the real objects (`df.` lists a DataFrame's columns). In the editor, or over a WebSocket of Jupyter messages ([docs/use/sessions.md](docs/use/sessions.md)).
 - **A space's own packages:** a `requirements.txt` is built once into a package set the space's runs import, with no network in the runs ([docs/use/packages.md](docs/use/packages.md)).
-- **Data where it lives:** notebooks query PostgreSQL, MySQL, SQL Server and S3-compatible storage by names their space defines (`nbsandbox.sql("SELECT … FROM crm.orders")`), and call HTTP APIs (`nbsandbox.http("events").get("orders")`), per environment (dev, prod), never seeing a host or a password: a fetcher of the run's own reads for it and adds the credentials ([docs/connect/overview.md](docs/connect/overview.md)).
+- **Data where it lives:** notebooks query PostgreSQL, MySQL, SQL Server, S3-compatible storage and Azure Blob Storage by names their space defines (`nbsandbox.sql("SELECT … FROM crm.orders")`), and call HTTP APIs (`nbsandbox.http("events").get("orders")`), per environment (dev, prod), never seeing a host or a password: a fetcher of the run's own reads for it and adds the credentials ([docs/connect/overview.md](docs/connect/overview.md)). Through a connection its owner makes writable, a notebook also appends rows to a table or writes a file to a folder ([docs/connect/writes.md](docs/connect/writes.md)).
+- **Scheduled runs:** a notebook or a published function runs on a cron schedule, as the user who made it, with each fire recorded ([docs/use/schedules.md](docs/use/schedules.md)).
+- **Python scripts:** a space's `.py` file runs, publishes as a function and is scheduled like a notebook ([docs/use/runs.md](docs/use/runs.md#python-scripts)).
 - **Shared spaces:** a space's creator grants others `read`, `write` or `owner`; every member sees the space's runs, and each reads data with their own connections under the space's names ([docs/use/sharing.md](docs/use/sharing.md)).
 - **For operators:** an audit log of every change and download, administrators who can list and stop any run, and draining before maintenance ([docs/operate/audit-log.md](docs/operate/audit-log.md)).
 
@@ -48,13 +50,13 @@ client ──HTTPS──> nbsandboxd (API) ───────┐
 - **API and workers:** one process can be both (`role: all`), or run them separately and scale each ([docs/deploy/scaling.md](docs/deploy/scaling.md)). Workers claim queued runs from PostgreSQL, with leases so a run whose worker dies is taken over.
 - **Runner image:** Python 3.13 with papermill, the data-science packages listed by `GET /v1/runtime`, and libraries for building decks, Word documents, workbooks and PDFs ([docs/use/results.md](docs/use/results.md#building-documents)). A space can add its own packages ([docs/use/packages.md](docs/use/packages.md)), or you build your own image for everyone.
 - **Files:** contents live in object storage (RustFS, Ceph, AWS S3, Azure Blob), each stored once. A run works on its own copy, and its changes are written back with conflict checks.
-- **Reading data where it lives:** a space names your databases, buckets and APIs (PostgreSQL, MySQL, SQL Server, S3-compatible storage, HTTP), and notebooks query them with `nbsandbox.sql(...)` or call them with `nbsandbox.http(...)`. A run never sees a credential: a fetcher container or Pod beside it holds them and reads the sources through an egress gateway, only the endpoints that run may reach ([docs/connect/overview.md](docs/connect/overview.md)).
+- **Reading data where it lives:** a space names your databases, buckets and APIs (PostgreSQL, MySQL, SQL Server, S3-compatible storage, Azure Blob Storage, HTTP), and notebooks query them with `nbsandbox.sql(...)` or call them with `nbsandbox.http(...)`. A run never sees a credential: a fetcher container or Pod beside it holds them and reads the sources through an egress gateway, only the endpoints that run may reach ([docs/connect/overview.md](docs/connect/overview.md)). Through writable connections, the same fetcher writes a run's results back ([docs/connect/writes.md](docs/connect/writes.md)).
 - **Interactive sessions** keep a notebook's kernel alive between cells, in the web editor or over the API ([docs/use/sessions.md](docs/use/sessions.md)); **published functions** let a service call a notebook ([docs/api/functions.md](docs/api/functions.md)).
 - **Compute:** `GET /v1/workers` and the web UI's Compute page show the workers and how busy each is; a run's page charts its memory, CPU and disk writes ([docs/deploy/scaling.md](docs/deploy/scaling.md)).
 
 ## Quickstart (local, Docker Desktop or Linux)
 
-Needs Docker, Go 1.27.4+, `make`, `curl` and `jq`.
+Needs Docker, Go 1.27.5+, `make`, `curl` and `jq`.
 
 ```bash
 git clone https://github.com/azbyluthfan/nbsandbox.git && cd nbsandbox

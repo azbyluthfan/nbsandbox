@@ -4,6 +4,8 @@
 
 **Status (2026-11-26):** built as below: workers, samples on Docker, and samples on Kubernetes from metrics-server.
 
+**Later changes:** sessions' usage samples are stored too, since v0.6.0 ([plan-v0.6 V8](plan-v0.6.md#v8-usage-for-sessions)); a worker on Docker counts its capacity by `runs.worker_memory`, not only by number of runs (#102, [operate/capacity.md](../operate/capacity.md#run-sizes)).
+
 ## Today
 
 - Each worker process publishes itself in the `workers` table every third of a lease: up or not, what it runs (`GET /v1/runtime` as it sees it), the runner image's manifest, where API nodes reach its sessions. Only processes with the `worker` role publish; a single process (`all`, the dev stack and the production Compose file) doesn't.
