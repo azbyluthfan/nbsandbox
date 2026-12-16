@@ -281,6 +281,13 @@ func (s *Service) Fetcher(ctx context.Context, runID, owner string, names map[st
 				}
 				src.Secret = string(v)
 			case Mounter:
+				if c.SecretMode == store.SecretReferenced {
+					// Checked when saved too; a connection saved before this
+					// check existed is caught here.
+					if err := secrets.Referable(c.SecretRef); err != nil {
+						return nil, fmt.Errorf("%w: %q's credentials: %w", ErrUnavailable, name, err)
+					}
+				}
 				secret, key, err := p.Mount(c.SecretRef)
 				if err != nil {
 					return nil, fmt.Errorf("%w: %q's credentials: %w", ErrUnavailable, name, err)

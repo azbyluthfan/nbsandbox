@@ -183,6 +183,27 @@ func TestFetcherMountsKubernetesSecrets(t *testing.T) {
 	}
 }
 
+// A referenced connection naming one of nbsandbox's own Secrets (saved
+// before references were checked for that) is refused when a run mounts it.
+func TestFetcherRefusesNbsandboxSecretReference(t *testing.T) {
+	ctx := context.Background()
+	s := New(Deps{DB: storetest.Open(t), Secrets: &mountProvider{stored: map[string]string{}}, Allowed: NewAllowed([]string{"*.internal"}),
+		Fetcher: FetcherSettings{Image: "f", GatewayAddress: "gw.svc:3128", GatewayContainer: "gw.svc:3128", GatewayKey: gwKey}})
+	for _, ref := range []string{"nbsandbox-conn-someone#secret", "nbsandbox-fetch-run9#credentials.json"} {
+		in := pg("stolen", "pg.internal")
+		in.Secret = SecretInput{Ref: ptr(ref)}
+		c, err := s.Create(ctx, "mallory", in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Fetcher(ctx, "r1", "mallory", map[string]string{"stolen": c.ID}, time.Now().Add(time.Hour), Scope{}); !errors.Is(err, ErrUnavailable) ||
+			!strings.Contains(err.Error(), "nbsandbox's own Secrets") {
+			t.Errorf("%s: %v", ref, err)
+		}
+		_ = s.Delete(ctx, "mallory", c.ID)
+	}
+}
+
 func TestFetcherReadsVault(t *testing.T) {
 	ctx := context.Background()
 	fv := &fakeVaultServer{}
