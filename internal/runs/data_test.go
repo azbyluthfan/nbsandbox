@@ -41,6 +41,14 @@ func (f *fakeData) SealCredentials(_ context.Context, _, _ string, names map[str
 	return out, nil
 }
 
+// PerRunNames: crm, with perRun.
+func (f *fakeData) PerRunNames(_ context.Context, _ string, names map[string]string) ([]string, error) {
+	if _, ok := names["crm"]; ok && f.perRun {
+		return []string{"crm"}, nil
+	}
+	return nil, nil
+}
+
 func (f *fakeData) Resolve(_ context.Context, _, _, env string, _ []string) (string, map[string]string, error) {
 	switch env {
 	case "", "dev":

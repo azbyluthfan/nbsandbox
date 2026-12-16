@@ -191,6 +191,8 @@ type InvokeRequest struct {
 	Credentials map[string]connections.Credential
 	// Size is one of limits.sizes ("": the default).
 	Size string
+	// Fire, for a call a schedule makes (never set from a request).
+	Fire *Fire
 }
 
 // Invoke runs a published version: an ordinary run, with the version's
@@ -231,7 +233,7 @@ func (m *Manager) Invoke(ctx context.Context, owner, spaceID, name string, req I
 		return View{}, false, err
 	}
 	return m.submit(ctx, owner, spaceID, SubmitRequest{Notebook: fv.Notebook, IdempotencyKey: req.IdempotencyKey, Environment: req.Environment,
-		Credentials: req.Credentials, Size: req.Size},
+		Credentials: req.Credentials, Size: req.Size, Fire: req.Fire},
 		submission{notebook: nb, params: params, outputSchema: c, function: name, version: fv.Version, packageLock: fv.PackageLock,
 			connections: conns})
 }

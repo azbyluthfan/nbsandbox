@@ -185,7 +185,11 @@ type View struct {
 	// Size is the run's size, one of limits.sizes.
 	Size string `json:"size,omitempty"`
 	// Worker is the worker that holds or held it ("" before one took it).
-	Worker        string          `json:"worker,omitempty"`
+	Worker string `json:"worker,omitempty"`
+	// Schedule is the schedule that started it, and FireTime the fire time
+	// it was for (absent for other runs).
+	Schedule      *ScheduleRef    `json:"schedule,omitempty"`
+	FireTime      *time.Time      `json:"fire_time,omitempty"`
 	Parameters    json.RawMessage `json:"parameters"`
 	Status        string          `json:"status"`
 	ErrorKind     string          `json:"error_kind,omitempty"`
@@ -206,6 +210,35 @@ type View struct {
 	Result             *Result        `json:"result,omitempty"`
 }
 
+// ScheduleRef names a run's schedule: its ID, and its name while it exists.
+type ScheduleRef struct {
+	ID   string `json:"id"`
+	Name string `json:"name,omitempty"`
+}
+
+// nameSchedules fills in the names of the views' schedules (one lookup).
+func (m *Manager) nameSchedules(ctx context.Context, vs []View) {
+	var ids []string
+	for _, v := range vs {
+		if v.Schedule != nil {
+			ids = append(ids, v.Schedule.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	names, err := m.d.DB.ScheduleNames(ctx, ids)
+	if err != nil {
+		m.d.Log.Warn("name the runs' schedules", "error", err)
+		return
+	}
+	for i := range vs {
+		if s := vs[i].Schedule; s != nil {
+			s.Name = names[s.ID]
+		}
+	}
+}
+
 func (m *Manager) view(ctx context.Context, r store.Run, withResult bool) View {
 	v := View{
 		ID: r.ID, SpaceID: r.SpaceID, Notebook: r.Notebook, NotebookSHA256: r.NotebookSHA256,
@@ -215,6 +248,9 @@ func (m *Manager) view(ctx context.Context, r store.Run, withResult bool) View {
 		Status:     r.Status, ErrorKind: r.ErrorKind, Fault: r.Fault, Retryable: Retryable(r.Status), Message: r.Message,
 		CancelledBy: r.CancelledBy, CancelReason: r.CancelReason, OutputBytes: r.OutputBytes,
 		CreatedAt: r.CreatedAt.UTC(), StartedAt: utc(r.StartedAt), FinishedAt: utc(r.FinishedAt),
+	}
+	if r.ScheduleID != "" {
+		v.Schedule, v.FireTime = &ScheduleRef{ID: r.ScheduleID}, utc(r.FireTime)
 	}
 	if r.DependencyWarnings != "" {
 		_ = json.Unmarshal([]byte(r.DependencyWarnings), &v.DependencyWarnings)
@@ -252,7 +288,9 @@ func (m *Manager) Get(ctx context.Context, owner, spaceID, runID string) (View, 
 	if err != nil {
 		return View{}, err
 	}
-	return m.view(ctx, r, true), nil
+	vs := []View{m.view(ctx, r, true)}
+	m.nameSchedules(ctx, vs)
+	return vs[0], nil
 }
 
 // ListFilter narrows a run listing; zero fields match everything.
@@ -260,6 +298,7 @@ type ListFilter struct {
 	Status        string     // one of the statuses (KnownStatus)
 	Owner         string     // only runs this caller started
 	Function      string     // only invocations of this function
+	ScheduleID    string     // only the runs this schedule started
 	CreatedAfter  *time.Time // exclusive
 	CreatedBefore *time.Time // exclusive
 }
@@ -284,7 +323,7 @@ func (m *Manager) List(ctx context.Context, owner, spaceID string, f ListFilter,
 	if err := m.d.Spaces.Allowed(ctx, owner, spaceID, spaces.RoleRead); err != nil {
 		return nil, "", err
 	}
-	page, err := m.d.DB.ListRuns(ctx, spaceID, store.RunFilter{Status: f.Status, Owner: f.Owner, Function: f.Function, CreatedAfter: f.CreatedAfter, CreatedBefore: f.CreatedBefore}, cursor, limit)
+	page, err := m.d.DB.ListRuns(ctx, spaceID, store.RunFilter{Status: f.Status, Owner: f.Owner, Function: f.Function, ScheduleID: f.ScheduleID, CreatedAfter: f.CreatedAfter, CreatedBefore: f.CreatedBefore}, cursor, limit)
 	if errors.Is(err, store.ErrBadCursor) {
 		return nil, "", &spaces.InvalidError{Msg: "invalid cursor"}
 	}
@@ -295,6 +334,7 @@ func (m *Manager) List(ctx context.Context, owner, spaceID string, f ListFilter,
 	for _, r := range page.Items {
 		out = append(out, m.view(ctx, r, false))
 	}
+	m.nameSchedules(ctx, out)
 	return out, page.NextCursor, nil
 }
 

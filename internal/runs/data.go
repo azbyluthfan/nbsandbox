@@ -34,6 +34,9 @@ type DataAccess interface {
 	// (docs/project/plan-v0.6.md, V4) and seals them for the run.
 	SealCredentials(ctx context.Context, subject, owner string, names map[string]string,
 		given map[string]connections.Credential, now time.Time) ([]store.RunCredential, error)
+	// PerRunNames are the names (resolved for owner) whose connection takes
+	// a credential per run, which a schedule can't supply.
+	PerRunNames(ctx context.Context, owner string, names map[string]string) ([]string, error)
 }
 
 // ErrCredentialExpired: a run's credential would expire before its time
