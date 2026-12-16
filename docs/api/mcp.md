@@ -20,6 +20,7 @@ It's a thin layer over the [REST API](overview.md): every tool is one or two API
 | `cancel_run` | stop a run; its partial output is kept |
 | `list_artifacts`, `read_artifact` | the files a run wrote to its artifacts folder: text ones as text (up to 64 KiB), binary ones as content ([files](#binary-files)) |
 | `list_functions`, `get_function`, `invoke_function` | published functions: their contracts, and calls with parameters (and an `environment`) |
+| `list_schedules`, `list_schedule_fires` | the space's schedules (what each runs, when, whether it is paused and why, its next fire times) and a schedule's fires (started with their run, skipped or refused with the reason) ([use/schedules.md](../use/schedules.md)). Read-only: schedules are made in the API or the web UI |
 | `open_session`, `list_sessions` | a notebook's live kernel, an **interactive session** ([use/sessions.md](../use/sessions.md)), optionally `read_only` and in an `environment`; the space's open sessions |
 | `run_cell` | run code in a session and return what it printed, its result, the error with its traceback, charts as images (at most 4 a cell), and the files it left in its `OUTPUT_DIR` ([files](#files-a-cell-or-a-command-writes)); variables stay for the next cell. Waits up to `wait_seconds` (default 120, at most 600); a longer cell goes on in the session and is returned with `status: running`, not as an error |
 | `run_command` | run a shell command (bash) in a session's container, in `/space`, and return its exit code, the end of its stdout and stderr (32 KiB of each), and the files it left in its `OUTPUT_DIR`. The same wait as `run_cell`; a command still running goes on, but its output isn't returned, so send a long command's output to a file |
@@ -90,7 +91,7 @@ With OIDC, the agent's token needs the scopes of the tools it uses:
 
 | Scope | For |
 |---|---|
-| `nbsandbox.read` | every listing and read, results and logs, `list_sessions` |
+| `nbsandbox.read` | every listing and read, results and logs, `list_sessions`, `list_schedules`, `list_schedule_fires` |
 | `nbsandbox.spaces.write` | `create_space` |
 | `nbsandbox.files.write` | `write_file`, `edit_file` |
 | `nbsandbox.runs` | `run_notebook`, `cancel_run` |

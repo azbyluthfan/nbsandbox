@@ -81,6 +81,11 @@ type invokeInput struct {
 	Environment string         `json:"environment,omitempty" jsonschema:"the space environment its connections' names are read in, e.g. dev or prod (default: the space's default)"`
 }
 
+type scheduleInput struct {
+	SpaceID string `json:"space_id" jsonschema:"the space's ID"`
+	Name    string `json:"name" jsonschema:"the schedule's name, from list_schedules"`
+}
+
 func readOnly(title string) *mcp.ToolAnnotations {
 	no := false
 	return &mcp.ToolAnnotations{Title: title, ReadOnlyHint: true, OpenWorldHint: &no}
@@ -191,6 +196,22 @@ func (t *tools) register(s *mcp.Server) {
 		Description: "A function's input and output schemas (JSON Schema) for its latest version: what invoke_function's parameters must look like."},
 		func(ctx context.Context, req *mcp.CallToolRequest, in functionInput) (*mcp.CallToolResult, any, error) {
 			v, _, err := t.call(ctx, req, "GET", "/v1/spaces/"+seg(in.SpaceID)+"/functions/"+seg(in.Name)+"/contract", nil, http.StatusOK)
+			return nil, v, err
+		})
+
+	mcp.AddTool(s, &mcp.Tool{Name: "list_schedules", Annotations: readOnly("List schedules"),
+		Description: "The space's schedules: what each runs (a notebook or a function, with its parameters), when (cron and time zone, next fire times), " +
+			"whether it is on or paused (and why), and its last fire. Its runs act as its creator. Read-only: schedules are made in the API or the web UI."},
+		func(ctx context.Context, req *mcp.CallToolRequest, in spaceInput) (*mcp.CallToolResult, any, error) {
+			v, _, err := t.call(ctx, req, "GET", "/v1/spaces/"+seg(in.SpaceID)+"/schedules", nil, http.StatusOK)
+			return nil, v, err
+		})
+
+	mcp.AddTool(s, &mcp.Tool{Name: "list_schedule_fires", Annotations: readOnly("List a schedule's fires"),
+		Description: "A schedule's fires, newest first: each fire time, its outcome (started with its run_id and run_status, skipped or refused with the reason, " +
+			"or pending). Use get_run or get_run_result on a run_id."},
+		func(ctx context.Context, req *mcp.CallToolRequest, in scheduleInput) (*mcp.CallToolResult, any, error) {
+			v, _, err := t.call(ctx, req, "GET", "/v1/spaces/"+seg(in.SpaceID)+"/schedules/"+seg(in.Name)+"/fires", nil, http.StatusOK)
 			return nil, v, err
 		})
 
