@@ -35,9 +35,14 @@ func NewAllowed(entries []string) Allowed {
 	return a
 }
 
+// awsMetadataIPv6 is AWS's instance metadata service over IPv6: a unique
+// local address, not link-local like 169.254.169.254.
+var awsMetadataIPv6 = netip.MustParseAddr("fd00:ec2::254")
+
 // Permits reports whether a connection may point to host. Loopback,
-// link-local (where cloud metadata lives), unspecified and multicast
-// addresses are refused whatever the list says, as is "localhost". A host
+// link-local (where cloud metadata lives), AWS's IPv6 metadata address
+// (fd00:ec2::254), unspecified and multicast addresses are refused whatever
+// the list says, as is "localhost". A host
 // name matches a name or a pattern; an address, a CIDR range. Names are
 // resolved later, by the egress gateway, which checks the addresses too.
 func (a Allowed) Permits(host string) bool {
@@ -47,7 +52,8 @@ func (a Allowed) Permits(host string) bool {
 	}
 	if ip, err := netip.ParseAddr(host); err == nil {
 		ip = ip.Unmap()
-		if ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified() || ip.IsMulticast() {
+		if ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified() || ip.IsMulticast() ||
+			ip == awsMetadataIPv6 {
 			return false
 		}
 		for _, p := range a.prefixes {

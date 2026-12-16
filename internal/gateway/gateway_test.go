@@ -57,12 +57,12 @@ func TestToken(t *testing.T) {
 }
 
 func TestInternal(t *testing.T) {
-	for _, a := range []string{"127.0.0.1", "::1", "169.254.169.254", "fe80::1", "0.0.0.0", "::", "224.0.0.1", "::ffff:127.0.0.1"} {
+	for _, a := range []string{"127.0.0.1", "::1", "169.254.169.254", "fe80::1", "0.0.0.0", "::", "224.0.0.1", "::ffff:127.0.0.1", "fd00:ec2::254"} {
 		if !internal(netip.MustParseAddr(a)) {
 			t.Errorf("%s not internal", a)
 		}
 	}
-	for _, a := range []string{"10.0.0.5", "192.168.1.1", "8.8.8.8", "2001:db8::1"} {
+	for _, a := range []string{"10.0.0.5", "192.168.1.1", "8.8.8.8", "2001:db8::1", "fd00:ec2::253"} {
 		if internal(netip.MustParseAddr(a)) {
 			t.Errorf("%s internal", a)
 		}

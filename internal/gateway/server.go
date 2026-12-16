@@ -68,11 +68,17 @@ func token(r *http.Request) string {
 	return ""
 }
 
+// awsMetadataIPv6 is AWS's instance metadata service over IPv6: a unique
+// local address, not link-local like 169.254.169.254.
+var awsMetadataIPv6 = netip.MustParseAddr("fd00:ec2::254")
+
 // internal reports addresses no run may reach, whatever its token says:
-// loopback, link-local (cloud metadata), unspecified, multicast.
+// loopback, link-local (cloud metadata), AWS's IPv6 metadata address,
+// unspecified, multicast.
 func internal(ip netip.Addr) bool {
 	ip = ip.Unmap()
-	return ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified() || ip.IsMulticast()
+	return ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified() || ip.IsMulticast() ||
+		ip == awsMetadataIPv6
 }
 
 // resolve looks host up and returns an address that isn't internal.
