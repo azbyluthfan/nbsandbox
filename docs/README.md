@@ -18,7 +18,7 @@ What nbsandbox does, screen by screen. Index: [start/](start/README.md).
 
 For people who run notebooks, in the web editor or with scripts. Index: [use/](use/README.md).
 
-- [Spaces and files](use/spaces-and-files.md): creating a space; uploading, editing, moving and deleting its files.
+- [Spaces and files](use/spaces-and-files.md): creating a space and letting it expire; uploading, editing, moving and deleting its files.
 - [Runs](use/runs.md): starting a run of a notebook or a Python script with parameters; what a run gets (limits, files, no network); its statuses; packages.
 - [Results and live logs](use/results.md): a finished run's result, outputs and rendered notebook; building documents (decks, Word, Excel, PDF) as artifacts; following the log as it is written.
 - [The web UI](use/web-ui.md): what the browser editor can do.
@@ -26,6 +26,7 @@ For people who run notebooks, in the web editor or with scripts. Index: [use/](u
 - [Interactive sessions](use/sessions.md): a notebook's live kernel, in the editor or through the API: read-write or read-only files, limits, usage.
 - [Sharing a space](use/sharing.md): roles (read, write, owner), what sharing trusts, and each member reading data with their own connections.
 - [A space's own packages](use/packages.md): adding Python packages with a requirements.txt, how the package set is built, and the operator's settings.
+- [Behind an agent app](use/agent-apps.md): one space per conversation, with an expiry, deleted when the conversation ends; what keeps a space alive; sizing.
 
 ## Call it from code
 
@@ -85,7 +86,7 @@ Running a deployment day to day. Index: [operate/](operate/README.md).
 - [The audit log](operate/audit-log.md): what is recorded, where, for how long, and how to read it.
 - [Backup and restore](operate/backup.md): what to back up, how, and a restore drilled end to end.
 - [Upgrading](operate/upgrade.md): an upgrade step by step, draining first, and a new runner image.
-- [Capacity and run sizes](operate/capacity.md): how big a host or worker must be, and the run sizes users can choose.
+- [Capacity and run sizes](operate/capacity.md): how big a host or worker must be, the run sizes users can choose, and the cleanup that deletes old runs and expired spaces.
 - [Operating connections](operate/connections.md): the keys, the egress gateway, the fetcher image and HTTP APIs, in operation.
 - [Operating sessions](operate/sessions.md): what interactive sessions need from a deployment, and how they behave across restarts and drains.
 - [Operating schedules](operate/schedules.md): which processes fire them, exactly once across API nodes, restarts, settings, and acting without a token.

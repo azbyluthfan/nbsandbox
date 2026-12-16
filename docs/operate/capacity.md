@@ -13,6 +13,22 @@
 
 Retention (`runs.retention`, 30 days) deletes old runs automatically. Raise `runs.concurrency` only together with memory. With [sizes](#run-sizes), a worker on Docker starts runs by their memory (`runs.worker_memory`).
 
+## The cleanup and expiring spaces
+
+Every `runs.cleanup_every` (an hour by default) one node (an advisory lock) runs the cleanup: runs past `runs.retention`, old fires, events and idempotency keys, **expired spaces**, then file contents nothing refers to any more (an hour after their last write).
+
+A space expires when its creator or an owner gave it an expiry (`expires_after`) and it has gone unused that long ([use/spaces-and-files.md](../use/spaces-and-files.md#expiry)). The cleanup deletes it as `DELETE /v1/spaces/{id}` does: its files, runs, functions, schedules, members and bindings. It never deletes a space with a run queued or running or a session open (it tries again next time), nor one with a schedule that is on or a published function. The checks and the delete are one statement, so a run or session starting meanwhile keeps the space. At most 100 spaces go per pass.
+
+```yaml
+spaces:
+  default_expiry: 0s   # NBSANDBOX_SPACES_DEFAULT_EXPIRY: what a space created without expires_after gets; 0s: none
+  max_expiry: 8760h    # NBSANDBOX_SPACES_MAX_EXPIRY: the longest a caller may choose (a year)
+```
+
+With `default_expiry` set, every new space expires: callers may choose another expiry up to `max_expiry`, but not none. Spaces made before keep what they had; after an upgrade, no space expires until someone sets an expiry. The shortest expiry is 1 hour; `NBSANDBOX_SPACES_MIN_EXPIRY` lowers it for tests only (it is not a settings-file key).
+
+Each deletion is a log line (`retention: deleted an expired space`, with the space and its owner) and an audit row: action `space.expired`, actor `nbsandbox`, via `cleanup` ([audit-log.md](audit-log.md)).
+
 ## Run sizes
 
 An operator can offer sizes a run chooses from, each setting what differs from `limits`:

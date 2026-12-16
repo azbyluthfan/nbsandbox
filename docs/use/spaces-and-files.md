@@ -17,6 +17,24 @@ A space can hold up to 500 MiB by default (`uploads.max_space`), **including run
 
 A space can be **shared**: its creator grants others `read`, `write` or `owner`, and each reads data with their own connections ([sharing.md](sharing.md)).
 
+## Expiry
+
+A space can **expire**: nbsandbox deletes it once it has gone unused for a set time. Use it for spaces that belong to one task or one conversation, so abandoned ones don't pile up ([agent-apps.md](agent-apps.md)).
+
+```bash
+curl -u "$NBSANDBOX_USER:$NBSANDBOX_PASSWORD" -H 'Content-Type: application/json' \
+  -d '{"name": "chat-81f3", "expires_after": "72h"}' "$NBSANDBOX_URL/v1/spaces"
+# → {"id":"…","name":"chat-81f3","expires_after":"72h","expires_at":"2026-12-19T09:00:00Z",…}
+```
+
+- **How long:** `expires_after` is a duration such as `"24h"` or `"90m"`, from 1 hour to `spaces.max_expiry` (a year by default). Without it, a space gets `spaces.default_expiry`, which is off by default: the space never expires.
+- **Use keeps it:** each of these moves the expiry to now + `expires_after`: a run or function call starting or ending, a session opening or ending, a file change (upload, save, move, delete, new folder), a publish. Reading files and listing do not. The move is written at most about once a minute, so the time you see may be up to a minute (or 1% of a long expiry) behind.
+- **What it shows:** the space has `expires_after` and `expires_at` (both `null` when it never expires). The web UI's space page says "Expires in … if unused", with the exact time on hover.
+- **Change or remove it:** owners send `PATCH /v1/spaces/{id}` with `{"expires_after": "720h"}`, counted from now, or `{"expires_after": null}` to remove it. While the operator sets `spaces.default_expiry`, every space must have an expiry: removing it is refused.
+- **What is deleted:** everything, as when an owner deletes the space: files, runs, functions, schedules, members. It can't be undone.
+- **What never expires:** a space in use (a run queued or running, a session open) waits for the next check after it is done. A space with a schedule that is on, or a published function, never expires: pause or delete the schedules and delete the functions first if you want it to.
+- **When:** nbsandbox checks every `runs.cleanup_every` (an hour by default), so a space may outlive its `expires_at` by up to that long.
+
 ## Files
 
 ```bash

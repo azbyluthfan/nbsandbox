@@ -12,7 +12,7 @@ compose() { sudo docker compose -f deploy/docker-compose.yml --env-file deploy/.
 - [The audit log](audit-log.md): what is recorded, where, for how long, and how to read it.
 - [Backup and restore](backup.md): what to back up, how, and a restore drilled end to end.
 - [Upgrading](upgrade.md): an upgrade step by step, draining first, and a new runner image.
-- [Capacity and run sizes](capacity.md): how big a host or worker must be, and the run sizes users can choose.
+- [Capacity and run sizes](capacity.md): how big a host or worker must be, the run sizes users can choose, and the cleanup that deletes old runs and expired spaces.
 - [Operating connections](connections.md): the keys, the egress gateway, the fetcher image and HTTP APIs, in operation.
 - [Operating sessions](sessions.md): what interactive sessions need from a deployment, and how they behave across restarts and drains.
 - [Operating schedules](schedules.md): which processes fire them, exactly once across API nodes, restarts, settings, and acting without a token.

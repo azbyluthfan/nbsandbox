@@ -28,6 +28,7 @@ The same API is served over gRPC, gRPC-Web and the Connect protocol, on the same
   | `FAILED_PRECONDITION` | other 409s, 412, 428, 422 (`packages_failed` included); a package set still building with `retry-after` |
   | `RESOURCE_EXHAUSTED` | 413; 429, with `retry-after` in the metadata |
   | `UNAVAILABLE` | 503, with `retry-after`; or the server is shutting down |
+- **Optional fields.** `CreateSpaceRequest.expires_after` and `UpdateSpaceRequest`'s `name` and `expires_after` are `optional`: unset leaves the default or the current value. In `UpdateSpace`, `expires_after: "0"` (or `""`) removes the expiry, as REST's `null` does. `Space.expires_after` is `""` and `expires_at` unset when the space never expires ([spaces-and-files.md](spaces-and-files.md#5-change-a-space)).
 - **Waiting.** `GetRunResult` and `InvokeFunction` answer `RunOrResult`: the `result` once the run has finished, otherwise the `run` as it is now. `wait_seconds` (at most 60) waits for the result first.
 - **Streams resume** like their SSE twins: `after` takes the last line number or event `seq` you received.
 - **Plain gRPC needs HTTP/2.** nbsandboxd accepts it without TLS (h2c), for a proxy in front that terminates TLS. Caddy forwards it with `transport http { versions h2c }`.
