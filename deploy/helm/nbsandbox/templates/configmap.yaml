@@ -97,6 +97,9 @@ data:
       fetcher_http_memory: {{ .Values.connections.fetcherHttpMemory | quote }}
       fetcher_http_cpus: {{ .Values.connections.fetcherHttpCpus }}
       defined: {{ toJson .Values.connections.defined }}
+      writes:
+        enabled: {{ .Values.connections.writes.enabled }}
+        max_bytes: {{ .Values.connections.writes.maxBytes | quote }}
     {{- end }}
     {{- if .Values.ui.enabled }}
     ui:

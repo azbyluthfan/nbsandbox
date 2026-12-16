@@ -201,6 +201,10 @@ connections:
   # A space's owner declares a name as one with the type defined:<name>.
   #   - {name: events, type: http, settings: {url: "https://api.internal/v1/", credential: per_run}}
   defined: []
+  # Writes through connections their owner made writable (docs/connect/writes.md).
+  writes:
+    enabled: true     # false refuses every write
+    maxBytes: 1GiB    # what one run, session or call may write (Arrow bytes its fetcher receives)
   gateway:
     # A Secret with key "key": openssl rand -base64 32. It signs runs'
     # gateway tokens (workers) and checks them (the gateway). Required.
