@@ -12,7 +12,6 @@ import (
 	"path"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -28,11 +27,6 @@ type spaceInput struct {
 
 type createSpaceInput struct {
 	Name string `json:"name" jsonschema:"a name for the space"`
-}
-
-type fileInput struct {
-	SpaceID string `json:"space_id" jsonschema:"the space's ID"`
-	Path    string `json:"path" jsonschema:"the file's path in the space, e.g. analysis.ipynb or data/input.csv"`
 }
 
 type writeFileInput struct {
@@ -130,16 +124,6 @@ func (t *tools) register(s *mcp.Server) {
 			return nil, v, err
 		})
 
-	mcp.AddTool(s, &mcp.Tool{Name: "read_file", Annotations: readOnly("Read a file"),
-		Description: fmt.Sprintf("A text file of the space (a notebook's JSON, a CSV, code). The first %d KiB at most.", MaxText>>10)},
-		func(ctx context.Context, req *mcp.CallToolRequest, in fileInput) (*mcp.CallToolResult, any, error) {
-			body, err := t.text(ctx, req, "/v1/spaces/"+seg(in.SpaceID)+"/files/"+filePath(in.Path))
-			if err != nil {
-				return nil, nil, err
-			}
-			return textResult(body, false), nil, nil
-		})
-
 	mcp.AddTool(s, &mcp.Tool{Name: "write_file", Annotations: changes("Write a file", true),
 		Description: "Write a text file into the space (a notebook as nbformat 4 JSON, a CSV, a Python module), replacing a file with the same path. Notebooks must be Python notebooks."},
 		func(ctx context.Context, req *mcp.CallToolRequest, in writeFileInput) (*mcp.CallToolResult, any, error) {
@@ -222,16 +206,6 @@ func (t *tools) register(s *mcp.Server) {
 			return nil, v, err
 		})
 
-	mcp.AddTool(s, &mcp.Tool{Name: "read_artifact", Annotations: readOnly("Read an artifact"),
-		Description: fmt.Sprintf("A text artifact of a run (CSV, JSON, Markdown). The first %d KiB at most; binary files are described, not returned.", MaxText>>10)},
-		func(ctx context.Context, req *mcp.CallToolRequest, in artifactInput) (*mcp.CallToolResult, any, error) {
-			body, err := t.text(ctx, req, "/v1/spaces/"+seg(in.SpaceID)+"/runs/"+seg(in.RunID)+"/artifacts/"+filePath(in.Path))
-			if err != nil {
-				return nil, nil, err
-			}
-			return textResult(body, false), nil, nil
-		})
-
 	mcp.AddTool(s, &mcp.Tool{Name: "list_functions", Annotations: readOnly("List functions"),
 		Description: "The space's published functions: notebooks callable with an input and an output contract."},
 		func(ctx context.Context, req *mcp.CallToolRequest, in spaceInput) (*mcp.CallToolResult, any, error) {
@@ -272,6 +246,7 @@ func (t *tools) register(s *mcp.Server) {
 			return nil, out, err
 		})
 
+	t.registerFiles(s)
 	t.registerSessions(s)
 }
 
@@ -307,7 +282,7 @@ func (t *tools) waitResult(ctx context.Context, req *mcp.CallToolRequest, spaceI
 
 // upload writes one file, creating its folder.
 func (t *tools) upload(ctx context.Context, req *mcp.CallToolRequest, spaceID, p string, content []byte) (any, error) {
-	who, err := t.who(req)
+	who, err := t.who(ctx, req)
 	if err != nil {
 		return nil, err
 	}
@@ -344,13 +319,4 @@ func (t *tools) upload(ctx context.Context, req *mcp.CallToolRequest, spaceID, p
 		return nil, err
 	}
 	return v, nil
-}
-
-// textResult returns a file's text, or a note when it isn't text.
-func textResult(body string, _ bool) *mcp.CallToolResult {
-	if !utf8.ValidString(body) {
-		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{
-			Text: fmt.Sprintf("[a binary file of %d bytes: not shown]", len(body))}}}
-	}
-	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: cut(body, MaxText, false)}}}
 }

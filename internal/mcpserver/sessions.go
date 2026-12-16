@@ -135,7 +135,7 @@ func (t *tools) registerSessions(s *mcp.Server) {
 
 // connect opens the session's channel as the caller.
 func (t *tools) connect(ctx context.Context, req *mcp.CallToolRequest, spaceID, sessionID string) (*apiclient.Kernel, error) {
-	who, err := t.who(req)
+	who, err := t.who(ctx, req)
 	if err != nil {
 		return nil, err
 	}
