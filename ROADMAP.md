@@ -87,6 +87,10 @@ For a backend that runs notebooks on its users' behalf: it creates its users' sp
 - **Custom packages on Kubernetes:** builds through the egress gateway, sets copied into each Pod ([use/packages.md](docs/use/packages.md#on-kubernetes)).
 
 ## Next
+- **Scheduled runs.** Run a notebook or a published function on a cron schedule, as the user who made it, with each fire recorded.
+- **Editing files in place, for agents.** MCP `edit_file` replaces one exact piece of text (refused unless it occurs once) and returns a small diff, with a notebook's cell addressed by index; `read_file` takes a line range. Today `write_file` sends the whole file, which costs an agent tokens on a large notebook and can drop text by mistake.
+- **Files a cell writes come back with its result.** Each `run_cell` gets a fresh output folder; the files left there are returned with the cell's output (text inline up to a size, others as session files to read), as a run's artifacts are. Today a file a cell makes is only found if the agent goes looking for it.
+- **Limits in the tools' own descriptions.** `run_cell` and `run_notebook` say the time limit, memory, the wait cap and that there is no network, so an agent plans around them without calling `nbsandbox_runtime` first; a cell that outlives the wait comes back as a result with a status, not an error.
 - **Authentication against Entra ID, end to end.** Keycloak is tested end to end (tokens, scopes, audience, token exchange); Entra ID is unit-tested against a local issuer and documented, and needs the same end-to-end test with a real tenant.
 - **Sandboxes on real clusters.** Run the suite under GKE Sandbox (gVisor) and AKS Pod Sandboxing (Kata), and add a GKE Terraform example beside the AKS one. `nbsandbox-report check` makes each one a deploy, a check and a teardown.
 
@@ -101,9 +105,8 @@ For a backend that runs notebooks on its users' behalf: it creates its users' sp
 | Other notebook languages | R first, then Julia if asked for. One runner image per language, chosen from the notebook's kernel against an allow-list (smaller and patched separately, rather than one image with every language): the language's kernel, parameter injection (papermill supports R and Julia), a `nbsandbox.output()` equivalent writing the same status file, its package list for the missing-import check, and editor highlighting. Until then, non-Python notebooks are refused | runner images, runs, web UI |
 | Distributed runs | One run over several machines: an orchestrator and workers on the run's private network, each reading its share of the data; DuckDB per worker first, a distributed engine (DataFusion with Ballista, or Daft on Ray) when a workload needs one ([plan](docs/project/plan-data-access.md#distributed-mode)) | isolation, runs, Helm |
 | Injected credentials | A connection's raw credential given to the notebook's own code, for clients that need it themselves (an SDK that signs requests or runs its own OAuth flow, a database driver in the notebook), redacted from logs, outputs and results, with the run's network open to that endpoint only, through the gateway ([plan](docs/project/plan-data-access.md#two-modes-mediated-and-injected)). Waits for a client that needs it | runs, runner image, gateway |
-| Iceberg and Azure Blob | Iceberg tables and their catalogs, and Azure Blob Storage, read like the other sources | fetcher |
+| Iceberg | Iceberg tables and their catalogs, read like the other sources | fetcher |
 | Writes to external sources | Results written back to a database or object store, through the same connections; today a run writes artifacts | fetcher, runs |
-| Scheduled runs | Run a notebook on a schedule with fixed parameters | runs |
 | Filesystem quotas | Quotas enforced by the filesystem, not just checked every few seconds | host setup, spaces |
 | Firecracker backend | Same `Backend` interface; must pass `internal/isolation/backendtest` | isolation |
 
