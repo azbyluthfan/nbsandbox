@@ -45,6 +45,7 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 - **A connection can't reference nbsandbox's own Kubernetes Secrets.** A referenced Secret (`name#key`) was only checked for existing, so a connection could name another connection's stored secret or a live run's fetcher configuration and have its own fetcher send the value on. References to `nbsandbox-conn-…`, `nbsandbox-fetch-…` and Secrets labelled as nbsandbox's are refused when a connection is saved, and checked again when a run mounts one (so a connection saved earlier is refused at its next run).
 - **Write records survive a long fetcher line.** A fetcher output line over nbsandboxd's limit (a notebook could cause one with a long HTTP path) stopped the reading of later write records, so writes went unrecorded; long lines are now read in pieces, and the fetcher shortens its request log lines.
 - **The web UI with OIDC sign-in starts without users.yaml,** as the settings check already allowed; the Helm chart (which mounts users.yaml only for basic auth) failed to start with `ui.enabled: true` and `ui.auth: oidc`.
+- **`nbsandbox.emit()` raised in an interactive session** ("this notebook returns one value"): a session has no contract to fix the output mode. It now shows its items under the cell, as `output()` does ([use/sessions.md](docs/use/sessions.md#notebooks-written-for-runs)).
 
 ### Not yet
 

@@ -71,6 +71,19 @@ class NbsandboxModuleTest(unittest.TestCase):
             nbsandbox.emit(1)
         self.assertEqual(len(self.events()), 4)
 
+    def test_emit_and_output_in_a_session(self):
+        # A session sets no output mode: both functions work and show what they record.
+        with mock.patch.dict(os.environ, {"NBSANDBOX_SESSION": "1"}), \
+                mock.patch("builtins.print") as shown:
+            os.environ.pop("NBSANDBOX_OUTPUT_MODE", None)
+            nbsandbox.emit({"n": 1}, total=2)
+            nbsandbox.output({"done": True})
+        self.assertEqual(self.events(), [{"kind": "item", "item": {"n": 1}, "total": 2}])
+        self.assertEqual(self.written(), {"done": True})
+        printed = "\n".join(str(c.args[0]) for c in shown.call_args_list)
+        self.assertIn("[nbsandbox.emit", printed)
+        self.assertIn("[nbsandbox.output", printed)
+
     def test_emit_is_paced(self):
         with mock.patch.dict(os.environ, {"NBSANDBOX_OUTPUT_MODE": "stream"}):
             import time
