@@ -56,6 +56,16 @@ export function timeAgo(iso) {
   return new Date(iso).toLocaleDateString();
 }
 
+/** How long until a future time, roughly: "in 5 minutes", "in 3 days". */
+export function timeUntil(iso) {
+  const s = (new Date(iso).getTime() - Date.now()) / 1000;
+  if (!(s > 60)) return "within a minute";
+  const unit = (n, word) => `in ${n} ${word}${n === 1 ? "" : "s"}`;
+  if (s < 3600) return unit(Math.round(s / 60), "minute");
+  if (s < 2 * 86400) return unit(Math.round(s / 3600), "hour");
+  return unit(Math.round(s / 86400), "day");
+}
+
 export function badge(status) {
   return el("span", { class: `badge ${status}` }, status.replace("_", " "));
 }

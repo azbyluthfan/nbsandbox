@@ -22,6 +22,8 @@ Keep the `id`: every other call uses it (`SPACE=6f1c…` below).
 
 **For automation:** `members` grants roles in the same call (`[{"principal": "bob", "role": "write"}]`), so the space never exists without them ([use/sharing.md](../use/sharing.md)). An `Idempotency-Key` header makes a retry safe: the same key and body within `runs.idempotency_window` (24 hours) return the space the first request created, with `200`; another body with that key is `422`.
 
+**Let it expire:** `expires_after` (`"72h"`, `"90m"`, or a number of seconds; 1 hour to `spaces.max_expiry`) has nbsandbox delete the space once it has gone unused that long. Every view of the space then has `expires_after` and `expires_at`; both are `null` for a space that never expires. Without it the space gets `spaces.default_expiry` (none by default). The guide, with what counts as use: [use/spaces-and-files.md](../use/spaces-and-files.md#expiry).
+
 **Upload files:** one request takes any number of parts named `file`. It is all or nothing: if one part is refused, nothing is stored. `?folder=` puts them in a folder (created if missing).
 
 ```bash
@@ -92,6 +94,24 @@ The run's log ends with a line for each of these cases, so nothing is lost silen
 | Delete a file | `DELETE …/files/{path}` | `204`. |
 | Delete a folder | `DELETE …/files/{path}` | An empty folder only; add `?recursive=true` for a folder and everything in it. `409` if not empty without it. |
 | Download | `GET …/files/{path}` | Always sent as an attachment. `If-None-Match` with the version gives `304` when it hasn't changed. |
+
+## 5. Change a space
+
+`PATCH /v1/spaces/$SPACE` (owners) takes `name`, `expires_after` or both:
+
+```bash
+nb -X PATCH -H 'Content-Type: application/json' -d '{"expires_after": "720h"}' "$NBSANDBOX_URL/v1/spaces/$SPACE"
+nb -X PATCH -H 'Content-Type: application/json' -d '{"expires_after": null}' "$NBSANDBOX_URL/v1/spaces/$SPACE"   # never expires
+```
+
+| Answer | Meaning |
+|---|---|
+| `200` | Changed: the space as it is now. A new expiry counts from now. |
+| `400 bad_request` | Neither field given; a name too long; `expires_after` not a duration, under 1 hour or over `spaces.max_expiry`; or `null`/`0` while the operator sets `spaces.default_expiry` (every space must expire then). |
+| `403 forbidden` | Your role in the space is below `owner`. |
+| `404` | No such space, or you have no role in it. |
+
+`DELETE /v1/spaces/$SPACE` (owners) deletes the space with everything in it (`204`); `409` while a run is queued or running in it. Its open sessions are ended first.
 
 ## 10. Share a space
 

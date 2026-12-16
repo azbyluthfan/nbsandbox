@@ -111,6 +111,7 @@ func run(ctx context.Context, args []string, opt serveOptions) error {
 	spaceSvc, err := spaces.New(spaces.Config{
 		DataDir: cfg.DataDir, MaxFile: int64(cfg.Uploads.MaxFile), MaxSpace: int64(cfg.Uploads.MaxSpace),
 		MaxSpaces: cfg.Quotas.MaxSpaces, Owners: owners, IdempotencyWindow: cfg.Runs.IdempotencyWindow,
+		DefaultExpiry: cfg.Spaces.DefaultExpiry, MaxExpiry: cfg.Spaces.MaxExpiry, MinExpiry: cfg.Spaces.MinExpiry,
 	}, db, blobs, logger)
 	if err != nil {
 		return err
@@ -201,6 +202,7 @@ func run(ctx context.Context, args []string, opt serveOptions) error {
 	// fetchers are recorded there too.
 	recorder := audit.New(audit.Config{Enabled: cfg.Audit.Enabled, Retention: cfg.Audit.Retention, Downloads: cfg.Audit.Downloads},
 		db, logger, metrics.AuditFailures)
+	runDeps.Audit = recorder // the spaces the cleanup deletes because they expired
 	if conns != nil {
 		conns.SetAudit(recorder)
 		runDeps.Data = conns

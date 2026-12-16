@@ -11,7 +11,8 @@ It's a thin layer over the [REST API](overview.md): every tool is one or two API
 | Tool | What it does |
 |---|---|
 | `nbsandbox_runtime` | Python version, installed packages and per-run limits; it names the libraries for building decks, Word documents, workbooks and PDFs, to write to the artifacts folder ([use/results.md](../use/results.md#building-documents)) (runs have no network: a package not listed can't be installed in a run; with custom packages on, the space's `requirements.txt` adds packages: [use/packages.md](../use/packages.md)) |
-| `list_spaces`, `create_space` | the user's spaces, and those shared with them (with their role) |
+| `list_spaces`, `create_space` | the user's spaces, and those shared with them (with their role and expiry); `create_space` takes `expires_after` (`"24h"`), so a space made for one conversation is deleted once it has gone unused that long ([use/spaces-and-files.md](../use/spaces-and-files.md#expiry)) |
+| `delete_space` | delete a space with everything in it (owners); refused while a run is queued or running in it |
 | `list_files`, `read_file`, `write_file` | the space's files. `read_file` returns a text file (up to 64 KiB; `start_line` and `end_line` for a part of it) with a note saying which lines of how many and the file's version, and a binary file as content ([files](#binary-files)). `write_file` writes text (a notebook as nbformat 4 JSON, a CSV), creating folders |
 | `edit_file` | change one piece of a text file in place: `old_text` becomes `new_text`, refused unless `old_text` occurs exactly once (the answer says how often it does). In a notebook, `cell` (its index, from 0) with `new_source` replaces that cell's source, or with `old_text` and `new_text` edits within it; the rest of the notebook stays byte for byte. Written only if nobody changed the file since it was read (a conditional write, `If-Match`); returns a unified diff |
 | `run_notebook` | run a notebook, or a Python script (`.py`: [use/runs.md](../use/runs.md#python-scripts)), with parameters (optionally `read_only`, and in a space `environment` whose connections it reads: [connect/overview.md](../connect/overview.md)) and wait for its result, up to `wait_seconds` (default 120, at most 600); a run still going then is returned with `finished: false`, not as an error |
@@ -27,7 +28,7 @@ It's a thin layer over the [REST API](overview.md): every tool is one or two API
 | `complete_code` | completions from the session's live objects (a DataFrame's columns after `df["`) |
 | `interrupt_session`, `end_session` | stop the running cell; end the session (its kernel stops; a read-write session's files are written to the space first) |
 
-Tools are marked read-only, or as making changes (`write_file`, `edit_file`, `cancel_run` and `end_session` as destructive), so clients can ask before the ones that change things. Long texts are cut with a note saying how much was left out.
+Tools are marked read-only, or as making changes (`write_file`, `edit_file`, `cancel_run`, `end_session` and `delete_space` as destructive), so clients can ask before the ones that change things. Long texts are cut with a note saying how much was left out.
 
 ### Limits in the tools' descriptions
 
@@ -92,7 +93,7 @@ With OIDC, the agent's token needs the scopes of the tools it uses:
 | Scope | For |
 |---|---|
 | `nbsandbox.read` | every listing and read, results and logs, `list_sessions`, `list_schedules`, `list_schedule_fires` |
-| `nbsandbox.spaces.write` | `create_space` |
+| `nbsandbox.spaces.write` | `create_space`, `delete_space` |
 | `nbsandbox.files.write` | `write_file`, `edit_file` |
 | `nbsandbox.runs` | `run_notebook`, `cancel_run` |
 | `nbsandbox.sessions` | the session tools (`open_session`, `run_cell`, `run_command`, `complete_code`, `interrupt_session`, `end_session`) |
@@ -103,4 +104,5 @@ A token with only `nbsandbox.read` and `nbsandbox.functions.invoke` gives an age
 ## Notes
 
 - **The sandbox applies to what the agent runs.** Notebooks, cells and commands run with the same isolation as any run: no network, the run's limits, its own copy of the space. Files a run or a read-write session writes in `/space` are written back to the space (unless `read_only`), so an agent can change a space's files through them as well as through `write_file` and `edit_file`; give it its own space.
+- **An app with conversations:** give each conversation its own space, with an expiry, and delete it when the conversation closes: [use/agent-apps.md](../use/agent-apps.md).
 - **gRPC:** the MCP server uses the REST API. The gRPC services offer the same operations for programs that prefer them ([overview.md](overview.md)).

@@ -590,6 +590,47 @@ func TestSchedulesSettings(t *testing.T) {
 	}
 }
 
+func TestSpacesSettings(t *testing.T) {
+	d := Default().Spaces
+	if d.DefaultExpiry != 0 || d.MaxExpiry != 8760*time.Hour || d.MinExpiry != time.Hour {
+		t.Fatalf("defaults %+v", d)
+	}
+	s, err := Load(writeFile(t, "spaces:\n  default_expiry: 72h\n  max_expiry: 720h\n"), noEnv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sp := s.Spaces; sp.DefaultExpiry != 72*time.Hour || sp.MaxExpiry != 720*time.Hour {
+		t.Fatalf("from file %+v", sp)
+	}
+	s, err = Load("", envOf(map[string]string{
+		"NBSANDBOX_SPACES_DEFAULT_EXPIRY": "2h",
+		"NBSANDBOX_SPACES_MAX_EXPIRY":     "24h",
+		"NBSANDBOX_SPACES_MIN_EXPIRY":     "5s",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sp := s.Spaces; sp.DefaultExpiry != 2*time.Hour || sp.MaxExpiry != 24*time.Hour || sp.MinExpiry != 5*time.Second {
+		t.Fatalf("from env %+v", sp)
+	}
+	// min_expiry is no settings-file key.
+	if _, err := Load(writeFile(t, "spaces:\n  min_expiry: 1s\n"), noEnv); err == nil {
+		t.Error("spaces.min_expiry accepted in the settings file")
+	}
+	for _, env := range []map[string]string{
+		{"NBSANDBOX_SPACES_MAX_EXPIRY": "30m"},                                           // under the shortest
+		{"NBSANDBOX_SPACES_DEFAULT_EXPIRY": "30m"},                                       // under the shortest
+		{"NBSANDBOX_SPACES_DEFAULT_EXPIRY": "48h", "NBSANDBOX_SPACES_MAX_EXPIRY": "24h"}, // over the cap
+		{"NBSANDBOX_SPACES_DEFAULT_EXPIRY": "-1h"},
+		{"NBSANDBOX_SPACES_MIN_EXPIRY": "0s"},
+		{"NBSANDBOX_SPACES_MAX_EXPIRY": "soon"},
+	} {
+		if _, err := Load("", envOf(env)); err == nil {
+			t.Errorf("%v accepted", env)
+		}
+	}
+}
+
 // users.yaml is read for basic auth and the web UI's own sign-in, never for
 // a UI signing in with OIDC (the Helm chart doesn't mount it then).
 func TestNeedsUsers(t *testing.T) {

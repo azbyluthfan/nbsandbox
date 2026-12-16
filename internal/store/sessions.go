@@ -123,6 +123,10 @@ func (db *DB) OpenSession(ctx context.Context, s Session, perUser int) (Session,
 	if err := insertCredentials(ctx, tx, s.ID, s.Credentials, s.CreatedAt); err != nil {
 		return Session{}, false, err
 	}
+	// A session opening is activity in an expiring space.
+	if err := touchSpaceTx(ctx, tx, s.SpaceID, s.CreatedAt); err != nil {
+		return Session{}, false, err
+	}
 	if err := db.notifyTx(ctx, tx, ChanSessions, s.ID); err != nil {
 		return Session{}, false, err
 	}
@@ -192,19 +196,22 @@ func (db *DB) MarkSessionReady(ctx context.Context, id string) (bool, error) {
 }
 
 // EndSession ends an open session. It reports whether this call ended it
-// (false: it had already ended, or doesn't exist).
+// (false: it had already ended, or doesn't exist). Its end is activity in
+// an expiring space: the space's expiry is counted from then.
 func (db *DB) EndSession(ctx context.Context, id, reason, by string, at time.Time) (bool, error) {
-	res, err := db.w.ExecContext(ctx, `UPDATE sessions SET status = 'ended', ended_at = ?, end_reason = ?, ended_by = ?
-		WHERE id = ? AND status <> 'ended'`, at.UnixMilli(), reason, by, id)
-	if err != nil {
+	var spaceID string
+	err := db.w.QueryRowContext(ctx, `UPDATE sessions SET status = 'ended', ended_at = ?, end_reason = ?, ended_by = ?
+		WHERE id = ? AND status <> 'ended' RETURNING space_id`, at.UnixMilli(), reason, by, id).Scan(&spaceID)
+	ended := err == nil
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return false, err
 	}
-	n, err := res.RowsAffected()
-	if err == nil {
-		// Its per-run credentials go with it (the cleanup sweep catches a failure).
-		_, _ = db.w.ExecContext(ctx, "DELETE FROM run_credentials WHERE subject = ?", id)
+	// Its per-run credentials go with it (the cleanup sweep catches a failure).
+	_, _ = db.w.ExecContext(ctx, "DELETE FROM run_credentials WHERE subject = ?", id)
+	if ended {
+		_, _ = db.TouchSpace(ctx, spaceID, at)
 	}
-	return n == 1, err
+	return ended, nil
 }
 
 // GetSession returns a session, open or ended; ErrNotFound if none.

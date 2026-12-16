@@ -25,6 +25,7 @@
 #   sessions: NBSANDBOX_SESSIONS_ENABLED, NBSANDBOX_SESSIONS_IDLE, NBSANDBOX_SESSIONS_MAX,
 #             NBSANDBOX_SESSIONS_PER_USER, NBSANDBOX_SESSIONS_PER_WORKER, NBSANDBOX_SESSIONS_SECRET,
 #             NBSANDBOX_SESSIONS_LISTEN, NBSANDBOX_SESSIONS_ADDRESS
+#   spaces:   NBSANDBOX_SPACES_DEFAULT_EXPIRY, NBSANDBOX_SPACES_MAX_EXPIRY
 #   schedules: NBSANDBOX_SCHEDULES_ENABLED, NBSANDBOX_SCHEDULES_MIN_INTERVAL,
 #             NBSANDBOX_SCHEDULES_MAX_PER_SPACE, NBSANDBOX_SCHEDULES_MAX_PER_CREATOR
 #   connections: NBSANDBOX_CONNECTIONS_ENABLED, NBSANDBOX_CONNECTIONS_ALLOWED,
@@ -136,6 +137,15 @@ runs:
   idempotency_window: 24h           # how long an Idempotency-Key returns the original run
   cleanup_every: 1h                 # how often finished runs, events and keys past retention are removed
   lease: 30s                        # a worker's hold on a run; a run whose worker went away is taken over after this
+
+# Expiring spaces (docs/use/spaces-and-files.md#expiry): a space with an expiry
+# is deleted once it has gone unused that long (checked every runs.cleanup_every).
+# A space in use, or with a schedule that is on or a published function, never is.
+spaces:
+  default_expiry: 0s                # NBSANDBOX_SPACES_DEFAULT_EXPIRY: the expiry of a space created without
+                                    # expires_after; 0s: none. Set, every new space expires (callers may pick
+                                    # another expiry, not none). 1h to max_expiry
+  max_expiry: 8760h                 # NBSANDBOX_SPACES_MAX_EXPIRY: the longest expiry a caller may pick (a year)
 
 # Publishing notebooks as functions (docs/api/functions.md).
 functions:

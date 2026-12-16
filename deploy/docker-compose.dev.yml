@@ -110,6 +110,9 @@ services:
       # 2 s ("" = the settings file's; the poll is a test-only knob).
       NBSANDBOX_SCHEDULES_MIN_INTERVAL: ${NBSANDBOX_SCHEDULES_MIN_INTERVAL:-}
       NBSANDBOX_SCHEDULES_POLL: ${NBSANDBOX_SCHEDULES_POLL:-}
+      # Expiring spaces: make test-expiry allows expiries of seconds (a
+      # test-only knob; "" = 1h).
+      NBSANDBOX_SPACES_MIN_EXPIRY: ${NBSANDBOX_SPACES_MIN_EXPIRY:-}
       # Local web UI, without sign-in. Inside the container it must listen on
       # all interfaces; the port below is published to 127.0.0.1 on the host
       # only, which is what makes no sign-in acceptable here.

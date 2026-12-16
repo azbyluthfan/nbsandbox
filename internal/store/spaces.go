@@ -20,19 +20,46 @@ var ErrBadCursor = errors.New("invalid cursor")
 // GetSpace returns the space only if owner owns it. A space owned by someone
 // else is reported as ErrNotFound, exactly like a missing one.
 func (db *DB) GetSpace(ctx context.Context, owner, id string) (Space, error) {
-	var sp Space
-	var created, updated int64
+	var sc spaceScan
 	err := db.r.QueryRowContext(ctx,
-		"SELECT id, owner, name, created_at, updated_at FROM spaces WHERE id = ? AND owner = ?", id, owner).
-		Scan(&sp.ID, &sp.Owner, &sp.Name, &created, &updated)
+		"SELECT "+spaceCols("")+" FROM spaces WHERE id = ? AND owner = ?", id, owner).Scan(sc.dest(false)...)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Space{}, ErrNotFound
 	}
 	if err != nil {
 		return Space{}, err
 	}
-	sp.CreatedAt, sp.UpdatedAt = time.UnixMilli(created), time.UnixMilli(updated)
-	return sp, nil
+	return sc.space(), nil
+}
+
+// spaceCols are the columns spaceScan reads, each prefixed with p.
+func spaceCols(p string) string {
+	return p + "id, " + p + "owner, " + p + "name, " + p + "created_at, " + p + "updated_at, " + p + "expires_after, " + p + "expires_at"
+}
+
+// spaceScan is one row of spaceCols (and the role, where asked for).
+type spaceScan struct {
+	sp                    Space
+	created, updated, ttl int64
+	expires               sql.NullInt64
+}
+
+func (sc *spaceScan) dest(withRole bool) []any {
+	d := []any{&sc.sp.ID, &sc.sp.Owner, &sc.sp.Name, &sc.created, &sc.updated, &sc.ttl, &sc.expires}
+	if withRole {
+		d = append(d, &sc.sp.Role)
+	}
+	return d
+}
+
+func (sc *spaceScan) space() Space {
+	sp := sc.sp
+	sp.CreatedAt, sp.UpdatedAt = time.UnixMilli(sc.created), time.UnixMilli(sc.updated)
+	sp.ExpiresAfter = time.Duration(sc.ttl) * time.Millisecond
+	if sc.expires.Valid {
+		sp.ExpiresAt = time.UnixMilli(sc.expires.Int64)
+	}
+	return sp
 }
 
 // Roles in a space, lowest first.
@@ -49,21 +76,19 @@ const roleOf = "CASE WHEN s.owner = ? THEN 'owner' ELSE m.role END"
 // SpaceAccess returns the space and caller's role in it; ErrNotFound if it
 // is missing or caller has no role (the two look the same).
 func (db *DB) SpaceAccess(ctx context.Context, caller, id string) (Space, error) {
-	var sp Space
-	var created, updated int64
+	var sc spaceScan
 	err := db.r.QueryRowContext(ctx, `
-		SELECT s.id, s.owner, s.name, s.created_at, s.updated_at, `+roleOf+`
+		SELECT `+spaceCols("s.")+`, `+roleOf+`
 		FROM spaces s LEFT JOIN space_members m ON m.space_id = s.id AND m.principal = ?
 		WHERE s.id = ? AND (s.owner = ? OR m.principal IS NOT NULL)`, caller, caller, id, caller).
-		Scan(&sp.ID, &sp.Owner, &sp.Name, &created, &updated, &sp.Role)
+		Scan(sc.dest(true)...)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Space{}, ErrNotFound
 	}
 	if err != nil {
 		return Space{}, err
 	}
-	sp.CreatedAt, sp.UpdatedAt = time.UnixMilli(created), time.UnixMilli(updated)
-	return sp, nil
+	return sc.space(), nil
 }
 
 // Member is a role a space grants.
@@ -159,7 +184,7 @@ type SpacePage struct {
 // only those where it is that role), newest first, with stable cursor
 // paging; each with caller's role.
 func (db *DB) ListSpaces(ctx context.Context, caller, role, cursor string, limit int) (SpacePage, error) {
-	q := `SELECT s.id, s.owner, s.name, s.created_at, s.updated_at, ` + roleOf + `
+	q := `SELECT ` + spaceCols("s.") + `, ` + roleOf + `
 		FROM spaces s LEFT JOIN space_members m ON m.space_id = s.id AND m.principal = ?
 		WHERE (s.owner = ? OR m.principal IS NOT NULL)`
 	args := []any{caller, caller, caller}
@@ -180,7 +205,7 @@ func (db *DB) ListAllSpaces(ctx context.Context, owner, cursor string, limit int
 }
 
 func (db *DB) listSpaces(ctx context.Context, owner *string, cursor string, limit int) (SpacePage, error) {
-	q := "SELECT id, owner, name, created_at, updated_at FROM spaces WHERE TRUE"
+	q := "SELECT " + spaceCols("") + " FROM spaces WHERE TRUE"
 	var args []any
 	if owner != nil {
 		q += " AND owner = ?"
@@ -189,8 +214,8 @@ func (db *DB) listSpaces(ctx context.Context, owner *string, cursor string, limi
 	return db.spacePage(ctx, q, "", args, cursor, limit, false)
 }
 
-// spacePage runs a space query (columns id, owner, name, created_at,
-// updated_at, and the role if withRole; col prefixes them in conditions)
+// spacePage runs a space query (spaceCols, and the role if withRole; col
+// prefixes them in conditions)
 // newest first, from cursor.
 func (db *DB) spacePage(ctx context.Context, q, col string, args []any, cursor string, limit int, withRole bool) (SpacePage, error) {
 	if cursor != "" {
@@ -211,17 +236,11 @@ func (db *DB) spacePage(ctx context.Context, q, col string, args []any, cursor s
 	defer func() { _ = rows.Close() }()
 	var page SpacePage
 	for rows.Next() {
-		var sp Space
-		var created, updated int64
-		dest := []any{&sp.ID, &sp.Owner, &sp.Name, &created, &updated}
-		if withRole {
-			dest = append(dest, &sp.Role)
-		}
-		if err := rows.Scan(dest...); err != nil {
+		var sc spaceScan
+		if err := rows.Scan(sc.dest(withRole)...); err != nil {
 			return SpacePage{}, err
 		}
-		sp.CreatedAt, sp.UpdatedAt = time.UnixMilli(created), time.UnixMilli(updated)
-		page.Items = append(page.Items, sp)
+		page.Items = append(page.Items, sc.space())
 	}
 	if err := rows.Err(); err != nil {
 		return SpacePage{}, err
@@ -375,8 +394,8 @@ func (db *DB) createSpace(ctx context.Context, sp Space, maxSpaces int, members 
 			return "", false, ErrSpaceLimit
 		}
 	}
-	if _, err := tx.ExecContext(ctx, "INSERT INTO spaces(id, owner, name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
-		sp.ID, sp.Owner, sp.Name, sp.CreatedAt.UnixMilli(), sp.UpdatedAt.UnixMilli()); err != nil {
+	if _, err := tx.ExecContext(ctx, "INSERT INTO spaces(id, owner, name, created_at, updated_at, expires_after, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+		sp.ID, sp.Owner, sp.Name, sp.CreatedAt.UnixMilli(), sp.UpdatedAt.UnixMilli(), sp.ExpiresAfter.Milliseconds(), expiresAt(sp)); err != nil {
 		return "", false, err
 	}
 	for _, m := range members {

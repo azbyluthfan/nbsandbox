@@ -10,9 +10,9 @@
 #   - Kubernetes (kind with Cilium) with the default runtime and with a
 #     gVisor RuntimeClass: the isolation report; the integration suite on
 #     kind with Calico;
-#   - scheduled runs and a space's own packages, end to end on the Docker
-#     dev stack (make test-schedules, test-packages; their cluster twins
-#     stay manual);
+#   - scheduled runs, a space's own packages and expiring spaces, end to
+#     end on the Docker dev stack (make test-schedules, test-packages,
+#     test-expiry; their cluster twins stay manual);
 #   - every fuzz target for a few minutes;
 #   - a security scan (govulncheck, Trivy on the four images, pip-audit on
 #     the runner's and the fetcher's packages), which reports
@@ -252,6 +252,9 @@ jobs:
       - name: A space's own packages end to end (builds reach PyPI)
         if: success() || failure()
         run: make test-packages TESTFLAGS=-v
+      - name: Expiring spaces end to end (about 2 minutes)
+        if: success() || failure()
+        run: make test-expiry TESTFLAGS=-v
       - name: Stack logs on failure
         if: failure()
         run: docker compose -f deploy/docker-compose.dev.yml logs --no-color | tail -300

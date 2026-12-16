@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	pb "github.com/azbyluthfan/nbsandbox/gen/nbsandbox/v1"
 )
@@ -33,7 +34,7 @@ func TestMembersRPC(t *testing.T) {
 	if err != nil || got.Msg.Role != "read" || got.Msg.Owner != "alice" {
 		t.Fatalf("bob's view: %v %v", got, err)
 	}
-	if _, err := bob.spaces.UpdateSpace(ctx, connect.NewRequest(&pb.UpdateSpaceRequest{SpaceId: sid, Name: "x"})); code(err) != connect.CodePermissionDenied {
+	if _, err := bob.spaces.UpdateSpace(ctx, connect.NewRequest(&pb.UpdateSpaceRequest{SpaceId: sid, Name: proto.String("x")})); code(err) != connect.CodePermissionDenied {
 		t.Fatalf("read renames: %v", err)
 	}
 	l, err := bob.spaces.ListSpaces(ctx, connect.NewRequest(&pb.ListSpacesRequest{Role: "read"}))

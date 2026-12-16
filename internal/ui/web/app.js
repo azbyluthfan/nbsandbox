@@ -22,7 +22,7 @@
 //   #/<user>/~compute            the workers
 
 import { Api, listUsers, ApiError, session, signOut } from "./api.js";
-import { el, clear, toast, formatBytes, timeAgo, badge, icon, fileIcon, menuButton } from "./dom.js";
+import { el, clear, toast, formatBytes, timeAgo, timeUntil, badge, icon, fileIcon, menuButton } from "./dom.js";
 import { kindOf, isScript } from "./viewers.js";
 import { showRun } from "./run.js";
 import { openFilePage } from "./filepage.js";
@@ -608,7 +608,9 @@ function showSpaces() {
       el("p", {}, "A space holds notebooks, data files and runs. Runs in one space can't see another's files.")),
     el("div", { class: "section" }, el("div", { class: "cards" },
       state.spaces.map((s) => el("button", { type: "button", class: "card space-card", onclick: () => go(state.user, s.id) },
-        el("span", { class: "title" }, icon("box"), s.name || s.id.slice(0, 8)),
+        el("span", { class: "title" }, icon("box"), s.name || s.id.slice(0, 8),
+          s.expires_at ? el("span", { class: "expiry-mark", title: `Deleted ${new Date(s.expires_at).toLocaleString()} if unused`,
+            "aria-label": "Expires if unused" }, icon("clock")) : null),
         el("span", { class: "muted" }, s.owner && s.owner !== state.user
           ? `shared by ${s.owner} · you can ${s.role === "read" ? "read" : s.role === "write" ? "read and write" : "manage it"}`
           : `created ${timeAgo(s.created_at)}`))),
@@ -786,6 +788,7 @@ function showOverview() {
       stat(files.length, "file", el("span", { class: "muted" }, `· ${formatBytes(bytes)}`)),
       stat(state.functions.length, "function"),
       active ? el("span", { class: "stat" }, badge("running"), `${active} active`) : null,
+      sp ? expiryStat(sp) : null,
     ),
   );
 
@@ -835,6 +838,29 @@ function showOverview() {
   page.append(el("section", { class: "section" },
     el("div", { class: "section-head" }, el("h2", {}, "Files"), el("span", { class: "muted" }, "top level")),
     filesTable("")));
+}
+
+// The space's expiry: when it is deleted unless used, the exact time on
+// hover; owners change or remove it.
+function expiryStat(sp) {
+  const owner = allows(roleHere(), "owner");
+  if (!sp.expires_at && !owner) return null;
+  const change = owner ? el("button", { type: "button", class: "link", onclick: () => changeExpiry(sp) }, sp.expires_at ? "Change" : "Set expiry") : null;
+  if (!sp.expires_at) return el("span", { class: "stat", title: "Deleted only when someone deletes it" }, icon("clock"), "Never expires", change);
+  return el("span", { class: "stat", title: `${new Date(sp.expires_at).toLocaleString()} (unused for ${sp.expires_after})` },
+    icon("clock"), `Expires ${timeUntil(sp.expires_at)} if unused`, change);
+}
+
+async function changeExpiry(sp) {
+  const v = prompt("Delete this space once it has gone unused for (e.g. 24h, 72h, 720h; empty for never):", sp.expires_after || "");
+  if (v === null) return;
+  try {
+    const updated = await state.api.updateSpace(sp.id, { expires_after: v.trim() ? v.trim() : null });
+    state.spaces = state.spaces.map((s) => (s.id === updated.id ? { ...s, ...updated } : s));
+    go(state.user, sp.id);
+  } catch (e) {
+    toast(e.message);
+  }
 }
 
 // A folder: breadcrumbs, what's in it, and actions.

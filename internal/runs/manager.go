@@ -11,12 +11,14 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"os"
 	"sort"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/azbyluthfan/nbsandbox/internal/audit"
 	"github.com/azbyluthfan/nbsandbox/internal/auth"
 	"github.com/azbyluthfan/nbsandbox/internal/connections"
 	"github.com/azbyluthfan/nbsandbox/internal/contract"
@@ -142,7 +144,10 @@ type Deps struct {
 	Data    DataAccess
 	Metrics *obs.Metrics
 	Log     *slog.Logger
-	Now     func() time.Time
+	// Audit records what the cleanup does on its own: the spaces it deletes
+	// because they expired (nil: not recorded).
+	Audit *audit.Recorder
+	Now   func() time.Time
 	// Available reports whether some worker can run notebooks now; nil: this
 	// process's own executor decides (Docker up, not shutting down).
 	Available func() bool
@@ -465,6 +470,7 @@ func (m *Manager) submit(ctx context.Context, owner, spaceID string, req SubmitR
 	}
 	if !replay {
 		m.ex.signal() // a local worker needn't wait for the notification
+		m.d.Spaces.Touch(ctx, spaceID)
 	}
 	if pkgs.Key != "" && !replay {
 		// The set may have failed while the run was being recorded: then
@@ -521,6 +527,8 @@ func (c *core) record(ctx context.Context, r store.Run, out Outcome, result Resu
 		c.logFor(r).Warn("run already had a terminal status; keeping it", "would_be", out.Status)
 		return false
 	}
+	// A run's end is use too: an expiring space's expiry counts from then.
+	c.d.Spaces.Touch(ctx, r.SpaceID)
 	return true
 }
 
@@ -670,10 +678,30 @@ func (m *Manager) RunRetention(ctx context.Context) {
 	if _, err := m.d.DB.DeleteEventsBefore(ctx, now.Add(-m.cfg.EventRetention)); err != nil {
 		m.d.Log.Warn("retention: status events", "error", err)
 	}
+	m.expireSpaces(ctx)
 	if n, err := m.d.Spaces.CollectGarbage(ctx, spaces.CleanupGrace); err != nil {
 		m.d.Log.Warn("retention: unreferenced file contents", "error", err)
 	} else if n > 0 {
 		m.d.Log.Info("retention: removed unreferenced file contents", "objects", n)
+	}
+}
+
+// expireSpaces deletes the spaces past their expiry (spaces.DeleteExpired),
+// each with a log line and an audit row: actor nbsandbox, via cleanup.
+// Their files' contents go with CollectGarbage, right after.
+func (m *Manager) expireSpaces(ctx context.Context) {
+	gone, err := m.d.Spaces.DeleteExpired(ctx)
+	if err != nil {
+		m.d.Log.Warn("retention: expired spaces", "error", err)
+		return
+	}
+	for _, sp := range gone {
+		m.d.Log.Info("retention: deleted an expired space", "space_id", sp.ID, "owner", sp.Owner,
+			"expires_after", spaces.FormatExpiry(sp.ExpiresAfter), "expired_at", sp.ExpiresAt.UTC())
+		actx := audit.WithNote(audit.WithVia(context.WithoutCancel(ctx), "cleanup"))
+		audit.SetDetail(actx, fmt.Sprintf("unused for %s (expires_after); owner %s", spaces.FormatExpiry(sp.ExpiresAfter), sp.Owner))
+		m.d.Audit.Record(actx, audit.Entry{Actor: audit.ActorSystem, Method: "system", Action: audit.ActionExpireSpace,
+			SpaceID: sp.ID, Target: sp.Name, Status: http.StatusNoContent})
 	}
 }
 

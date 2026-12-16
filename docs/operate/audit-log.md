@@ -3,7 +3,7 @@
 # The audit log
 
 nbsandboxd records who did what, when, and how it ended:
-- **every change:** spaces, files, folders, functions, invocations, runs, promoted artifacts, connections and a space's names, schedules (and every pause nbsandbox makes itself, by the actor `nbsandbox`: [schedules.md](schedules.md)), and a shared space's members (grants, changes, revocations, hand-overs);
+- **every change:** spaces, files, folders, functions, invocations, runs, promoted artifacts, connections and a space's names, schedules (and every pause nbsandbox makes itself, by the actor `nbsandbox`: [schedules.md](schedules.md)), a shared space's members (grants, changes, revocations, hand-overs), and every space the cleanup deletes because it expired (action `space.expired`, actor `nbsandbox`, via `cleanup`: [capacity.md](capacity.md#the-cleanup-and-expiring-spaces));
 - **every download:** files, and a run's notebook, HTML, artifacts and log (`audit.downloads`);
 - **every administrative operation,** reading the audit log included;
 - **web UI sign-ins and sign-outs.**

@@ -229,6 +229,13 @@ connections:
       limits: { memory: 256Mi }
     podLabels: {}
 
+# Expiring spaces (docs/use/spaces-and-files.md#expiry): a space with an
+# expiry is deleted once it has gone unused that long. One in use, or with a
+# schedule that is on or a published function, never is.
+spaces:
+  defaultExpiry: 0s         # the expiry of a space created without expires_after; 0s: none
+  maxExpiry: 8760h          # the longest expiry a caller may pick (a year)
+
 # Schedules: runs started at set times, as their creator (docs/use/schedules.md).
 # The API Pods fire them.
 schedules:
