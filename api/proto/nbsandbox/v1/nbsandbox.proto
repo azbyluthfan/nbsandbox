@@ -395,7 +395,7 @@ message DeleteFunctionResponse {}
 message PublishFunctionRequest {
   string space_id = 1;
   string name = 2;
-  string notebook = 3;
+  string notebook = 3; // a notebook (.ipynb) or a Python script (.py)
   repeated string files = 4;
   ContractSpec contract = 5; // instead of the notebook's
 }
@@ -496,7 +496,7 @@ message ListSchedulesResponse { repeated Schedule items = 1; }
 message CreateScheduleRequest {
   string space_id = 1;
   string name = 2;
-  string notebook = 3; // a notebook, or
+  string notebook = 3; // a notebook (.ipynb or a .py script), or
   string function = 4; // a function
   int32 version = 5;   // 0 = the latest at each fire
   google.protobuf.Value parameters = 6;
@@ -836,7 +836,7 @@ message RuntimeCompletions {
 }
 message CreateRunRequest {
   string space_id = 1;
-  string notebook = 2;
+  string notebook = 2; // a notebook (.ipynb) or a Python script (.py)
   google.protobuf.Value parameters = 3;
   bool read_only_space = 4;
   string idempotency_key = 5;

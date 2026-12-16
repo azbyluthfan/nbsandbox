@@ -1036,12 +1036,13 @@ paths:
               additionalProperties: false
               required: [notebook]
               properties:
-                notebook: { type: string }
+                notebook: { type: string, description: "Path of a notebook (.ipynb) or a Python script (.py) in the space" }
                 files: { type: array, items: { type: string }, description: Files and folders the notebook reads, at their paths in the space }
                 contract:
                   description: |
                     Used instead of the contract in the notebook's metadata
-                    (the notebook isn't changed). input: a JSON Schema;
+                    (the notebook isn't changed); a script has no metadata, so
+                    its contract is given here. input: a JSON Schema;
                     output: a JSON Schema (one value), or {"mode": "stream",
                     "item": <JSON Schema>}.
                   type: object
@@ -1554,7 +1555,13 @@ paths:
               additionalProperties: false
               required: [notebook]
               properties:
-                notebook: { type: string, description: Path of an .ipynb file in the space }
+                notebook:
+                  type: string
+                  description: |
+                    Path of a notebook (.ipynb) or a Python script (.py) in the
+                    space. A script runs as a notebook would: its parameters are
+                    globals set before it starts (nbsandbox.parameters() has
+                    them too), and a failure names the script's line.
                 parameters: { $ref: "#/components/schemas/Parameters" }
                 space:
                   type: string
@@ -2727,7 +2734,7 @@ components:
       additionalProperties: true
       description: "A schedule's target (a notebook, or a function), its parameters, environment and size, and when it fires"
       properties:
-        notebook: { type: string, description: "Path of an .ipynb file in the space, read at each fire" }
+        notebook: { type: string, description: "Path of a notebook (.ipynb) or a Python script (.py) in the space, read at each fire" }
         function: { type: string, description: A published function of the space }
         version: { type: integer, minimum: 0, description: "For a function: this version (0 or absent: the latest at each fire)" }
         parameters: { $ref: "#/components/schemas/Parameters" }
