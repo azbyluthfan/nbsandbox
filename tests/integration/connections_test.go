@@ -479,8 +479,8 @@ func getRunEnv(t *testing.T, sp, runID string) string {
 	return v.Environment
 }
 
-// assertNoReadLeftovers: no fetcher, run network or fetcher Secret outlives
-// its run.
+// assertNoReadLeftovers: no fetcher, its spill volume, run network or
+// fetcher Secret outlives its run.
 func assertNoReadLeftovers(t *testing.T) {
 	t.Helper()
 	deadline := time.Now().Add(60 * time.Second)
@@ -493,7 +493,9 @@ func assertNoReadLeftovers(t *testing.T) {
 		} else {
 			left = docker(t, "ps", "-aq", "--filter", "label=nbsandbox.fetcher") + docker(t, "network", "ls", "-q", "--filter", "label=nbsandbox.network") +
 				docker(t, "ps", "-aq", "--filter", "label=nbsandbox.session.fetcher") +
-				docker(t, "network", "ls", "-q", "--filter", "label=nbsandbox.session.network")
+				docker(t, "network", "ls", "-q", "--filter", "label=nbsandbox.session.network") +
+				docker(t, "volume", "ls", "-q", "--filter", "label=nbsandbox.fetcher") +
+				docker(t, "volume", "ls", "-q", "--filter", "label=nbsandbox.session.fetcher")
 		}
 		if left == "" {
 			return

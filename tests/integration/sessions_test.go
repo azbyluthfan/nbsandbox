@@ -254,7 +254,7 @@ func assertNoSessionContainer(t *testing.T, id string) {
 			if onKubernetes {
 				kubectl(t, "-n", "nbsandbox-runs", "delete", out, "--grace-period=0", "--force", "--ignore-not-found")
 			} else {
-				docker(t, "rm", "-f", out)
+				docker(t, "rm", "-fv", out)
 			}
 			return
 		}

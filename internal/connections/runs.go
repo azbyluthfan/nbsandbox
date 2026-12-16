@@ -118,6 +118,9 @@ type FetcherSettings struct {
 	GatewayKey       []byte
 	MemoryBytes      int64 // each fetcher's limits
 	NanoCPUs         int64
+	// SpillBytes bounds a SQL fetcher's spill on disk
+	// (connections.fetcher_spill; 0: none).
+	SpillBytes int64
 	// HTTPMemoryBytes and HTTPNanoCPUs are the limits of a fetcher whose
 	// run reads only HTTP APIs (connections.fetcher_http_memory, _cpus).
 	HTTPMemoryBytes, HTTPNanoCPUs int64
@@ -283,9 +286,9 @@ func (s *Service) Fetcher(ctx context.Context, runID, owner string, names map[st
 		return nil, nil
 	}
 	cfg.HTTPOnly = cfg.Vault == nil && !slices.ContainsFunc(cfg.Sources, func(src fetcherSource) bool { return src.Type != TypeHTTP })
-	mem, cpus := fs.MemoryBytes, fs.NanoCPUs
+	mem, cpus, spill := fs.MemoryBytes, fs.NanoCPUs, fs.SpillBytes
 	if cfg.HTTPOnly {
-		mem, cpus = fs.HTTPMemoryBytes, fs.HTTPNanoCPUs
+		mem, cpus, spill = fs.HTTPMemoryBytes, fs.HTTPNanoCPUs, 0 // no DuckDB: nothing spills
 	}
 	cfg.Token = randomToken()
 	cfg.Gateway.Address = fs.GatewayAddress
@@ -295,7 +298,7 @@ func (s *Service) Fetcher(ctx context.Context, runID, owner string, names map[st
 		return nil, err
 	}
 	return &isolation.Fetcher{Image: fs.Image, Config: b, Token: cfg.Token, Gateway: fs.GatewayContainer, Mounts: mounts, Hosts: hosts,
-		MemoryBytes: mem, NanoCPUs: cpus, VaultLogin: cfg.Vault != nil, ServiceAccount: fs.ServiceAccount,
+		MemoryBytes: mem, NanoCPUs: cpus, SpillBytes: spill, VaultLogin: cfg.Vault != nil, ServiceAccount: fs.ServiceAccount,
 		Credentials: perRunValues, HTTPOnly: cfg.HTTPOnly}, nil
 }
 

@@ -516,11 +516,16 @@ def connect(cfg):
         served.append({"name": name, "type": typ})
     _attaching.clear()
     # Under the container's limit, with room for Arrow buffers and Python:
-    # past it DuckDB spills to /tmp rather than being killed.
+    # past it DuckDB spills rather than being killed.
     mem = int(os.environ.get("NBSANDBOX_FETCHER_MEMORY", "0") or 0)
     if mem > 0:
         con.execute(f"SET memory_limit = '{mem * 3 // 4 // (1 << 20)}MiB'")
-        con.execute("SET temp_directory = '/tmp/duckdb'")
+        con.execute(f"SET temp_directory = {_lit(spill_directory())}")
+        spill = int(os.environ.get("NBSANDBOX_FETCHER_SPILL", "0") or 0)
+        if spill > 0 and os.environ.get("NBSANDBOX_FETCHER_SPILL_DIR"):
+            # A query that would spill more fails, saying so, rather
+            # than fill the disk.
+            con.execute(f"SET max_temp_directory_size = '{spill // (1 << 20)}MiB'")
     if s3_cas:
         # One setting for every S3 source: the system's CAs and theirs.
         # GLOBAL: unlike the others it is per connection, and each query
@@ -546,6 +551,18 @@ def connect(cfg):
     con.execute("SET enable_external_access = false")
     con.execute("SET lock_configuration = true")
     return con, served, apis
+
+
+def spill_directory():
+    """Where DuckDB spills: the fetcher's own folder on disk when it has one
+    (NBSANDBOX_FETCHER_SPILL_DIR, writable), else its /tmp, which is in
+    memory and so counts toward its limit."""
+    d = os.environ.get("NBSANDBOX_FETCHER_SPILL_DIR", "")
+    if d and os.path.isdir(d) and os.access(d, os.W_OK):
+        return os.path.join(d, "duckdb")
+    if d:
+        print(f"fetcher: the spill folder {d} isn't writable: spilling to /tmp", file=sys.stderr)
+    return "/tmp/duckdb"
 
 
 class _Auth(fl.ServerMiddlewareFactory):

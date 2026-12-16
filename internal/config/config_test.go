@@ -436,6 +436,23 @@ func TestConnectionsSettings(t *testing.T) {
 	}
 }
 
+// connections.fetcher_spill: 4GiB by default; 0 (in memory) or at least
+// 256MiB.
+func TestFetcherSpill(t *testing.T) {
+	if d := Default().Connections.FetcherSpill; d != 4*GiB {
+		t.Fatalf("default %s", d)
+	}
+	key := "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
+	for spill, ok := range map[Size]bool{0: true, 256 * MiB: true, 8 * GiB: true, 255 * MiB: false, 1: false} {
+		s := Default()
+		s.Connections.Enabled, s.Connections.Secrets.MasterKey, s.Connections.Gateway.Key = true, key, key
+		s.Connections.FetcherSpill = spill
+		if err := s.Validate(); (err == nil) != ok {
+			t.Errorf("%s: %v", spill, err)
+		}
+	}
+}
+
 // The repository's development keys are recognised, so nbsandboxd warns.
 func TestPublicDevKey(t *testing.T) {
 	for _, k := range []string{"ZGV2LW9ubHktbWFzdGVyLWtleS0wMTIzNDU2Nzg5YWI=", "ZGV2LW9ubHktZ2F0ZXdheS1rZXktMDEyMzQ1Njc4OWE="} {

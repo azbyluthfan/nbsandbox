@@ -68,6 +68,38 @@ func TestFetcherPod(t *testing.T) {
 	}
 }
 
+// The fetcher's spill: an emptyDir on disk with a size limit, and the
+// Pod's ephemeral storage to match; none without a bound.
+func TestFetcherSpill(t *testing.T) {
+	spec := fetcherSpec()
+	spec.Fetcher.SpillBytes = 4 << 30
+	p := buildFetcherPod(Config{Namespace: "runs"}, spec, runFetcher, "10.96.0.9:3128")
+	c := p.Spec.Containers[0]
+	var spill *corev1.EmptyDirVolumeSource
+	for _, v := range p.Spec.Volumes {
+		if v.Name == "spill" {
+			spill = v.EmptyDir
+		}
+	}
+	env := map[string]string{}
+	for _, e := range c.Env {
+		env[e.Name] = e.Value
+	}
+	disk := int64(4<<30 + 512<<20 + 64<<20)
+	if spill == nil || spill.Medium != corev1.StorageMediumDefault || spill.SizeLimit.Value() != 4<<30+512<<20 ||
+		!slices.ContainsFunc(c.VolumeMounts, func(m corev1.VolumeMount) bool { return m.Name == "spill" && m.MountPath == isolation.FetcherSpillDir }) ||
+		c.Resources.Limits.StorageEphemeral().Value() != disk || c.Resources.Requests.StorageEphemeral().Value() != disk ||
+		env["NBSANDBOX_FETCHER_SPILL"] != "4294967296" || env["NBSANDBOX_FETCHER_SPILL_DIR"] != "/spill" || env["NBSANDBOX_FETCHER_MEMORY"] == "" {
+		t.Fatalf("spill %+v resources %+v env %v", spill, c.Resources, env)
+	}
+	p = buildFetcherPod(Config{Namespace: "runs"}, fetcherSpec(), runFetcher, "10.96.0.9:3128")
+	c = p.Spec.Containers[0]
+	if _, ok := c.Resources.Limits[corev1.ResourceEphemeralStorage]; ok ||
+		slices.ContainsFunc(p.Spec.Volumes, func(v corev1.Volume) bool { return v.Name == "spill" }) {
+		t.Fatalf("no spill: %+v", p.Spec)
+	}
+}
+
 func TestFetcherPolicies(t *testing.T) {
 	spec := fetcherSpec()
 	ps := buildFetcherPolicies(Config{Namespace: "runs"}, spec, runFetcher)

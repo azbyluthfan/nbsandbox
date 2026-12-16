@@ -233,9 +233,12 @@ connections:
     key: ""                         # NBSANDBOX_GATEWAY_KEY: signs run tokens, the gateway's key too;
                                     # openssl rand -base64 32
   fetcher_image: nbsandbox-fetcher:dev  # NBSANDBOX_FETCHER_IMAGE: reads a run's sources (make fetcher-image)
-  fetcher_memory: 1GiB              # each fetcher's limits, beside its run's; about 120 MiB idle, 600 MiB for a large GROUP BY (docs/perf/fetchers.md);
-                                    # DuckDB spills past 3/4 of it into /tmp, which is in memory too
+  fetcher_memory: 1GiB              # each fetcher's limits, beside its run's; about 120 MiB idle, 640 MiB for a large GROUP BY, which spills at less (docs/perf/fetchers.md);
+                                    # DuckDB spills past 3/4 of it into fetcher_spill
   fetcher_cpus: 1
+  fetcher_spill: 4GiB               # each SQL fetcher's spill on disk, its own, removed with it; DuckDB fails a query
+                                    # that would spill more. Kubernetes: an emptyDir and ephemeral storage of about 1/8 more.
+                                    # 0: spill to /tmp, in memory
   fetcher_http_memory: 128MiB       # a fetcher whose run reads only HTTP APIs: no DuckDB, no Arrow Flight;
   fetcher_http_cpus: 0.25           # about 15-25 MiB used, 67 MiB/s over TLS at 0.25 CPU (docs/perf/fetchers.md)
   # Connections the operator defines for every space (docs/connect/per-run-credentials.md#9-the-operators-connections):

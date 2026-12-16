@@ -422,7 +422,7 @@ func removeRunContainers(t *testing.T, left []string) {
 			kubectl(t, "-n", "nbsandbox-runs", "delete", c, "--grace-period=0", "--force", "--ignore-not-found")
 			continue
 		}
-		docker(t, "rm", "-f", strings.Fields(c)[0]) // "name status"
+		docker(t, "rm", "-fv", strings.Fields(c)[0]) // "name status"; -v: a fetcher's spill volume too
 	}
 }
 

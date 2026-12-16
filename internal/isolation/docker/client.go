@@ -40,6 +40,8 @@ type Client interface {
 	ContainerInspect(ctx context.Context, id string) (ContainerState, error)
 	// ContainerUsage reads a container's resource use now (one reading).
 	ContainerUsage(ctx context.Context, id string) (isolation.Usage, error)
+	// ContainerRemove removes a container, running or not, with its
+	// anonymous volumes (a fetcher's spill).
 	ContainerRemove(ctx context.Context, id string) error
 	// ContainerList lists containers (running or not) carrying label.
 	ContainerList(ctx context.Context, label string) ([]ContainerSummary, error)
@@ -235,7 +237,7 @@ func (m *mobyClient) ContainerInspect(ctx context.Context, id string) (Container
 }
 
 func (m *mobyClient) ContainerRemove(ctx context.Context, id string) error {
-	_, err := m.c.ContainerRemove(ctx, id, client.ContainerRemoveOptions{Force: true})
+	_, err := m.c.ContainerRemove(ctx, id, client.ContainerRemoveOptions{Force: true, RemoveVolumes: true})
 	return err
 }
 
