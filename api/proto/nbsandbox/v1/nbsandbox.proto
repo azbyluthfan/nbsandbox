@@ -212,6 +212,9 @@ service AdminService {
   // Every open interactive session, and ending any of them.
   rpc AdminListSessions(AdminListSessionsRequest) returns (ListSessionsResponse);
   rpc AdminEndSession(AdminEndSessionRequest) returns (Session);
+  // Pauses any owner's schedule, by its ID (a creator who left: nbsandbox
+  // can't see the identity provider disable them).
+  rpc AdminPauseSchedule(AdminPauseScheduleRequest) returns (Schedule);
 }
 
 message AdminSpace {
@@ -274,6 +277,10 @@ message AdminListRunsResponse {
 }
 message AdminCancelRunRequest {
   string run_id = 1;
+  string reason = 2;
+}
+message AdminPauseScheduleRequest {
+  string schedule_id = 1;
   string reason = 2;
 }
 
@@ -423,6 +430,126 @@ message ConnectionCredential {
   google.protobuf.Timestamp expires_at = 2;
 }
 
+// ---------------------------------------------------------------- schedules
+
+// Runs started at set times: a notebook or a function, with its parameters,
+// by a cron expression in a time zone. Its runs act as who made it, checked
+// at each fire from nbsandbox's own records; a failed check pauses it
+// (docs/use/schedules.md). Changing, resuming and firing are its creator's;
+// pausing and deleting also an owner of the space.
+service ScheduleService {
+  rpc ListSchedules(ListSchedulesRequest) returns (ListSchedulesResponse);
+  rpc CreateSchedule(CreateScheduleRequest) returns (Schedule);
+  rpc GetSchedule(GetScheduleRequest) returns (Schedule);
+  // Changes the fields set in the request; naming a notebook or a function
+  // replaces the target.
+  rpc UpdateSchedule(UpdateScheduleRequest) returns (Schedule);
+  rpc DeleteSchedule(DeleteScheduleRequest) returns (DeleteScheduleResponse);
+  rpc PauseSchedule(PauseScheduleRequest) returns (Schedule);
+  rpc ResumeSchedule(ResumeScheduleRequest) returns (Schedule);
+  // Fires it now, as a test: the fire, whatever its outcome.
+  rpc FireSchedule(FireScheduleRequest) returns (ScheduleFire);
+  // Its fires, newest first.
+  rpc ListScheduleFires(ListScheduleFiresRequest) returns (ListScheduleFiresResponse);
+}
+
+message Schedule {
+  string id = 1;
+  string space_id = 2;
+  string name = 3;
+  string creator = 4; // its runs act as them
+  string notebook = 5;
+  string function = 6;
+  int32 version = 7; // 0 = the latest at each fire
+  google.protobuf.Value parameters = 8;
+  string environment = 9;
+  string size = 10;
+  string cron = 11;
+  string time_zone = 12;
+  string state = 13; // on | paused
+  SchedulePause paused = 14;
+  repeated google.protobuf.Timestamp next_fires = 15; // none while paused
+  ScheduleFire last_fire = 16;
+  google.protobuf.Timestamp created_at = 17;
+  google.protobuf.Timestamp updated_at = 18;
+}
+
+message SchedulePause {
+  string by = 1; // "nbsandbox" when a check at a fire failed
+  string reason = 2;
+  google.protobuf.Timestamp at = 3;
+}
+
+message ScheduleFire {
+  google.protobuf.Timestamp fire_time = 1;
+  bool manual = 2; // fired now, by fired_by
+  string fired_by = 3;
+  string outcome = 4; // pending | started | skipped | refused
+  string reason = 5;
+  string run_id = 6;
+  string run_status = 7; // its run's status now
+  google.protobuf.Timestamp decided_at = 8;
+}
+
+message ListSchedulesRequest { string space_id = 1; }
+message ListSchedulesResponse { repeated Schedule items = 1; }
+message CreateScheduleRequest {
+  string space_id = 1;
+  string name = 2;
+  string notebook = 3; // a notebook, or
+  string function = 4; // a function
+  int32 version = 5;   // 0 = the latest at each fire
+  google.protobuf.Value parameters = 6;
+  string environment = 7;
+  string size = 8;
+  string cron = 9;      // five fields
+  string time_zone = 10; // IANA ("": UTC)
+}
+message GetScheduleRequest {
+  string space_id = 1;
+  string name = 2;
+}
+message UpdateScheduleRequest {
+  string space_id = 1;
+  string name = 2;
+  optional string notebook = 3;
+  optional string function = 4;
+  optional int32 version = 5;
+  google.protobuf.Value parameters = 6;
+  optional string environment = 7;
+  optional string size = 8;
+  optional string cron = 9;
+  optional string time_zone = 10;
+}
+message DeleteScheduleRequest {
+  string space_id = 1;
+  string name = 2;
+}
+message DeleteScheduleResponse {}
+message PauseScheduleRequest {
+  string space_id = 1;
+  string name = 2;
+  string reason = 3;
+}
+message ResumeScheduleRequest {
+  string space_id = 1;
+  string name = 2;
+}
+message FireScheduleRequest {
+  string space_id = 1;
+  string name = 2;
+}
+message ListScheduleFiresRequest {
+  string space_id = 1;
+  string name = 2;
+  string cursor = 3;
+  int32 limit = 4;
+}
+message ListScheduleFiresResponse {
+  repeated ScheduleFire items = 1;
+  string next_cursor = 2;
+}
+
 // ---------------------------------------------------------------- runs
 
 service RunService {
@@ -497,6 +624,15 @@ message Run {
   string worker = 26; // the worker that holds or held it ("" before one took it)
   string owner = 27;  // who started it (a caller ID)
   string size = 28;   // its size, one of limits.sizes ("" without sizes)
+  // The schedule that started it, and the fire time it was for.
+  ScheduleRef schedule = 29;
+  google.protobuf.Timestamp fire_time = 30;
+}
+
+// A run's schedule: its ID, and its name while it exists.
+message ScheduleRef {
+  string id = 1;
+  string name = 2;
 }
 
 message DependencyWarning {
@@ -717,6 +853,7 @@ message ListRunsRequest {
   string cursor = 5;
   int32 limit = 6;
   string owner = 7; // only runs this caller ID started
+  string schedule = 8; // only runs this schedule (its name) started
 }
 message ListRunsResponse {
   repeated Run items = 1;

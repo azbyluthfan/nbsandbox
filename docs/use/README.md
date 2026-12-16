@@ -14,6 +14,7 @@ The examples use basic auth, as on a development or small private server. Where 
 - [Runs](runs.md): starting a run with parameters; what a run gets (limits, files, no network); its statuses; packages.
 - [Results and live logs](results.md): a finished run's result, outputs and rendered notebook; building documents (decks, Word, Excel, PDF) as artifacts; following the log as it is written.
 - [The web UI](web-ui.md): what the browser editor can do.
+- [Schedules](schedules.md): running a notebook or calling a function at set times, as yourself: cron and time zones, what happens when a fire is skipped, waits or is refused, and pausing.
 - [Interactive sessions](sessions.md): a notebook's live kernel, in the editor or through the API: read-write or read-only files, limits, usage.
 - [Sharing a space](sharing.md): roles (read, write, owner), what sharing trusts, and each member reading data with their own connections.
 - [A space's own packages](packages.md): adding Python packages with a requirements.txt, how the package set is built, and the operator's settings.

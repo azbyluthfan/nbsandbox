@@ -36,6 +36,8 @@ const (
 	AdminServiceName = "nbsandbox.v1.AdminService"
 	// FunctionServiceName is the fully-qualified name of the FunctionService service.
 	FunctionServiceName = "nbsandbox.v1.FunctionService"
+	// ScheduleServiceName is the fully-qualified name of the ScheduleService service.
+	ScheduleServiceName = "nbsandbox.v1.ScheduleService"
 	// RunServiceName is the fully-qualified name of the RunService service.
 	RunServiceName = "nbsandbox.v1.RunService"
 	// SessionServiceName is the fully-qualified name of the SessionService service.
@@ -128,6 +130,9 @@ const (
 	// AdminServiceAdminEndSessionProcedure is the fully-qualified name of the AdminService's
 	// AdminEndSession RPC.
 	AdminServiceAdminEndSessionProcedure = "/nbsandbox.v1.AdminService/AdminEndSession"
+	// AdminServiceAdminPauseScheduleProcedure is the fully-qualified name of the AdminService's
+	// AdminPauseSchedule RPC.
+	AdminServiceAdminPauseScheduleProcedure = "/nbsandbox.v1.AdminService/AdminPauseSchedule"
 	// FunctionServiceListFunctionsProcedure is the fully-qualified name of the FunctionService's
 	// ListFunctions RPC.
 	FunctionServiceListFunctionsProcedure = "/nbsandbox.v1.FunctionService/ListFunctions"
@@ -152,6 +157,33 @@ const (
 	// FunctionServiceInvokeFunctionStreamProcedure is the fully-qualified name of the FunctionService's
 	// InvokeFunctionStream RPC.
 	FunctionServiceInvokeFunctionStreamProcedure = "/nbsandbox.v1.FunctionService/InvokeFunctionStream"
+	// ScheduleServiceListSchedulesProcedure is the fully-qualified name of the ScheduleService's
+	// ListSchedules RPC.
+	ScheduleServiceListSchedulesProcedure = "/nbsandbox.v1.ScheduleService/ListSchedules"
+	// ScheduleServiceCreateScheduleProcedure is the fully-qualified name of the ScheduleService's
+	// CreateSchedule RPC.
+	ScheduleServiceCreateScheduleProcedure = "/nbsandbox.v1.ScheduleService/CreateSchedule"
+	// ScheduleServiceGetScheduleProcedure is the fully-qualified name of the ScheduleService's
+	// GetSchedule RPC.
+	ScheduleServiceGetScheduleProcedure = "/nbsandbox.v1.ScheduleService/GetSchedule"
+	// ScheduleServiceUpdateScheduleProcedure is the fully-qualified name of the ScheduleService's
+	// UpdateSchedule RPC.
+	ScheduleServiceUpdateScheduleProcedure = "/nbsandbox.v1.ScheduleService/UpdateSchedule"
+	// ScheduleServiceDeleteScheduleProcedure is the fully-qualified name of the ScheduleService's
+	// DeleteSchedule RPC.
+	ScheduleServiceDeleteScheduleProcedure = "/nbsandbox.v1.ScheduleService/DeleteSchedule"
+	// ScheduleServicePauseScheduleProcedure is the fully-qualified name of the ScheduleService's
+	// PauseSchedule RPC.
+	ScheduleServicePauseScheduleProcedure = "/nbsandbox.v1.ScheduleService/PauseSchedule"
+	// ScheduleServiceResumeScheduleProcedure is the fully-qualified name of the ScheduleService's
+	// ResumeSchedule RPC.
+	ScheduleServiceResumeScheduleProcedure = "/nbsandbox.v1.ScheduleService/ResumeSchedule"
+	// ScheduleServiceFireScheduleProcedure is the fully-qualified name of the ScheduleService's
+	// FireSchedule RPC.
+	ScheduleServiceFireScheduleProcedure = "/nbsandbox.v1.ScheduleService/FireSchedule"
+	// ScheduleServiceListScheduleFiresProcedure is the fully-qualified name of the ScheduleService's
+	// ListScheduleFires RPC.
+	ScheduleServiceListScheduleFiresProcedure = "/nbsandbox.v1.ScheduleService/ListScheduleFires"
 	// RunServiceGetRuntimeProcedure is the fully-qualified name of the RunService's GetRuntime RPC.
 	RunServiceGetRuntimeProcedure = "/nbsandbox.v1.RunService/GetRuntime"
 	// RunServiceGetCompletionsProcedure is the fully-qualified name of the RunService's GetCompletions
@@ -810,6 +842,9 @@ type AdminServiceClient interface {
 	// Every open interactive session, and ending any of them.
 	AdminListSessions(context.Context, *connect.Request[v1.AdminListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error)
 	AdminEndSession(context.Context, *connect.Request[v1.AdminEndSessionRequest]) (*connect.Response[v1.Session], error)
+	// Pauses any owner's schedule, by its ID (a creator who left: nbsandbox
+	// can't see the identity provider disable them).
+	AdminPauseSchedule(context.Context, *connect.Request[v1.AdminPauseScheduleRequest]) (*connect.Response[v1.Schedule], error)
 }
 
 // NewAdminServiceClient constructs a client for the nbsandbox.v1.AdminService service. By default,
@@ -883,21 +918,28 @@ func NewAdminServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(adminServiceMethods.ByName("AdminEndSession")),
 			connect.WithClientOptions(opts...),
 		),
+		adminPauseSchedule: connect.NewClient[v1.AdminPauseScheduleRequest, v1.Schedule](
+			httpClient,
+			baseURL+AdminServiceAdminPauseScheduleProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("AdminPauseSchedule")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // adminServiceClient implements AdminServiceClient.
 type adminServiceClient struct {
-	adminListSpaces   *connect.Client[v1.AdminListSpacesRequest, v1.AdminListSpacesResponse]
-	adminUpdateSpace  *connect.Client[v1.AdminUpdateSpaceRequest, v1.AdminSpace]
-	adminDeleteSpace  *connect.Client[v1.AdminDeleteSpaceRequest, v1.AdminDeleteSpaceResponse]
-	adminListRuns     *connect.Client[v1.AdminListRunsRequest, v1.AdminListRunsResponse]
-	adminCancelRun    *connect.Client[v1.AdminCancelRunRequest, v1.AdminRun]
-	adminGetDrain     *connect.Client[v1.AdminGetDrainRequest, v1.DrainState]
-	adminSetDrain     *connect.Client[v1.AdminSetDrainRequest, v1.DrainState]
-	adminListAudit    *connect.Client[v1.AdminListAuditRequest, v1.AdminListAuditResponse]
-	adminListSessions *connect.Client[v1.AdminListSessionsRequest, v1.ListSessionsResponse]
-	adminEndSession   *connect.Client[v1.AdminEndSessionRequest, v1.Session]
+	adminListSpaces    *connect.Client[v1.AdminListSpacesRequest, v1.AdminListSpacesResponse]
+	adminUpdateSpace   *connect.Client[v1.AdminUpdateSpaceRequest, v1.AdminSpace]
+	adminDeleteSpace   *connect.Client[v1.AdminDeleteSpaceRequest, v1.AdminDeleteSpaceResponse]
+	adminListRuns      *connect.Client[v1.AdminListRunsRequest, v1.AdminListRunsResponse]
+	adminCancelRun     *connect.Client[v1.AdminCancelRunRequest, v1.AdminRun]
+	adminGetDrain      *connect.Client[v1.AdminGetDrainRequest, v1.DrainState]
+	adminSetDrain      *connect.Client[v1.AdminSetDrainRequest, v1.DrainState]
+	adminListAudit     *connect.Client[v1.AdminListAuditRequest, v1.AdminListAuditResponse]
+	adminListSessions  *connect.Client[v1.AdminListSessionsRequest, v1.ListSessionsResponse]
+	adminEndSession    *connect.Client[v1.AdminEndSessionRequest, v1.Session]
+	adminPauseSchedule *connect.Client[v1.AdminPauseScheduleRequest, v1.Schedule]
 }
 
 // AdminListSpaces calls nbsandbox.v1.AdminService.AdminListSpaces.
@@ -950,6 +992,11 @@ func (c *adminServiceClient) AdminEndSession(ctx context.Context, req *connect.R
 	return c.adminEndSession.CallUnary(ctx, req)
 }
 
+// AdminPauseSchedule calls nbsandbox.v1.AdminService.AdminPauseSchedule.
+func (c *adminServiceClient) AdminPauseSchedule(ctx context.Context, req *connect.Request[v1.AdminPauseScheduleRequest]) (*connect.Response[v1.Schedule], error) {
+	return c.adminPauseSchedule.CallUnary(ctx, req)
+}
+
 // AdminServiceHandler is an implementation of the nbsandbox.v1.AdminService service.
 type AdminServiceHandler interface {
 	AdminListSpaces(context.Context, *connect.Request[v1.AdminListSpacesRequest]) (*connect.Response[v1.AdminListSpacesResponse], error)
@@ -967,6 +1014,9 @@ type AdminServiceHandler interface {
 	// Every open interactive session, and ending any of them.
 	AdminListSessions(context.Context, *connect.Request[v1.AdminListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error)
 	AdminEndSession(context.Context, *connect.Request[v1.AdminEndSessionRequest]) (*connect.Response[v1.Session], error)
+	// Pauses any owner's schedule, by its ID (a creator who left: nbsandbox
+	// can't see the identity provider disable them).
+	AdminPauseSchedule(context.Context, *connect.Request[v1.AdminPauseScheduleRequest]) (*connect.Response[v1.Schedule], error)
 }
 
 // NewAdminServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -1036,6 +1086,12 @@ func NewAdminServiceHandler(svc AdminServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(adminServiceMethods.ByName("AdminEndSession")),
 		connect.WithHandlerOptions(opts...),
 	)
+	adminServiceAdminPauseScheduleHandler := connect.NewUnaryHandler(
+		AdminServiceAdminPauseScheduleProcedure,
+		svc.AdminPauseSchedule,
+		connect.WithSchema(adminServiceMethods.ByName("AdminPauseSchedule")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/nbsandbox.v1.AdminService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case AdminServiceAdminListSpacesProcedure:
@@ -1058,6 +1114,8 @@ func NewAdminServiceHandler(svc AdminServiceHandler, opts ...connect.HandlerOpti
 			adminServiceAdminListSessionsHandler.ServeHTTP(w, r)
 		case AdminServiceAdminEndSessionProcedure:
 			adminServiceAdminEndSessionHandler.ServeHTTP(w, r)
+		case AdminServiceAdminPauseScheduleProcedure:
+			adminServiceAdminPauseScheduleHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -1105,6 +1163,10 @@ func (UnimplementedAdminServiceHandler) AdminListSessions(context.Context, *conn
 
 func (UnimplementedAdminServiceHandler) AdminEndSession(context.Context, *connect.Request[v1.AdminEndSessionRequest]) (*connect.Response[v1.Session], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nbsandbox.v1.AdminService.AdminEndSession is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) AdminPauseSchedule(context.Context, *connect.Request[v1.AdminPauseScheduleRequest]) (*connect.Response[v1.Schedule], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nbsandbox.v1.AdminService.AdminPauseSchedule is not implemented"))
 }
 
 // FunctionServiceClient is a client for the nbsandbox.v1.FunctionService service.
@@ -1365,6 +1427,292 @@ func (UnimplementedFunctionServiceHandler) InvokeFunction(context.Context, *conn
 
 func (UnimplementedFunctionServiceHandler) InvokeFunctionStream(context.Context, *connect.Request[v1.InvokeFunctionRequest], *connect.ServerStream[v1.ResultEvent]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("nbsandbox.v1.FunctionService.InvokeFunctionStream is not implemented"))
+}
+
+// ScheduleServiceClient is a client for the nbsandbox.v1.ScheduleService service.
+type ScheduleServiceClient interface {
+	ListSchedules(context.Context, *connect.Request[v1.ListSchedulesRequest]) (*connect.Response[v1.ListSchedulesResponse], error)
+	CreateSchedule(context.Context, *connect.Request[v1.CreateScheduleRequest]) (*connect.Response[v1.Schedule], error)
+	GetSchedule(context.Context, *connect.Request[v1.GetScheduleRequest]) (*connect.Response[v1.Schedule], error)
+	// Changes the fields set in the request; naming a notebook or a function
+	// replaces the target.
+	UpdateSchedule(context.Context, *connect.Request[v1.UpdateScheduleRequest]) (*connect.Response[v1.Schedule], error)
+	DeleteSchedule(context.Context, *connect.Request[v1.DeleteScheduleRequest]) (*connect.Response[v1.DeleteScheduleResponse], error)
+	PauseSchedule(context.Context, *connect.Request[v1.PauseScheduleRequest]) (*connect.Response[v1.Schedule], error)
+	ResumeSchedule(context.Context, *connect.Request[v1.ResumeScheduleRequest]) (*connect.Response[v1.Schedule], error)
+	// Fires it now, as a test: the fire, whatever its outcome.
+	FireSchedule(context.Context, *connect.Request[v1.FireScheduleRequest]) (*connect.Response[v1.ScheduleFire], error)
+	// Its fires, newest first.
+	ListScheduleFires(context.Context, *connect.Request[v1.ListScheduleFiresRequest]) (*connect.Response[v1.ListScheduleFiresResponse], error)
+}
+
+// NewScheduleServiceClient constructs a client for the nbsandbox.v1.ScheduleService service. By
+// default, it uses the Connect protocol with the binary Protobuf Codec, asks for gzipped responses,
+// and sends uncompressed requests. To use the gRPC or gRPC-Web protocols, supply the
+// connect.WithGRPC() or connect.WithGRPCWeb() options.
+//
+// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
+// http://api.acme.com or https://acme.com/grpc).
+func NewScheduleServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) ScheduleServiceClient {
+	baseURL = strings.TrimRight(baseURL, "/")
+	scheduleServiceMethods := v1.File_nbsandbox_v1_nbsandbox_proto.Services().ByName("ScheduleService").Methods()
+	return &scheduleServiceClient{
+		listSchedules: connect.NewClient[v1.ListSchedulesRequest, v1.ListSchedulesResponse](
+			httpClient,
+			baseURL+ScheduleServiceListSchedulesProcedure,
+			connect.WithSchema(scheduleServiceMethods.ByName("ListSchedules")),
+			connect.WithClientOptions(opts...),
+		),
+		createSchedule: connect.NewClient[v1.CreateScheduleRequest, v1.Schedule](
+			httpClient,
+			baseURL+ScheduleServiceCreateScheduleProcedure,
+			connect.WithSchema(scheduleServiceMethods.ByName("CreateSchedule")),
+			connect.WithClientOptions(opts...),
+		),
+		getSchedule: connect.NewClient[v1.GetScheduleRequest, v1.Schedule](
+			httpClient,
+			baseURL+ScheduleServiceGetScheduleProcedure,
+			connect.WithSchema(scheduleServiceMethods.ByName("GetSchedule")),
+			connect.WithClientOptions(opts...),
+		),
+		updateSchedule: connect.NewClient[v1.UpdateScheduleRequest, v1.Schedule](
+			httpClient,
+			baseURL+ScheduleServiceUpdateScheduleProcedure,
+			connect.WithSchema(scheduleServiceMethods.ByName("UpdateSchedule")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteSchedule: connect.NewClient[v1.DeleteScheduleRequest, v1.DeleteScheduleResponse](
+			httpClient,
+			baseURL+ScheduleServiceDeleteScheduleProcedure,
+			connect.WithSchema(scheduleServiceMethods.ByName("DeleteSchedule")),
+			connect.WithClientOptions(opts...),
+		),
+		pauseSchedule: connect.NewClient[v1.PauseScheduleRequest, v1.Schedule](
+			httpClient,
+			baseURL+ScheduleServicePauseScheduleProcedure,
+			connect.WithSchema(scheduleServiceMethods.ByName("PauseSchedule")),
+			connect.WithClientOptions(opts...),
+		),
+		resumeSchedule: connect.NewClient[v1.ResumeScheduleRequest, v1.Schedule](
+			httpClient,
+			baseURL+ScheduleServiceResumeScheduleProcedure,
+			connect.WithSchema(scheduleServiceMethods.ByName("ResumeSchedule")),
+			connect.WithClientOptions(opts...),
+		),
+		fireSchedule: connect.NewClient[v1.FireScheduleRequest, v1.ScheduleFire](
+			httpClient,
+			baseURL+ScheduleServiceFireScheduleProcedure,
+			connect.WithSchema(scheduleServiceMethods.ByName("FireSchedule")),
+			connect.WithClientOptions(opts...),
+		),
+		listScheduleFires: connect.NewClient[v1.ListScheduleFiresRequest, v1.ListScheduleFiresResponse](
+			httpClient,
+			baseURL+ScheduleServiceListScheduleFiresProcedure,
+			connect.WithSchema(scheduleServiceMethods.ByName("ListScheduleFires")),
+			connect.WithClientOptions(opts...),
+		),
+	}
+}
+
+// scheduleServiceClient implements ScheduleServiceClient.
+type scheduleServiceClient struct {
+	listSchedules     *connect.Client[v1.ListSchedulesRequest, v1.ListSchedulesResponse]
+	createSchedule    *connect.Client[v1.CreateScheduleRequest, v1.Schedule]
+	getSchedule       *connect.Client[v1.GetScheduleRequest, v1.Schedule]
+	updateSchedule    *connect.Client[v1.UpdateScheduleRequest, v1.Schedule]
+	deleteSchedule    *connect.Client[v1.DeleteScheduleRequest, v1.DeleteScheduleResponse]
+	pauseSchedule     *connect.Client[v1.PauseScheduleRequest, v1.Schedule]
+	resumeSchedule    *connect.Client[v1.ResumeScheduleRequest, v1.Schedule]
+	fireSchedule      *connect.Client[v1.FireScheduleRequest, v1.ScheduleFire]
+	listScheduleFires *connect.Client[v1.ListScheduleFiresRequest, v1.ListScheduleFiresResponse]
+}
+
+// ListSchedules calls nbsandbox.v1.ScheduleService.ListSchedules.
+func (c *scheduleServiceClient) ListSchedules(ctx context.Context, req *connect.Request[v1.ListSchedulesRequest]) (*connect.Response[v1.ListSchedulesResponse], error) {
+	return c.listSchedules.CallUnary(ctx, req)
+}
+
+// CreateSchedule calls nbsandbox.v1.ScheduleService.CreateSchedule.
+func (c *scheduleServiceClient) CreateSchedule(ctx context.Context, req *connect.Request[v1.CreateScheduleRequest]) (*connect.Response[v1.Schedule], error) {
+	return c.createSchedule.CallUnary(ctx, req)
+}
+
+// GetSchedule calls nbsandbox.v1.ScheduleService.GetSchedule.
+func (c *scheduleServiceClient) GetSchedule(ctx context.Context, req *connect.Request[v1.GetScheduleRequest]) (*connect.Response[v1.Schedule], error) {
+	return c.getSchedule.CallUnary(ctx, req)
+}
+
+// UpdateSchedule calls nbsandbox.v1.ScheduleService.UpdateSchedule.
+func (c *scheduleServiceClient) UpdateSchedule(ctx context.Context, req *connect.Request[v1.UpdateScheduleRequest]) (*connect.Response[v1.Schedule], error) {
+	return c.updateSchedule.CallUnary(ctx, req)
+}
+
+// DeleteSchedule calls nbsandbox.v1.ScheduleService.DeleteSchedule.
+func (c *scheduleServiceClient) DeleteSchedule(ctx context.Context, req *connect.Request[v1.DeleteScheduleRequest]) (*connect.Response[v1.DeleteScheduleResponse], error) {
+	return c.deleteSchedule.CallUnary(ctx, req)
+}
+
+// PauseSchedule calls nbsandbox.v1.ScheduleService.PauseSchedule.
+func (c *scheduleServiceClient) PauseSchedule(ctx context.Context, req *connect.Request[v1.PauseScheduleRequest]) (*connect.Response[v1.Schedule], error) {
+	return c.pauseSchedule.CallUnary(ctx, req)
+}
+
+// ResumeSchedule calls nbsandbox.v1.ScheduleService.ResumeSchedule.
+func (c *scheduleServiceClient) ResumeSchedule(ctx context.Context, req *connect.Request[v1.ResumeScheduleRequest]) (*connect.Response[v1.Schedule], error) {
+	return c.resumeSchedule.CallUnary(ctx, req)
+}
+
+// FireSchedule calls nbsandbox.v1.ScheduleService.FireSchedule.
+func (c *scheduleServiceClient) FireSchedule(ctx context.Context, req *connect.Request[v1.FireScheduleRequest]) (*connect.Response[v1.ScheduleFire], error) {
+	return c.fireSchedule.CallUnary(ctx, req)
+}
+
+// ListScheduleFires calls nbsandbox.v1.ScheduleService.ListScheduleFires.
+func (c *scheduleServiceClient) ListScheduleFires(ctx context.Context, req *connect.Request[v1.ListScheduleFiresRequest]) (*connect.Response[v1.ListScheduleFiresResponse], error) {
+	return c.listScheduleFires.CallUnary(ctx, req)
+}
+
+// ScheduleServiceHandler is an implementation of the nbsandbox.v1.ScheduleService service.
+type ScheduleServiceHandler interface {
+	ListSchedules(context.Context, *connect.Request[v1.ListSchedulesRequest]) (*connect.Response[v1.ListSchedulesResponse], error)
+	CreateSchedule(context.Context, *connect.Request[v1.CreateScheduleRequest]) (*connect.Response[v1.Schedule], error)
+	GetSchedule(context.Context, *connect.Request[v1.GetScheduleRequest]) (*connect.Response[v1.Schedule], error)
+	// Changes the fields set in the request; naming a notebook or a function
+	// replaces the target.
+	UpdateSchedule(context.Context, *connect.Request[v1.UpdateScheduleRequest]) (*connect.Response[v1.Schedule], error)
+	DeleteSchedule(context.Context, *connect.Request[v1.DeleteScheduleRequest]) (*connect.Response[v1.DeleteScheduleResponse], error)
+	PauseSchedule(context.Context, *connect.Request[v1.PauseScheduleRequest]) (*connect.Response[v1.Schedule], error)
+	ResumeSchedule(context.Context, *connect.Request[v1.ResumeScheduleRequest]) (*connect.Response[v1.Schedule], error)
+	// Fires it now, as a test: the fire, whatever its outcome.
+	FireSchedule(context.Context, *connect.Request[v1.FireScheduleRequest]) (*connect.Response[v1.ScheduleFire], error)
+	// Its fires, newest first.
+	ListScheduleFires(context.Context, *connect.Request[v1.ListScheduleFiresRequest]) (*connect.Response[v1.ListScheduleFiresResponse], error)
+}
+
+// NewScheduleServiceHandler builds an HTTP handler from the service implementation. It returns the
+// path on which to mount the handler and the handler itself.
+//
+// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
+// and JSON codecs. They also support gzip compression.
+func NewScheduleServiceHandler(svc ScheduleServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
+	scheduleServiceMethods := v1.File_nbsandbox_v1_nbsandbox_proto.Services().ByName("ScheduleService").Methods()
+	scheduleServiceListSchedulesHandler := connect.NewUnaryHandler(
+		ScheduleServiceListSchedulesProcedure,
+		svc.ListSchedules,
+		connect.WithSchema(scheduleServiceMethods.ByName("ListSchedules")),
+		connect.WithHandlerOptions(opts...),
+	)
+	scheduleServiceCreateScheduleHandler := connect.NewUnaryHandler(
+		ScheduleServiceCreateScheduleProcedure,
+		svc.CreateSchedule,
+		connect.WithSchema(scheduleServiceMethods.ByName("CreateSchedule")),
+		connect.WithHandlerOptions(opts...),
+	)
+	scheduleServiceGetScheduleHandler := connect.NewUnaryHandler(
+		ScheduleServiceGetScheduleProcedure,
+		svc.GetSchedule,
+		connect.WithSchema(scheduleServiceMethods.ByName("GetSchedule")),
+		connect.WithHandlerOptions(opts...),
+	)
+	scheduleServiceUpdateScheduleHandler := connect.NewUnaryHandler(
+		ScheduleServiceUpdateScheduleProcedure,
+		svc.UpdateSchedule,
+		connect.WithSchema(scheduleServiceMethods.ByName("UpdateSchedule")),
+		connect.WithHandlerOptions(opts...),
+	)
+	scheduleServiceDeleteScheduleHandler := connect.NewUnaryHandler(
+		ScheduleServiceDeleteScheduleProcedure,
+		svc.DeleteSchedule,
+		connect.WithSchema(scheduleServiceMethods.ByName("DeleteSchedule")),
+		connect.WithHandlerOptions(opts...),
+	)
+	scheduleServicePauseScheduleHandler := connect.NewUnaryHandler(
+		ScheduleServicePauseScheduleProcedure,
+		svc.PauseSchedule,
+		connect.WithSchema(scheduleServiceMethods.ByName("PauseSchedule")),
+		connect.WithHandlerOptions(opts...),
+	)
+	scheduleServiceResumeScheduleHandler := connect.NewUnaryHandler(
+		ScheduleServiceResumeScheduleProcedure,
+		svc.ResumeSchedule,
+		connect.WithSchema(scheduleServiceMethods.ByName("ResumeSchedule")),
+		connect.WithHandlerOptions(opts...),
+	)
+	scheduleServiceFireScheduleHandler := connect.NewUnaryHandler(
+		ScheduleServiceFireScheduleProcedure,
+		svc.FireSchedule,
+		connect.WithSchema(scheduleServiceMethods.ByName("FireSchedule")),
+		connect.WithHandlerOptions(opts...),
+	)
+	scheduleServiceListScheduleFiresHandler := connect.NewUnaryHandler(
+		ScheduleServiceListScheduleFiresProcedure,
+		svc.ListScheduleFires,
+		connect.WithSchema(scheduleServiceMethods.ByName("ListScheduleFires")),
+		connect.WithHandlerOptions(opts...),
+	)
+	return "/nbsandbox.v1.ScheduleService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case ScheduleServiceListSchedulesProcedure:
+			scheduleServiceListSchedulesHandler.ServeHTTP(w, r)
+		case ScheduleServiceCreateScheduleProcedure:
+			scheduleServiceCreateScheduleHandler.ServeHTTP(w, r)
+		case ScheduleServiceGetScheduleProcedure:
+			scheduleServiceGetScheduleHandler.ServeHTTP(w, r)
+		case ScheduleServiceUpdateScheduleProcedure:
+			scheduleServiceUpdateScheduleHandler.ServeHTTP(w, r)
+		case ScheduleServiceDeleteScheduleProcedure:
+			scheduleServiceDeleteScheduleHandler.ServeHTTP(w, r)
+		case ScheduleServicePauseScheduleProcedure:
+			scheduleServicePauseScheduleHandler.ServeHTTP(w, r)
+		case ScheduleServiceResumeScheduleProcedure:
+			scheduleServiceResumeScheduleHandler.ServeHTTP(w, r)
+		case ScheduleServiceFireScheduleProcedure:
+			scheduleServiceFireScheduleHandler.ServeHTTP(w, r)
+		case ScheduleServiceListScheduleFiresProcedure:
+			scheduleServiceListScheduleFiresHandler.ServeHTTP(w, r)
+		default:
+			http.NotFound(w, r)
+		}
+	})
+}
+
+// UnimplementedScheduleServiceHandler returns CodeUnimplemented from all methods.
+type UnimplementedScheduleServiceHandler struct{}
+
+func (UnimplementedScheduleServiceHandler) ListSchedules(context.Context, *connect.Request[v1.ListSchedulesRequest]) (*connect.Response[v1.ListSchedulesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nbsandbox.v1.ScheduleService.ListSchedules is not implemented"))
+}
+
+func (UnimplementedScheduleServiceHandler) CreateSchedule(context.Context, *connect.Request[v1.CreateScheduleRequest]) (*connect.Response[v1.Schedule], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nbsandbox.v1.ScheduleService.CreateSchedule is not implemented"))
+}
+
+func (UnimplementedScheduleServiceHandler) GetSchedule(context.Context, *connect.Request[v1.GetScheduleRequest]) (*connect.Response[v1.Schedule], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nbsandbox.v1.ScheduleService.GetSchedule is not implemented"))
+}
+
+func (UnimplementedScheduleServiceHandler) UpdateSchedule(context.Context, *connect.Request[v1.UpdateScheduleRequest]) (*connect.Response[v1.Schedule], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nbsandbox.v1.ScheduleService.UpdateSchedule is not implemented"))
+}
+
+func (UnimplementedScheduleServiceHandler) DeleteSchedule(context.Context, *connect.Request[v1.DeleteScheduleRequest]) (*connect.Response[v1.DeleteScheduleResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nbsandbox.v1.ScheduleService.DeleteSchedule is not implemented"))
+}
+
+func (UnimplementedScheduleServiceHandler) PauseSchedule(context.Context, *connect.Request[v1.PauseScheduleRequest]) (*connect.Response[v1.Schedule], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nbsandbox.v1.ScheduleService.PauseSchedule is not implemented"))
+}
+
+func (UnimplementedScheduleServiceHandler) ResumeSchedule(context.Context, *connect.Request[v1.ResumeScheduleRequest]) (*connect.Response[v1.Schedule], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nbsandbox.v1.ScheduleService.ResumeSchedule is not implemented"))
+}
+
+func (UnimplementedScheduleServiceHandler) FireSchedule(context.Context, *connect.Request[v1.FireScheduleRequest]) (*connect.Response[v1.ScheduleFire], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nbsandbox.v1.ScheduleService.FireSchedule is not implemented"))
+}
+
+func (UnimplementedScheduleServiceHandler) ListScheduleFires(context.Context, *connect.Request[v1.ListScheduleFiresRequest]) (*connect.Response[v1.ListScheduleFiresResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nbsandbox.v1.ScheduleService.ListScheduleFires is not implemented"))
 }
 
 // RunServiceClient is a client for the nbsandbox.v1.RunService service.

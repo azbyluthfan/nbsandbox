@@ -273,6 +273,15 @@ type SubmitRequest struct {
 	Credentials map[string]connections.Credential
 	// Size is one of limits.sizes ("": the default).
 	Size string
+	// Fire, for a run a schedule starts: the schedule and the fire time
+	// (never set from a request).
+	Fire *Fire
+}
+
+// Fire names the schedule and the fire time a run is for.
+type Fire struct {
+	ScheduleID string
+	Time       time.Time
 }
 
 // ContractError rejects parameters that don't match the notebook's input
@@ -422,6 +431,10 @@ func (m *Manager) submit(ctx context.Context, owner, spaceID string, req SubmitR
 		OutputSchema: outputSchema, OutputMode: sub.outputSchema.GetMode(), ClientApp: clientApp(ctx),
 		ReadOnlySpace: req.ReadOnlySpace || sub.function != "", PackageKey: pkgs.Key,
 		Environment: env, Connections: names, Credentials: creds, Size: size,
+	}
+	if req.Fire != nil {
+		t := req.Fire.Time
+		nr.ScheduleID, nr.FireTime = req.Fire.ScheduleID, &t
 	}
 	if nr.Limit, err = m.runLimit(ctx, owner, spaceID, sub.function); err != nil {
 		return View{}, false, err
@@ -621,8 +634,8 @@ func (m *Manager) Shutdown(grace time.Duration) {
 	m.background.Wait()
 }
 
-// RunRetention deletes finished runs older than the retention period and
-// expired idempotency keys.
+// RunRetention deletes finished runs older than the retention period, the
+// schedules' fires as old, and expired idempotency keys.
 func (m *Manager) RunRetention(ctx context.Context) {
 	now := m.d.Now()
 	old, err := m.d.DB.FinishedBefore(ctx, now.Add(-m.cfg.Retention))
@@ -641,6 +654,12 @@ func (m *Manager) RunRetention(ctx context.Context) {
 	}
 	if len(old) > 0 {
 		m.d.Log.Info("retention: deleted old runs", "count", len(old))
+	}
+	// Schedules' fires are kept as long as runs are.
+	if n, err := m.d.DB.DeleteFiresBefore(ctx, now.Add(-m.cfg.Retention)); err != nil {
+		m.d.Log.Warn("retention: schedules' fires", "error", err)
+	} else if n > 0 {
+		m.d.Log.Info("retention: deleted old fires", "count", n)
 	}
 	if _, err := m.d.DB.DeleteEndedCredentials(ctx, now.Add(-time.Minute)); err != nil {
 		m.d.Log.Warn("retention: credentials of ended runs and sessions", "error", err)

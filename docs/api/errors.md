@@ -27,4 +27,4 @@ Which errors to retry, and how to retry safely. The examples use the `nb` helper
 
 ---
 
-The API guide: [The HTTP API](overview.md) · [Spaces and files](spaces-and-files.md) · [Runs](runs.md) · [Sessions and connections](sessions-and-connections.md) · **Errors and retries** · [gRPC](grpc.md)
+The API guide: [The HTTP API](overview.md) · [Spaces and files](spaces-and-files.md) · [Runs](runs.md) · [Schedules](schedules.md) · [Sessions and connections](sessions-and-connections.md) · **Errors and retries** · [gRPC](grpc.md)

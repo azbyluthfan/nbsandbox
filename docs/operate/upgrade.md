@@ -40,4 +40,4 @@ To add packages for every space of your deployment (for one space's own, see [us
 
 ---
 
-Operating nbsandbox: [Monitoring](monitoring.md) · [The audit log](audit-log.md) · [Backup and restore](backup.md) · **Upgrading** · [Capacity and run sizes](capacity.md) · [Operating connections](connections.md) · [Operating sessions](sessions.md) · [Runbooks](runbooks.md)
+Operating nbsandbox: [Monitoring](monitoring.md) · [The audit log](audit-log.md) · [Backup and restore](backup.md) · **Upgrading** · [Capacity and run sizes](capacity.md) · [Operating connections](connections.md) · [Operating sessions](sessions.md) · [Operating schedules](schedules.md) · [Runbooks](runbooks.md)

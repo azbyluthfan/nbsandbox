@@ -197,6 +197,9 @@ func TestSoak(t *testing.T) {
 		}
 	}
 
+	// Schedules firing every minute beside the load.
+	sched := soakSchedules(t)
+
 	// Warm up: one cycle per space, then the baseline.
 	cycle := func(t *testing.T, i, n int) {
 		user, sp := users[i%2], spaces[i]
@@ -345,6 +348,11 @@ func TestSoak(t *testing.T) {
 			waitRun(t, "alice", keySpace, r.ID, 3*time.Minute)
 		}
 	}
+
+	// Every minute fired exactly once.
+	schedOK, schedNote := sched.check(t)
+	cleanupOK = cleanupOK && schedOK
+	checks = append(checks, schedNote)
 
 	// Trends, per hour, over the samples after the first quarter (the stack
 	// settles: caches, pools, the first cleanup).

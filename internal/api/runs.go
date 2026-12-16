@@ -150,6 +150,16 @@ func (a *API) listRuns(w http.ResponseWriter, r *http.Request) {
 	}
 	q := r.URL.Query()
 	f := runs.ListFilter{Status: q.Get("status"), Owner: q.Get("owner")}
+	if name := q.Get("schedule"); name != "" {
+		if a.d.Schedules == nil {
+			writeScheduleError(w, r, spaces.ErrNotFound)
+			return
+		}
+		if f.ScheduleID, err = a.d.Schedules.ScheduleID(r.Context(), user(r), r.PathValue("id"), name); err != nil {
+			writeScheduleError(w, r, err)
+			return
+		}
+	}
 	for name, dst := range map[string]**time.Time{"created_after": &f.CreatedAfter, "created_before": &f.CreatedBefore} {
 		if v := q.Get(name); v != "" {
 			t, err := time.Parse(time.RFC3339, v)

@@ -107,4 +107,4 @@ curl -su bob:… "$URL/v1/spaces/$SPACE/members"
 
 ---
 
-The API guide: [The HTTP API](overview.md) · **Spaces and files** · [Runs](runs.md) · [Sessions and connections](sessions-and-connections.md) · [Errors and retries](errors.md) · [gRPC](grpc.md)
+The API guide: [The HTTP API](overview.md) · **Spaces and files** · [Runs](runs.md) · [Schedules](schedules.md) · [Sessions and connections](sessions-and-connections.md) · [Errors and retries](errors.md) · [gRPC](grpc.md)

@@ -2,14 +2,15 @@
 
 # gRPC
 
-The same API is served over gRPC, gRPC-Web and the Connect protocol, on the same port as REST: [api/proto/nbsandbox/v1/nbsandbox.proto](../../api/proto/nbsandbox/v1/nbsandbox.proto). Six services, one RPC per REST operation, with the same names as the scopes table uses:
+The same API is served over gRPC, gRPC-Web and the Connect protocol, on the same port as REST: [api/proto/nbsandbox/v1/nbsandbox.proto](../../api/proto/nbsandbox/v1/nbsandbox.proto). Seven services, one RPC per REST operation, with the same names as the scopes table uses:
 
 | Service | RPCs |
 |---|---|
 | `SpaceService` | `CreateSpace`, `ListSpaces`, `GetSpace`, `UpdateSpace`, `DeleteSpace`, `UploadFiles` (client stream), `ListFiles`, `GetFile` (server stream), `PutFile` (client stream), `MoveFile`, `DeleteFile`, `CreateFolder`, `GetSpacePackages`, `BuildSpacePackages` |
 | `FunctionService` | `ListFunctions`, `GetFunction`, `DeleteFunction`, `PublishFunction`, `GetFunctionVersion`, `GetFunctionContract`, `InvokeFunction` (with `wait_seconds`), `InvokeFunctionStream` (server stream) |
-| `AdminService` | `AdminListSpaces`, `AdminUpdateSpace`, `AdminDeleteSpace`, `AdminListRuns`, `AdminCancelRun`, `AdminGetDrain`, `AdminSetDrain`, `AdminListAudit`, `AdminListSessions`, `AdminEndSession` |
+| `AdminService` | `AdminListSpaces`, `AdminUpdateSpace`, `AdminDeleteSpace`, `AdminListRuns`, `AdminCancelRun`, `AdminGetDrain`, `AdminSetDrain`, `AdminListAudit`, `AdminListSessions`, `AdminEndSession`, `AdminPauseSchedule` |
 | `ConnectionService` | `CreateConnection`, `ListConnections`, `GetConnection`, `UpdateConnection`, `DeleteConnection`, `GetSpaceConnections`, `SetSpaceConnections` |
+| `ScheduleService` | `ListSchedules`, `CreateSchedule`, `GetSchedule`, `UpdateSchedule` (the fields set change), `DeleteSchedule`, `PauseSchedule`, `ResumeSchedule`, `FireSchedule`, `ListScheduleFires` |
 | `SessionService` | `OpenSession`, `ListSessions`, `GetSession`, `EndSession`, `InterruptSession`, `RestartSession`, `SyncSession`, `SessionChannel` (bidirectional stream: the WebSocket's messages; the first request names the session) |
 | `RunService` | `GetRuntime`, `CreateRun`, `ListRuns`, `GetRun`, `CancelRun`, `GetRunResult` (with `wait_seconds`), `FollowRunResult` (server stream: items, then the result), `DeleteRun`, `GetRunNotebook`, `GetRunHTML`, `GetRunLog`, `GetArtifact` (server streams), `ListArtifacts`, `PromoteArtifact`, `FollowRunLog`, `FollowRunEvents`, `FollowSpaceEvents` (server streams) |
 
@@ -35,4 +36,4 @@ Go clients can import the generated package `github.com/azbyluthfan/nbsandbox/ge
 
 ---
 
-The API guide: [The HTTP API](overview.md) · [Spaces and files](spaces-and-files.md) · [Runs](runs.md) · [Sessions and connections](sessions-and-connections.md) · [Errors and retries](errors.md) · **gRPC**
+The API guide: [The HTTP API](overview.md) · [Spaces and files](spaces-and-files.md) · [Runs](runs.md) · [Schedules](schedules.md) · [Sessions and connections](sessions-and-connections.md) · [Errors and retries](errors.md) · **gRPC**

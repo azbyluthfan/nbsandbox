@@ -57,6 +57,8 @@ type Settings struct {
 	Runs       Runs       `yaml:"runs"`
 
 	Functions Functions `yaml:"functions"`
+	// Schedules start runs at set times (docs/use/schedules.md).
+	Schedules Schedules `yaml:"schedules"`
 
 	ShutdownGrace time.Duration `yaml:"shutdown_grace"`
 
@@ -570,6 +572,24 @@ type Functions struct {
 	RequireSchemas bool `yaml:"require_schemas"`
 }
 
+// Schedules configures scheduled runs (docs/project/plan-scheduled-runs.md).
+type Schedules struct {
+	// Enabled: API nodes fire schedules, and schedules can be created
+	// (default true). Off, the API still lists and deletes them; nothing fires.
+	Enabled bool `yaml:"enabled"`
+	// MinInterval is the shortest time allowed between two fires of a
+	// schedule (default 5m; at least 1m, cron's resolution).
+	MinInterval time.Duration `yaml:"min_interval"`
+	// MaxPerSpace and MaxPerCreator bound the schedules of one space and of
+	// one creator, across spaces (0: no limit).
+	MaxPerSpace   int `yaml:"max_per_space"`
+	MaxPerCreator int `yaml:"max_per_creator"`
+	// Poll is how often an API node looks for due schedules (default 15s).
+	// For tests only (NBSANDBOX_SCHEDULES_POLL): it is not a settings-file
+	// key, and a waiting fire retries every two polls.
+	Poll time.Duration `yaml:"-"`
+}
+
 // Default returns the built-in defaults.
 func Default() Settings {
 	return Settings{
@@ -605,6 +625,7 @@ func Default() Settings {
 			CleanupEvery:      time.Hour,
 			Lease:             30 * time.Second,
 		},
+		Schedules:     Schedules{Enabled: true, MinInterval: 5 * time.Minute, MaxPerSpace: 20, MaxPerCreator: 100, Poll: 15 * time.Second},
 		ShutdownGrace: 60 * time.Second,
 		Audit:         Audit{Enabled: true, Retention: 90 * 24 * time.Hour, Downloads: true},
 		Packages: Packages{Enabled: false, IndexURL: "https://pypi.org/simple", Allowed: []string{}, Hosts: []string{}, MaxSize: GiB,
@@ -809,19 +830,21 @@ func applyEnv(s *Settings, getenv func(string) string) error {
 		s.UI.OIDC.Scopes = strings.Fields(strings.ReplaceAll(v, ",", " "))
 	}
 	durations := map[string]*time.Duration{
-		"NBSANDBOX_RUN_TIMEOUT":        &s.Limits.Timeout,
-		"NBSANDBOX_UI_SESSION_IDLE":    &s.UI.Session.Idle,
-		"NBSANDBOX_AUDIT_RETENTION":    &s.Audit.Retention,
-		"NBSANDBOX_PACKAGES_TIMEOUT":   &s.Packages.BuildTimeout,
-		"NBSANDBOX_UI_SESSION_MAX":     &s.UI.Session.Max,
-		"NBSANDBOX_SHUTDOWN_GRACE":     &s.ShutdownGrace,
-		"NBSANDBOX_RUN_RETENTION":      &s.Runs.Retention,
-		"NBSANDBOX_RUN_LEASE":          &s.Runs.Lease,
-		"NBSANDBOX_EVENT_RETENTION":    &s.Runs.EventRetention,
-		"NBSANDBOX_IDEMPOTENCY_WINDOW": &s.Runs.IdempotencyWindow,
-		"NBSANDBOX_CLEANUP_EVERY":      &s.Runs.CleanupEvery,
-		"NBSANDBOX_SESSIONS_IDLE":      &s.Sessions.Idle,
-		"NBSANDBOX_SESSIONS_MAX":       &s.Sessions.Max,
+		"NBSANDBOX_RUN_TIMEOUT":            &s.Limits.Timeout,
+		"NBSANDBOX_UI_SESSION_IDLE":        &s.UI.Session.Idle,
+		"NBSANDBOX_AUDIT_RETENTION":        &s.Audit.Retention,
+		"NBSANDBOX_PACKAGES_TIMEOUT":       &s.Packages.BuildTimeout,
+		"NBSANDBOX_UI_SESSION_MAX":         &s.UI.Session.Max,
+		"NBSANDBOX_SHUTDOWN_GRACE":         &s.ShutdownGrace,
+		"NBSANDBOX_RUN_RETENTION":          &s.Runs.Retention,
+		"NBSANDBOX_RUN_LEASE":              &s.Runs.Lease,
+		"NBSANDBOX_EVENT_RETENTION":        &s.Runs.EventRetention,
+		"NBSANDBOX_IDEMPOTENCY_WINDOW":     &s.Runs.IdempotencyWindow,
+		"NBSANDBOX_CLEANUP_EVERY":          &s.Runs.CleanupEvery,
+		"NBSANDBOX_SESSIONS_IDLE":          &s.Sessions.Idle,
+		"NBSANDBOX_SESSIONS_MAX":           &s.Sessions.Max,
+		"NBSANDBOX_SCHEDULES_MIN_INTERVAL": &s.Schedules.MinInterval,
+		"NBSANDBOX_SCHEDULES_POLL":         &s.Schedules.Poll,
 	}
 	for k, p := range durations {
 		if v := getenv(k); v != "" {
@@ -842,6 +865,7 @@ func applyEnv(s *Settings, getenv func(string) string) error {
 		"NBSANDBOX_AUDIT_DOWNLOADS":        &s.Audit.Downloads,
 		"NBSANDBOX_SESSIONS_ENABLED":       &s.Sessions.Enabled,
 		"NBSANDBOX_CONNECTIONS_ENABLED":    &s.Connections.Enabled,
+		"NBSANDBOX_SCHEDULES_ENABLED":      &s.Schedules.Enabled,
 	} {
 		if v := getenv(name); v != "" {
 			b, err := strconv.ParseBool(v)
@@ -855,8 +879,10 @@ func applyEnv(s *Settings, getenv func(string) string) error {
 		s.Kubernetes.ProbeTargets = strings.Split(v, ",")
 	}
 	for name, p := range map[string]*int{
-		"NBSANDBOX_SESSIONS_PER_USER":   &s.Sessions.PerUser,
-		"NBSANDBOX_SESSIONS_PER_WORKER": &s.Sessions.PerWorker,
+		"NBSANDBOX_SESSIONS_PER_USER":         &s.Sessions.PerUser,
+		"NBSANDBOX_SESSIONS_PER_WORKER":       &s.Sessions.PerWorker,
+		"NBSANDBOX_SCHEDULES_MAX_PER_SPACE":   &s.Schedules.MaxPerSpace,
+		"NBSANDBOX_SCHEDULES_MAX_PER_CREATOR": &s.Schedules.MaxPerCreator,
 	} {
 		if v := getenv(name); v != "" {
 			n, err := strconv.Atoi(v)
@@ -1059,6 +1085,15 @@ func (s Settings) Validate() error {
 	}
 	if s.Runs.CleanupEvery < 10*time.Second || s.Runs.CleanupEvery > 24*time.Hour {
 		add("runs.cleanup_every: must be between 10s and 24h, got %s", s.Runs.CleanupEvery)
+	}
+	if sc := s.Schedules; sc.MinInterval < time.Minute || sc.MinInterval > 24*time.Hour {
+		add("schedules.min_interval: must be between 1m and 24h, got %s", sc.MinInterval)
+	}
+	if sc := s.Schedules; sc.MaxPerSpace < 0 || sc.MaxPerCreator < 0 {
+		add("schedules.max_per_space and max_per_creator: must be 0 (no limit) or more, got %d and %d", sc.MaxPerSpace, sc.MaxPerCreator)
+	}
+	if p := s.Schedules.Poll; p < time.Second || p > time.Minute {
+		add("NBSANDBOX_SCHEDULES_POLL: must be between 1s and 1m, got %s", p)
 	}
 	switch s.Runs.DependencyCheck {
 	case "warn", "reject":

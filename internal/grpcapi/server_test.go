@@ -33,6 +33,7 @@ import (
 	"github.com/azbyluthfan/nbsandbox/internal/connections"
 	"github.com/azbyluthfan/nbsandbox/internal/isolation"
 	"github.com/azbyluthfan/nbsandbox/internal/runs"
+	"github.com/azbyluthfan/nbsandbox/internal/schedules"
 	"github.com/azbyluthfan/nbsandbox/internal/secrets"
 	"github.com/azbyluthfan/nbsandbox/internal/sessions"
 	"github.com/azbyluthfan/nbsandbox/internal/sessions/sessiontest"
@@ -84,6 +85,7 @@ type clients struct {
 	admin  nbsandboxv1connect.AdminServiceClient
 	sess   nbsandboxv1connect.SessionServiceClient
 	conns  nbsandboxv1connect.ConnectionServiceClient
+	sched  nbsandboxv1connect.ScheduleServiceClient
 }
 
 // newServer serves the gRPC API over HTTP/2 and returns clients speaking
@@ -129,7 +131,8 @@ func newServer(t *testing.T) func(user string) clients {
 		t.Fatal(err)
 	}
 	conns := connections.New(connections.Deps{DB: db, Secrets: builtin, Allowed: connections.NewAllowed([]string{"*.internal"}), Log: log})
-	h := Handler(Deps{Sessions: sess, Connections: conns, Auth: &auth.Authenticator{Users: us, Limiter: auth.NewLoginLimiter(3, time.Minute), LimitByAddress: true}, Spaces: svc, Runs: mgr, Logger: log, Shutdown: make(chan struct{}),
+	sched := schedules.New(schedules.Config{Enabled: true}, schedules.Deps{DB: db, Spaces: svc, Runs: mgr, Audit: rec, Log: log})
+	h := Handler(Deps{Sessions: sess, Connections: conns, Schedules: sched, Auth: &auth.Authenticator{Users: us, Limiter: auth.NewLoginLimiter(3, time.Minute), LimitByAddress: true}, Spaces: svc, Runs: mgr, Logger: log, Shutdown: make(chan struct{}),
 		Audit: rec,
 		Runtime: func() (api.RuntimeInfo, error) {
 			var ri api.RuntimeInfo
@@ -152,6 +155,7 @@ func newServer(t *testing.T) func(user string) clients {
 			admin:  nbsandboxv1connect.NewAdminServiceClient(srv.Client(), srv.URL, opts...),
 			sess:   nbsandboxv1connect.NewSessionServiceClient(srv.Client(), srv.URL, opts...),
 			conns:  nbsandboxv1connect.NewConnectionServiceClient(srv.Client(), srv.URL, opts...),
+			sched:  nbsandboxv1connect.NewScheduleServiceClient(srv.Client(), srv.URL, opts...),
 		}
 	}
 }

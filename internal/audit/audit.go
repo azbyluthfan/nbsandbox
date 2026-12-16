@@ -69,6 +69,11 @@ var (
 		// their secrets.
 		auth.OpCreateConnection: true, auth.OpUpdateConnection: true, auth.OpDeleteConnection: true,
 		auth.OpSetSpaceConnections: true, auth.OpSetSpaceNames: true,
+		// Schedules: who created, changed, paused, resumed, deleted or fired
+		// one (the pauses nbsandbox makes itself are recorded by the
+		// scheduler, RecordSystem).
+		auth.OpCreateSchedule: true, auth.OpUpdateSchedule: true, auth.OpDeleteSchedule: true,
+		auth.OpPauseSchedule: true, auth.OpResumeSchedule: true, auth.OpFireSchedule: true,
 	}
 	downloads = map[auth.Op]bool{
 		auth.OpGetFile: true, auth.OpGetRunNotebook: true, auth.OpGetRunHTML: true, auth.OpGetArtifact: true, auth.OpGetRunLog: true,

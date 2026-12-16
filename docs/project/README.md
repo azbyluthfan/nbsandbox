@@ -13,3 +13,4 @@ How nbsandbox is released, and why it is built the way it is. The design histori
 - [Design: shared spaces](plan-shared-spaces.md): roles, names per member, the API and the web UI for sharing a space.
 - [Design: the compute view](plan-compute-view.md): workers and usage samples, and how users see them.
 - [Design: v0.6](plan-v0.6.md): session scopes, spaces for automation, run limits, per-run credentials, the operator's connections, run sizes, packages on Kubernetes.
+- [Design: scheduled runs](plan-scheduled-runs.md): running a notebook or function on a cron schedule, as the user who made it: firing once, skipping, missed fires, access checks.

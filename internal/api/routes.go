@@ -30,7 +30,9 @@ type Route struct {
 	SessionScoped bool
 	// ConnectionScoped: has {connection_id}, validated as a UUID.
 	ConnectionScoped bool
-	MaxBody          int64 // 0 = DefaultMaxBody
+	// ScheduleScoped: has {schedule_id}, validated as a UUID.
+	ScheduleScoped bool
+	MaxBody        int64 // 0 = DefaultMaxBody
 }
 
 func (a *API) routes() []Route {
@@ -90,6 +92,18 @@ func (a *API) routes() []Route {
 		{Method: "POST", Pattern: "/v1/spaces/{id}/functions/{name}/invoke", Handler: a.invokeFunction, Auth: true, Op: auth.OpInvokeFunction, SpaceScoped: true, MaxBody: a.maxRunBody()},
 		{Method: "POST", Pattern: "/v1/spaces/{id}/functions/{name}/versions/{version}/invoke", Handler: a.invokeFunction, Auth: true, Op: auth.OpInvokeFunction, SpaceScoped: true, MaxBody: a.maxRunBody()},
 
+		// Schedules: runs started at set times, as their creator
+		// (docs/project/plan-scheduled-runs.md).
+		{Method: "GET", Pattern: "/v1/spaces/{id}/schedules", Handler: a.withSchedules(a.listSchedules), Auth: true, Op: auth.OpListSchedules, SpaceScoped: true},
+		{Method: "POST", Pattern: "/v1/spaces/{id}/schedules", Handler: a.withSchedules(a.createSchedule), Auth: true, Op: auth.OpCreateSchedule, SpaceScoped: true, MaxBody: a.maxRunBody()},
+		{Method: "GET", Pattern: "/v1/spaces/{id}/schedules/{name}", Handler: a.withSchedules(a.getSchedule), Auth: true, Op: auth.OpGetSchedule, SpaceScoped: true},
+		{Method: "PATCH", Pattern: "/v1/spaces/{id}/schedules/{name}", Handler: a.withSchedules(a.patchSchedule), Auth: true, Op: auth.OpUpdateSchedule, SpaceScoped: true, MaxBody: a.maxRunBody()},
+		{Method: "DELETE", Pattern: "/v1/spaces/{id}/schedules/{name}", Handler: a.withSchedules(a.deleteSchedule), Auth: true, Op: auth.OpDeleteSchedule, SpaceScoped: true},
+		{Method: "POST", Pattern: "/v1/spaces/{id}/schedules/{name}/pause", Handler: a.withSchedules(a.pauseSchedule), Auth: true, Op: auth.OpPauseSchedule, SpaceScoped: true},
+		{Method: "POST", Pattern: "/v1/spaces/{id}/schedules/{name}/resume", Handler: a.withSchedules(a.resumeSchedule), Auth: true, Op: auth.OpResumeSchedule, SpaceScoped: true},
+		{Method: "POST", Pattern: "/v1/spaces/{id}/schedules/{name}/fire", Handler: a.withSchedules(a.fireSchedule), Auth: true, Op: auth.OpFireSchedule, SpaceScoped: true},
+		{Method: "GET", Pattern: "/v1/spaces/{id}/schedules/{name}/fires", Handler: a.withSchedules(a.listScheduleFires), Auth: true, Op: auth.OpListScheduleFires, SpaceScoped: true},
+
 		// Administration: every owner's spaces (scope nbsandbox.admin).
 		{Method: "GET", Pattern: "/v1/admin/spaces", Handler: a.adminListSpaces, Auth: true, Op: auth.OpAdminListSpaces},
 		{Method: "PATCH", Pattern: "/v1/admin/spaces/{id}", Handler: a.adminUpdateSpace, Auth: true, Op: auth.OpAdminUpdateSpace, AnySpace: true},
@@ -101,6 +115,9 @@ func (a *API) routes() []Route {
 		{Method: "GET", Pattern: "/v1/admin/drain", Handler: a.adminGetDrain, Auth: true, Op: auth.OpAdminGetDrain},
 		{Method: "PUT", Pattern: "/v1/admin/drain", Handler: a.adminSetDrain, Auth: true, Op: auth.OpAdminSetDrain},
 		{Method: "GET", Pattern: "/v1/admin/audit", Handler: a.adminListAudit, Auth: true, Op: auth.OpAdminListAudit},
+		// Pausing any owner's schedule (a creator offboarded at the
+		// identity provider).
+		{Method: "POST", Pattern: "/v1/admin/schedules/{schedule_id}/pause", Handler: a.withSchedules(a.adminPauseSchedule), Auth: true, Op: auth.OpAdminPauseSchedule, ScheduleScoped: true},
 
 		// Runtime.
 		{Method: "GET", Pattern: "/v1/runtime", Handler: a.getRuntime, Auth: true, Op: auth.OpGetRuntime},

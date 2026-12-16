@@ -51,6 +51,17 @@ const (
 	OpGetFunctionContract Op = "GetFunctionContract"
 	OpInvokeFunction      Op = "InvokeFunction"
 
+	// Schedules: runs started at set times, as their creator.
+	OpListSchedules     Op = "ListSchedules"
+	OpCreateSchedule    Op = "CreateSchedule"
+	OpGetSchedule       Op = "GetSchedule"
+	OpUpdateSchedule    Op = "UpdateSchedule"
+	OpDeleteSchedule    Op = "DeleteSchedule"
+	OpPauseSchedule     Op = "PauseSchedule"
+	OpResumeSchedule    Op = "ResumeSchedule"
+	OpFireSchedule      Op = "FireSchedule"
+	OpListScheduleFires Op = "ListScheduleFires"
+
 	OpGetRuntime     Op = "GetRuntime"
 	OpGetCompletions Op = "GetCompletions"
 	OpListWorkers    Op = "ListWorkers"
@@ -81,6 +92,8 @@ const (
 	OpAdminGetDrain    Op = "AdminGetDrain"
 	OpAdminSetDrain    Op = "AdminSetDrain"
 	OpAdminListAudit   Op = "AdminListAudit"
+	// OpAdminPauseSchedule pauses any schedule (an offboarded creator).
+	OpAdminPauseSchedule Op = "AdminPauseSchedule"
 
 	// Interactive sessions: a notebook's live kernel.
 	OpOpenSession              Op = "OpenSession"
@@ -146,6 +159,18 @@ var opScopes = map[Op]string{
 	OpGetFunctionContract: ScopeRead,
 	OpInvokeFunction:      ScopeFunctionsInvoke,
 
+	// Schedules keep acting after the token that made them has expired:
+	// changing them needs their own scope (docs/project/plan-scheduled-runs.md, S2).
+	OpListSchedules:     ScopeRead,
+	OpCreateSchedule:    ScopeSchedules,
+	OpGetSchedule:       ScopeRead,
+	OpUpdateSchedule:    ScopeSchedules,
+	OpDeleteSchedule:    ScopeSchedules,
+	OpPauseSchedule:     ScopeSchedules,
+	OpResumeSchedule:    ScopeSchedules,
+	OpFireSchedule:      ScopeSchedules,
+	OpListScheduleFires: ScopeRead,
+
 	OpGetRuntime:     ScopeRead,
 	OpGetCompletions: ScopeRead,
 	OpListWorkers:    ScopeRead,
@@ -176,6 +201,8 @@ var opScopes = map[Op]string{
 	OpAdminGetDrain:    ScopeAdmin,
 	OpAdminSetDrain:    ScopeAdmin,
 	OpAdminListAudit:   ScopeAdmin,
+
+	OpAdminPauseSchedule: ScopeAdmin,
 
 	// Sessions have their own scope (v0.6): a token that opens sessions
 	// needn't be able to start runs, nor the other way round.

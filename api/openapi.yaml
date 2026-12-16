@@ -55,8 +55,14 @@ tags:
       lives (docs/project/plan-data-access.md). A connection's secret goes to the
       configured secret provider and is never returned. Off unless
       connections.enabled; while off, every route here is 404.
+  - name: schedules
+    description: |
+      Runs started at set times: a notebook or a function, with its
+      parameters, by a cron expression in a time zone. Its runs act as who
+      made it, checked at each fire from nbsandbox's own records (role,
+      bindings); a failed check pauses it (docs/use/schedules.md).
   - name: admin
-    description: Every owner's spaces and runs, draining, and the audit log, for administrators (scope nbsandbox.admin)
+    description: Every owner's spaces, runs and schedules, draining, and the audit log, for administrators (scope nbsandbox.admin)
 
 paths:
   /healthz:
@@ -448,6 +454,31 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
+
+  /v1/admin/schedules/{schedule_id}/pause:
+    parameters:
+      - $ref: "#/components/parameters/ScheduleID"
+    post:
+      security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.admin] }]
+      tags: [admin]
+      summary: Pause any owner's schedule, by its ID (administrators)
+      description: |
+        For a creator who left: nbsandbox can't see that the identity
+        provider disabled them, and a schedule doesn't use their token.
+        Its creator resumes it once allowed again.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PauseRequest" }
+      responses:
+        "200": { description: Paused, content: { application/json: { schema: { $ref: "#/components/schemas/Schedule" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/SchedulesOff" }
 
   /v1/admin/drain:
     get:
@@ -1160,6 +1191,218 @@ paths:
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "503": { $ref: "#/components/responses/DockerUnavailable" }
 
+  /v1/spaces/{id}/schedules:
+    parameters:
+      - $ref: "#/components/parameters/SpaceID"
+    get:
+      security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.read] }]
+      tags: [schedules]
+      summary: List the space's schedules, by name (any role)
+      responses:
+        "200":
+          description: Schedules by name
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Schedule" } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/SchedulesOff" }
+    post:
+      security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.schedules] }]
+      tags: [schedules]
+      summary: Create a schedule; its runs act as the caller
+      description: |
+        Checked as a fire checks it: the caller's role (write to run a
+        notebook, read to call a function), that the notebook or function
+        and the environment exist, that the target's connection names are
+        bound for the caller in that environment, and the parameters
+        against the function's input contract. A connection that needs
+        credentials per run (credential: per_run) is refused: nobody is
+        there to give them at fire time. The cron expression must not fire
+        closer together than schedules.min_interval.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/ScheduleSettings"
+                - type: object
+                  required: [name, cron]
+                  properties:
+                    name: { type: string, pattern: "^[a-z0-9][a-z0-9_-]{0,62}$", description: "Unique in the space; can't change" }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Schedule" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: "A schedule has this name, or schedules are off (schedules.enabled)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "413": { description: "The space or the caller has as many schedules as allowed (schedules.max_per_space, schedules.max_per_creator)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "422": { description: "The parameters don't match the function's input contract", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  /v1/spaces/{id}/schedules/{name}:
+    parameters:
+      - $ref: "#/components/parameters/SpaceID"
+      - $ref: "#/components/parameters/ScheduleName"
+    get:
+      security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.read] }]
+      tags: [schedules]
+      summary: A schedule, with its next fire times and last fire (any role)
+      responses:
+        "200": { description: The schedule, content: { application/json: { schema: { $ref: "#/components/schemas/Schedule" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/SchedulesOff" }
+    patch:
+      security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.schedules] }]
+      tags: [schedules]
+      summary: Change what a schedule runs, or when (its creator only)
+      description: |
+        The fields given replace theirs; naming a notebook or a function
+        replaces the target. The checks of creating it are made again. A new
+        cron expression or time zone fires next at its next time from now.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/ScheduleSettings"
+                - type: object
+                  properties:
+                    name: { type: string, description: "The schedule's own name, or absent: a name can't change" }
+      responses:
+        "200": { description: Changed, content: { application/json: { schema: { $ref: "#/components/schemas/Schedule" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/SchedulesOff" }
+        "422": { description: "The parameters don't match the function's input contract", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    delete:
+      security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.schedules] }]
+      tags: [schedules]
+      summary: Delete a schedule and its fires (its creator, or an owner of the space); its runs stay
+      responses:
+        "204": { description: Deleted }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/SchedulesOff" }
+
+  /v1/spaces/{id}/schedules/{name}/pause:
+    parameters:
+      - $ref: "#/components/parameters/SpaceID"
+      - $ref: "#/components/parameters/ScheduleName"
+    post:
+      security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.schedules] }]
+      tags: [schedules]
+      summary: Pause a schedule until it is resumed (its creator, or an owner of the space)
+      description: Pausing a paused schedule changes nothing. A fire already waiting is skipped.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PauseRequest" }
+      responses:
+        "200": { description: Paused, content: { application/json: { schema: { $ref: "#/components/schemas/Schedule" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/SchedulesOff" }
+
+  /v1/spaces/{id}/schedules/{name}/resume:
+    parameters:
+      - $ref: "#/components/parameters/SpaceID"
+      - $ref: "#/components/parameters/ScheduleName"
+    post:
+      security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.schedules] }]
+      tags: [schedules]
+      summary: Turn a paused schedule on again (its creator)
+      description: |
+        After the checks of creating it: what paused it must be fixed. It
+        fires next at its next time from now; the times it missed while
+        paused don't fire.
+      responses:
+        "200": { description: "On", content: { application/json: { schema: { $ref: "#/components/schemas/Schedule" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: "The schedule is not paused, or schedules are off", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "422": { description: "The parameters don't match the function's input contract", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  /v1/spaces/{id}/schedules/{name}/fire:
+    parameters:
+      - $ref: "#/components/parameters/SpaceID"
+      - $ref: "#/components/parameters/ScheduleName"
+    post:
+      security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.schedules] }]
+      tags: [schedules]
+      summary: Fire a schedule now, as a test (its creator)
+      description: |
+        The checks and rules of a fire at its time, except that it never
+        waits for the space's write slot (busy: skipped at once), and it
+        fires a paused schedule too. Its next fire time doesn't move. The
+        fire is returned whatever happened: started (with run_id; Location
+        is the run), skipped or refused (with the reason). A failed access
+        check pauses the schedule, as at a fire at its time.
+      responses:
+        "201": { description: "Fired (see outcome)", content: { application/json: { schema: { $ref: "#/components/schemas/ScheduleFire" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/SchedulesOff" }
+
+  /v1/spaces/{id}/schedules/{name}/fires:
+    parameters:
+      - $ref: "#/components/parameters/SpaceID"
+      - $ref: "#/components/parameters/ScheduleName"
+    get:
+      security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.read] }]
+      tags: [schedules]
+      summary: A schedule's fires, newest first (any role); kept as long as runs (runs.retention)
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/ScheduleFire" } }
+                  next_cursor: { type: string }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/SchedulesOff" }
+
   /v1/spaces/{id}/runs/{run_id}/events:
     parameters:
       - $ref: "#/components/parameters/SpaceID"
@@ -1346,6 +1589,7 @@ paths:
         - $ref: "#/components/parameters/Cursor"
         - { name: status, in: query, required: false, schema: { $ref: "#/components/schemas/RunStatus" } }
         - { name: owner, in: query, required: false, description: "Only runs this caller ID started", schema: { type: string } }
+        - { name: schedule, in: query, required: false, description: "Only runs this schedule (its name) started", schema: { type: string } }
         - { name: created_after, in: query, required: false, schema: { type: string, format: date-time } }
         - { name: created_before, in: query, required: false, schema: { type: string, format: date-time } }
       responses:
@@ -1948,6 +2192,17 @@ components:
       required: true
       description: Connection UUID (lowercase). Anything else is 400.
       schema: { type: string, format: uuid }
+    ScheduleName:
+      name: name
+      in: path
+      required: true
+      schema: { type: string, pattern: "^[a-z0-9][a-z0-9_-]{0,62}$" }
+    ScheduleID:
+      name: schedule_id
+      in: path
+      required: true
+      description: Schedule UUID (lowercase). Anything else is 400.
+      schema: { type: string, format: uuid }
     SessionID:
       name: session_id
       in: path
@@ -1971,6 +2226,7 @@ components:
     DockerUnavailable: { description: Docker is unavailable; retry later (Retry-After), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
     TooLarge: { description: A file, the space quota or the request is too large; nothing was stored, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
     SessionsUnavailable: { description: "No worker can hold the session now (the workers are drained, or none runs sessions): retry after Retry-After seconds (code sessions_unavailable)", headers: { Retry-After: { schema: { type: integer } } }, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    SchedulesOff: { description: "Schedules are off on this nbsandbox (schedules.enabled: false): listing, pausing and deleting still work where the service runs", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
     SessionAction: { description: Sent to the session, content: { application/json: { schema: { type: object, required: [ok], properties: { ok: { type: boolean } } } } } }
     VersionConflict:
       description: |
@@ -2458,6 +2714,82 @@ components:
         started_at: { type: string, format: date-time }
         finished_at: { type: string, format: date-time }
         result: { $ref: "#/components/schemas/Result" }
+        schedule:
+          type: object
+          required: [id]
+          description: The schedule that started it (absent for a run started otherwise)
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string, description: "Absent once the schedule was deleted" }
+        fire_time: { type: string, format: date-time, description: The fire time it was started for, with schedule }
+    ScheduleSettings:
+      type: object
+      additionalProperties: true
+      description: "A schedule's target (a notebook, or a function), its parameters, environment and size, and when it fires"
+      properties:
+        notebook: { type: string, description: "Path of an .ipynb file in the space, read at each fire" }
+        function: { type: string, description: A published function of the space }
+        version: { type: integer, minimum: 0, description: "For a function: this version (0 or absent: the latest at each fire)" }
+        parameters: { $ref: "#/components/schemas/Parameters" }
+        environment: { type: string, description: "The space environment its runs read their connections' names in (default: the space's default)" }
+        size: { type: string, description: "One of the sizes GET /v1/runtime lists; another than the default needs the scope nbsandbox.size.<name>" }
+        cron: { type: string, description: "Five fields: minute hour day-of-month month day-of-week (\"0 8 * * 1-5\": weekdays at 08:00)", example: "0 8 * * 1-5" }
+        time_zone: { type: string, description: "An IANA time zone the cron expression is read in (default UTC)", example: Europe/Berlin }
+    PauseRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        reason: { type: string, maxLength: 500 }
+    Schedule:
+      type: object
+      required: [id, space_id, name, creator, parameters, cron, time_zone, state, next_fires, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        space_id: { type: string, format: uuid }
+        name: { type: string }
+        creator: { type: string, description: "Who made it: its runs act as them (their role, bindings and run limits)" }
+        notebook: { type: string }
+        function: { type: string }
+        version: { type: integer, description: "A function's pinned version (absent: the latest at each fire)" }
+        parameters: { $ref: "#/components/schemas/Parameters" }
+        environment: { type: string }
+        size: { type: string }
+        cron: { type: string }
+        time_zone: { type: string }
+        state: { type: string, enum: ["on", paused] }
+        paused:
+          type: object
+          required: [by, at]
+          description: "While paused: who paused it (\"nbsandbox\" when a check at a fire failed), when and why"
+          properties:
+            by: { type: string }
+            reason: { type: string }
+            at: { type: string, format: date-time }
+        next_fires: { type: array, items: { type: string, format: date-time }, description: "Its next five fire times (none while paused)" }
+        last_fire: { $ref: "#/components/schemas/ScheduleFire" }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    ScheduleFire:
+      type: object
+      required: [fire_time, outcome]
+      properties:
+        fire_time: { type: string, format: date-time, description: "The time it fired for (for a fire now: when it was asked)" }
+        manual: { type: boolean, description: "Fired now (POST …/fire), not by the clock" }
+        fired_by: { type: string, description: "Who fired it now" }
+        outcome:
+          type: string
+          enum: [pending, started, skipped, refused]
+          description: |
+            pending: being submitted, or waiting for the space's write slot
+            (reason says so). started: run_id is its run. skipped: the
+            previous run was still going, the space stayed busy, the schedule
+            was paused, or nbsandboxd was down then. refused: a check failed
+            (the schedule was paused if the creator lost access), or the run
+            was refused (a run limit, the packages, the contract).
+        reason: { type: string }
+        run_id: { type: string, format: uuid }
+        run_status: { allOf: [{ $ref: "#/components/schemas/RunStatus" }], description: "Its run's status now (absent once the run was deleted)" }
+        decided_at: { type: string, format: date-time }
     CallerResult:
       type: object
       description: |

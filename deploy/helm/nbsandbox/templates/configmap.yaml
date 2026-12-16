@@ -39,6 +39,11 @@ data:
       lease: {{ .Values.runs.lease | quote }}
     functions:
       require_schemas: {{ .Values.functions.requireSchemas }}
+    schedules:
+      enabled: {{ .Values.schedules.enabled }}
+      min_interval: {{ .Values.schedules.minInterval | quote }}
+      max_per_space: {{ .Values.schedules.maxPerSpace }}
+      max_per_creator: {{ .Values.schedules.maxPerCreator }}
     audit:
       enabled: {{ .Values.audit.enabled }}
       retention: {{ .Values.audit.retention | quote }}

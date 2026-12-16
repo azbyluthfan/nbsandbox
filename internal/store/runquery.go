@@ -36,6 +36,10 @@ type Run struct {
 	PackageKey                                   string // the package set it needs, "" if none
 	Environment                                  string // the space environment its names were read in, "" if none
 	Size                                         string // its size, from limits.sizes ("" if none)
+	// ScheduleID is the schedule that started it and FireTime the fire time
+	// it was for ("" and nil for other runs).
+	ScheduleID string
+	FireTime   *time.Time
 }
 
 // Terminal reports whether the run has finished.
@@ -43,7 +47,7 @@ func (r Run) Terminal() bool { return r.Status != "queued" && r.Status != "runni
 
 const runCols = "id, space_id, owner, notebook, parameters_json, status, error_kind, fault, message, dependency_warnings, " +
 	"created_at, started_at, finished_at, queue_seq, function, version, notebook_sha256, output_schema, output_mode, client_app, writes_space, " +
-	"cancelled_by, cancel_reason, output_bytes, worker, token, lease_until, package_key, environment, size"
+	"cancelled_by, cancel_reason, output_bytes, worker, token, lease_until, package_key, environment, size, schedule_id, fire_time"
 
 func scanRun(s interface{ Scan(...any) error }) (Run, error) {
 	var r Run
@@ -51,10 +55,12 @@ func scanRun(s interface{ Scan(...any) error }) (Run, error) {
 	var started, finished sql.NullInt64
 	var writes int
 	var lease int64
+	var schedule sql.NullString
+	var fire sql.NullInt64
 	err := s.Scan(&r.ID, &r.SpaceID, &r.Owner, &r.Notebook, &r.ParametersJSON, &r.Status, &r.ErrorKind,
 		&r.Fault, &r.Message, &r.DependencyWarnings, &created, &started, &finished, &r.QueueSeq,
 		&r.Function, &r.Version, &r.NotebookSHA256, &r.OutputSchema, &r.OutputMode, &r.ClientApp, &writes, &r.CancelledBy, &r.CancelReason, &r.OutputBytes,
-		&r.Worker, &r.Token, &lease, &r.PackageKey, &r.Environment, &r.Size)
+		&r.Worker, &r.Token, &lease, &r.PackageKey, &r.Environment, &r.Size, &schedule, &fire)
 	r.WritesSpace = writes != 0
 	if err != nil {
 		return Run{}, err
@@ -62,6 +68,11 @@ func scanRun(s interface{ Scan(...any) error }) (Run, error) {
 	r.CreatedAt = time.UnixMilli(created)
 	if lease > 0 {
 		r.LeaseUntil = time.UnixMilli(lease)
+	}
+	r.ScheduleID = schedule.String
+	if fire.Valid {
+		t := time.UnixMilli(fire.Int64)
+		r.FireTime = &t
 	}
 	if started.Valid {
 		t := time.UnixMilli(started.Int64)
@@ -98,6 +109,7 @@ type RunFilter struct {
 	Owner         string // only this owner's runs (administrators, across spaces)
 	Worker        string // only the runs this worker holds or held (administrators)
 	Function      string // only invocations of this function
+	ScheduleID    string // only the runs this schedule started
 	CreatedAfter  *time.Time
 	CreatedBefore *time.Time
 }
@@ -132,6 +144,10 @@ func (db *DB) ListRuns(ctx context.Context, spaceID string, f RunFilter, cursor 
 	if f.Function != "" {
 		q += " AND function = ?"
 		args = append(args, f.Function)
+	}
+	if f.ScheduleID != "" {
+		q += " AND schedule_id = ?"
+		args = append(args, f.ScheduleID)
 	}
 	if f.CreatedAfter != nil {
 		q += " AND created_at > ?"
@@ -286,10 +302,12 @@ func (db *DB) submitRun(ctx context.Context, r NewRun, idem *Idempotency, ev *Ev
 	}
 	_, err = tx.ExecContext(ctx, `
 		INSERT INTO runs(id, space_id, owner, notebook, parameters_json, dependency_warnings, status, created_at,
-		                 function, version, notebook_sha256, output_schema, output_mode, client_app, writes_space, package_key, environment, size)
-		VALUES (?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		                 function, version, notebook_sha256, output_schema, output_mode, client_app, writes_space, package_key, environment, size,
+		                 schedule_id, fire_time)
+		VALUES (?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		r.ID, r.SpaceID, r.Owner, r.Notebook, r.ParametersJSON, r.DependencyWarnings, r.CreatedAt.UnixMilli(),
-		r.Function, r.Version, r.NotebookSHA256, r.OutputSchema, modeOrSingle(r.OutputMode), r.ClientApp, boolInt(!r.ReadOnlySpace), r.PackageKey, r.Environment, r.Size)
+		r.Function, r.Version, r.NotebookSHA256, r.OutputSchema, modeOrSingle(r.OutputMode), r.ClientApp, boolInt(!r.ReadOnlySpace), r.PackageKey, r.Environment, r.Size,
+		nullString(r.ScheduleID), nullTime(r.FireTime))
 	if err != nil {
 		if uniqueViolation(err, "one_active_writer_per_space") {
 			return "", false, 0, ErrActiveRun

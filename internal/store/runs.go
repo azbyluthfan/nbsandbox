@@ -59,6 +59,10 @@ type NewRun struct {
 	Credentials []RunCredential
 	// Size is the run's size, from limits.sizes ("" if none).
 	Size string
+	// ScheduleID and FireTime: the schedule that started it and the fire
+	// time it was for ("" and nil for other runs).
+	ScheduleID string
+	FireTime   *time.Time
 }
 
 // RunLimit is a limit on runs queued or running: of the spaces Key created

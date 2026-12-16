@@ -2,7 +2,7 @@
 
 # Operating nbsandbox
 
-Monitoring, backups, upgrades, capacity and runbooks. The commands assume the production Compose stack from [deploy/docker.md](../deploy/docker.md), run from the repository folder, with this shell function defined (it works in bash and zsh):
+Monitoring, backups, upgrades, capacity, schedules and runbooks. The commands assume the production Compose stack from [deploy/docker.md](../deploy/docker.md), run from the repository folder, with this shell function defined (it works in bash and zsh):
 
 ```bash
 compose() { sudo docker compose -f deploy/docker-compose.yml --env-file deploy/.env "$@"; }
@@ -15,4 +15,5 @@ compose() { sudo docker compose -f deploy/docker-compose.yml --env-file deploy/.
 - [Capacity and run sizes](capacity.md): how big a host or worker must be, and the run sizes users can choose.
 - [Operating connections](connections.md): the keys, the egress gateway, the fetcher image and HTTP APIs, in operation.
 - [Operating sessions](sessions.md): what interactive sessions need from a deployment, and how they behave across restarts and drains.
+- [Operating schedules](schedules.md): which processes fire them, exactly once across API nodes, restarts, settings, and acting without a token.
 - [Runbooks](runbooks.md): what to do when an alert fires or something breaks: nbsandboxd or Docker down, a full disk, a runaway run, a backlog.

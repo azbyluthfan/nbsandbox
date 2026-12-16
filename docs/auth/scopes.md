@@ -14,8 +14,9 @@ Each endpoint needs one scope (listed per operation in [api/openapi.yaml](../../
 | `nbsandbox.size.<name>` | start runs and call functions with the size `<name>`, one of `limits.sizes` other than the default ([operate/capacity.md](../operate/capacity.md#run-sizes)); the default size needs none |
 | `nbsandbox.functions.invoke` | call functions |
 | `nbsandbox.functions.publish` | publish and delete functions |
+| `nbsandbox.schedules` | create, change, pause, resume, delete and fire now schedules, which start runs at set times as their creator ([use/schedules.md](../use/schedules.md)) (since 0.7); reading them and their fires needs `nbsandbox.read`. A schedule's runs need no token at fire time: they are checked against the creator's role and bindings then |
 | `nbsandbox.connections` | create, change and delete your connections (data sources), and bind them to your spaces; reading them, never their secrets, needs `nbsandbox.read` |
-| `nbsandbox.admin` | every owner's spaces: list them, give one to another owner, delete one (`/v1/admin/spaces`, gRPC `AdminService`); every owner's runs and sessions, stopping them; draining; the audit log. Grant it only to operators: it is never implied by the others |
+| `nbsandbox.admin` | every owner's spaces: list them, give one to another owner, delete one (`/v1/admin/spaces`, gRPC `AdminService`); every owner's runs and sessions, stopping them; pausing any schedule; draining; the audit log. Grant it only to operators: it is never implied by the others |
 
 A backend that only calls functions needs `nbsandbox.functions.invoke nbsandbox.read` (read lets it fetch results and follow status).
 

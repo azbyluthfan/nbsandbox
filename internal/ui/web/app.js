@@ -17,6 +17,7 @@
 //   #/<user>/<space>/d/<path>    a folder
 //   #/<user>/<space>/r/<run>     a run
 //   #/<user>/<space>/fn/<name>   a function
+//   #/<user>/<space>/s/<name>    a schedule
 //   #/<user>/~connections        the user's connections
 //   #/<user>/~compute            the workers
 
@@ -26,6 +27,7 @@ import { kindOf } from "./viewers.js";
 import { showRun } from "./run.js";
 import { openFilePage } from "./filepage.js";
 import { showFunction, publishDialog } from "./functions.js";
+import { schedulesSection, showSchedule } from "./schedules.js";
 import { loadCompletions } from "./complete.js";
 import { sessionBar } from "./sessionbar.js";
 import { showCompute } from "./compute.js";
@@ -134,6 +136,7 @@ async function route() {
   if (h.kind === "d" && h.target) return openFolder(h.target);
   if (h.kind === "r" && h.target) return openRun(h.target);
   if (h.kind === "fn" && h.target) return openFunction(h.target);
+  if (h.kind === "s" && h.target) return openSchedule(h.target);
   return showOverview();
 }
 
@@ -797,6 +800,7 @@ function showOverview() {
   page.append(nbSection);
   page.append(packagesSection(state.space));
   if (state.connectionsOn) page.append(spaceConnectionsSection(state.api, state.space, roleHere(), () => go(state.user, "~connections")));
+  page.append(schedulesSection(state, roleHere(), (name) => go(state.user, state.space, "s", name), () => {}));
   page.append(membersSection(state.api, state.space, state.user, roleHere(), (left) => (left ? go(state.user) : reload())));
 
   if (state.runs.length) {
@@ -926,6 +930,13 @@ function openFunction(name) {
   state.page = showFunction(newPage(), state, name, {
     openRun: (id) => reload().then(() => go(state.user, state.space, "r", id)),
     deleted: () => reload().then(() => go(state.user, state.space)),
+  });
+}
+
+function openSchedule(name) {
+  state.page = showSchedule(newPage(), state, name, roleHere(), {
+    openRun: (id) => reload().then(() => go(state.user, state.space, "r", id)),
+    deleted: () => go(state.user, state.space),
   });
 }
 

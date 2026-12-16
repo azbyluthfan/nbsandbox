@@ -32,6 +32,7 @@ import (
 	"github.com/azbyluthfan/nbsandbox/internal/compute"
 	"github.com/azbyluthfan/nbsandbox/internal/connections"
 	"github.com/azbyluthfan/nbsandbox/internal/runs"
+	"github.com/azbyluthfan/nbsandbox/internal/schedules"
 	"github.com/azbyluthfan/nbsandbox/internal/sessions"
 	"github.com/azbyluthfan/nbsandbox/internal/spaces"
 	"github.com/azbyluthfan/nbsandbox/internal/store"
@@ -56,6 +57,8 @@ type Deps struct {
 	Sessions *sessions.Manager
 	// Connections are users' data sources (nil: turned off).
 	Connections *connections.Service
+	// Schedules start runs at set times (nil: none on this server).
+	Schedules *schedules.Service
 }
 
 // maxMessage bounds one message; uploads stream any number of them.
@@ -82,6 +85,7 @@ func Handler(d Deps) http.Handler {
 		func() (string, http.Handler) { return nbsandboxv1connect.NewAdminServiceHandler(s, opts...) },
 		func() (string, http.Handler) { return nbsandboxv1connect.NewSessionServiceHandler(s, opts...) },
 		func() (string, http.Handler) { return nbsandboxv1connect.NewConnectionServiceHandler(s, opts...) },
+		func() (string, http.Handler) { return nbsandboxv1connect.NewScheduleServiceHandler(s, opts...) },
 	} {
 		path, handler := h()
 		mux.Handle(path, handler)
@@ -97,6 +101,7 @@ type server struct {
 	nbsandboxv1connect.UnimplementedAdminServiceHandler
 	nbsandboxv1connect.UnimplementedSessionServiceHandler
 	nbsandboxv1connect.UnimplementedConnectionServiceHandler
+	nbsandboxv1connect.UnimplementedScheduleServiceHandler
 }
 
 // Procedures lists every RPC's operation, from the service descriptors, for
@@ -188,6 +193,8 @@ func targetOf(msg any) (space, target string) {
 	switch {
 	case get("session_id") != "":
 		target = get("session_id")
+	case get("schedule_id") != "":
+		target = get("schedule_id")
 	case run != "" && path != "":
 		target = run + "/" + path
 	case run != "":

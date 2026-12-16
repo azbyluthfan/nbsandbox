@@ -22,6 +22,7 @@ For people who run notebooks, in the web editor or with scripts. Index: [use/](u
 - [Runs](use/runs.md): starting a run with parameters; what a run gets (limits, files, no network); its statuses; packages.
 - [Results and live logs](use/results.md): a finished run's result, outputs and rendered notebook; building documents (decks, Word, Excel, PDF) as artifacts; following the log as it is written.
 - [The web UI](use/web-ui.md): what the browser editor can do.
+- [Schedules](use/schedules.md): running a notebook or calling a function at set times, as yourself: cron and time zones, what happens when a fire is skipped, waits or is refused, and pausing.
 - [Interactive sessions](use/sessions.md): a notebook's live kernel, in the editor or through the API: read-write or read-only files, limits, usage.
 - [Sharing a space](use/sharing.md): roles (read, write, owner), what sharing trusts, and each member reading data with their own connections.
 - [A space's own packages](use/packages.md): adding Python packages with a requirements.txt, how the package set is built, and the operator's settings.
@@ -33,6 +34,7 @@ For services, scripts and AI agents that call nbsandbox. Index: [api/](api/READM
 - [The HTTP API](api/overview.md): start here: authentication, IDs, errors, lists, the endpoint overview, viewing the spec, and the compatibility policy.
 - [Spaces and files](api/spaces-and-files.md): setting up a space and its files, editing a file without overwriting someone else's changes, organising files, sharing.
 - [Runs](api/runs.md): running a notebook and collecting its outputs, publishing and calling it, and which progress stream to use.
+- [Schedules](api/schedules.md): creating, changing, pausing and firing schedules; their fires and the runs they started.
 - [Sessions and connections](api/sessions-and-connections.md): opening a notebook's session and talking to its kernel; creating and binding connections.
 - [Errors and retries](api/errors.md): every error code, which ones to retry, and retrying safely with an Idempotency-Key.
 - [gRPC](api/grpc.md): the same operations over gRPC, gRPC-Web and Connect, and the services and their RPCs.
@@ -85,6 +87,7 @@ Running a deployment day to day. Index: [operate/](operate/README.md).
 - [Capacity and run sizes](operate/capacity.md): how big a host or worker must be, and the run sizes users can choose.
 - [Operating connections](operate/connections.md): the keys, the egress gateway, the fetcher image and HTTP APIs, in operation.
 - [Operating sessions](operate/sessions.md): what interactive sessions need from a deployment, and how they behave across restarts and drains.
+- [Operating schedules](operate/schedules.md): which processes fire them, exactly once across API nodes, restarts, settings, and acting without a token.
 - [Runbooks](operate/runbooks.md): what to do when an alert fires or something breaks: nbsandboxd or Docker down, a full disk, a runaway run, a backlog.
 
 ## Security and isolation
@@ -119,3 +122,4 @@ Releasing, and the plans each feature was built from. Index: [project/](project/
 - [Design: shared spaces](project/plan-shared-spaces.md): roles, names per member, the API and the web UI for sharing a space.
 - [Design: the compute view](project/plan-compute-view.md): workers and usage samples, and how users see them.
 - [Design: v0.6](project/plan-v0.6.md): session scopes, spaces for automation, run limits, per-run credentials, the operator's connections, run sizes, packages on Kubernetes.
+- [Design: scheduled runs](project/plan-scheduled-runs.md): running a notebook or function on a cron schedule, as the user who made it: firing once, skipping, missed fires, access checks.

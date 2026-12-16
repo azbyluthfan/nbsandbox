@@ -151,4 +151,4 @@ Without SSE, poll with `GET …/runs/{run_id}/result?wait=30s`: one request per 
 
 ---
 
-The API guide: [The HTTP API](overview.md) · [Spaces and files](spaces-and-files.md) · **Runs** · [Sessions and connections](sessions-and-connections.md) · [Errors and retries](errors.md) · [gRPC](grpc.md)
+The API guide: [The HTTP API](overview.md) · [Spaces and files](spaces-and-files.md) · **Runs** · [Schedules](schedules.md) · [Sessions and connections](sessions-and-connections.md) · [Errors and retries](errors.md) · [gRPC](grpc.md)
