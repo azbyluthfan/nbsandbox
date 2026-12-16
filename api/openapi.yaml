@@ -2439,7 +2439,7 @@ components:
         ended_at: { type: string, format: date-time }
         end_reason: { type: string, description: "Why it ended (idle, its maximum length, ended by someone, its container stopped)" }
         ended_by: { type: string, description: Who ended it (absent when it ended by itself) }
-        owner: { type: string, description: Administrators only }
+        owner: { type: string, description: "Who opened it: in a space's lists of sessions, and for administrators" }
         worker: { type: string, description: The worker holding it (administrators only) }
         environment: { type: string, description: "The space environment it reads its connections' names in; absent if the space binds none" }
         usage:

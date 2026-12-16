@@ -47,6 +47,7 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 - **The web UI with OIDC sign-in starts without users.yaml,** as the settings check already allowed; the Helm chart (which mounts users.yaml only for basic auth) failed to start with `ui.enabled: true` and `ui.auth: oidc`.
 - **`nbsandbox.emit()` raised in an interactive session** ("this notebook returns one value"): a session has no contract to fix the output mode. It now shows its items under the cell, as `output()` does ([use/sessions.md](docs/use/sessions.md#notebooks-written-for-runs)).
 - **A session's kernel completed with Jedi,** which the interactive design had turned off for speed (2–5 ms without it, 36 ms median with it): the kernel's completer now runs without Jedi; columns and keys still complete ([perf/runs-and-sessions.md](docs/perf/runs-and-sessions.md)).
+- **A space's open sessions didn't say whose they were:** an owner's `GET …/sessions` listed every member's sessions without `owner`, which the list of ended sessions has. Both lists now carry it; gRPC `ListSessions` the same.
 
 ### Not yet
 

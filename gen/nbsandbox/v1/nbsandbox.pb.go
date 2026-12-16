@@ -9224,7 +9224,7 @@ type Session struct {
 	EndedAt       *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=ended_at,json=endedAt,proto3" json:"ended_at,omitempty"`
 	EndReason     string                 `protobuf:"bytes,8,opt,name=end_reason,json=endReason,proto3" json:"end_reason,omitempty"`
 	EndedBy       string                 `protobuf:"bytes,9,opt,name=ended_by,json=endedBy,proto3" json:"ended_by,omitempty"`
-	Owner         string                 `protobuf:"bytes,10,opt,name=owner,proto3" json:"owner,omitempty"`             // administrators only
+	Owner         string                 `protobuf:"bytes,10,opt,name=owner,proto3" json:"owner,omitempty"`             // who opened it: in ListSessions, and for administrators
 	Worker        string                 `protobuf:"bytes,11,opt,name=worker,proto3" json:"worker,omitempty"`           // administrators only
 	Environment   string                 `protobuf:"bytes,12,opt,name=environment,proto3" json:"environment,omitempty"` // the space environment it reads its names in
 	Usage         *SessionUsageSummary   `protobuf:"bytes,13,opt,name=usage,proto3" json:"usage,omitempty"`             // an ended session's, in ListSessions with status ended

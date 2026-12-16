@@ -106,7 +106,9 @@ func (s *server) ListSessions(ctx context.Context, req *connect.Request[pb.ListS
 	}
 	out := &pb.ListSessionsResponse{}
 	for _, sess := range list {
-		out.Items = append(out.Items, toSession(sess, false))
+		v := toSession(sess, false)
+		v.Owner = sess.Owner // the owners of the space see everyone's
+		out.Items = append(out.Items, v)
 	}
 	return connect.NewResponse(out), nil
 }
