@@ -30,7 +30,7 @@ import sys
 import uuid
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from nbsandbox_runner import _ipc_kernel_manager, install_kernel_startup  # noqa: E402
+from nbsandbox_runner import _ipc_kernel_manager, install_kernel_startup, seed_font_cache  # noqa: E402
 
 ALLOWED_IN = {
     "shell": {"execute_request", "complete_request", "inspect_request", "is_complete_request", "kernel_info_request"},
@@ -329,6 +329,7 @@ def session_folders():
 async def main():
     session_folders()
     install_kernel_startup()
+    seed_font_cache()
     loop = asyncio.get_running_loop()
     reader = asyncio.StreamReader(limit=16 << 20)
     await loop.connect_read_pipe(lambda: asyncio.StreamReaderProtocol(reader), sys.stdin)

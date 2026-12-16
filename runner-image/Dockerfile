@@ -35,8 +35,16 @@ ENV PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     PYTHONDONTWRITEBYTECODE=1
 
+# Fonts, for the text runs draw themselves (charts, reportlab PDFs): Noto
+# for every script but Chinese, Japanese and Korean (fonts-noto-core), and
+# Noto Sans CJK Regular for those (one face of fonts-noto-cjk; its bold and
+# serif faces would add about 70 MB). About 63 MB, 35 MB compressed.
 COPY requirements.txt /tmp/requirements.txt
-RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/* \
+RUN printf '%s\n' 'path-exclude=/usr/share/fonts/opentype/noto/NotoSerifCJK*' \
+      'path-exclude=/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc' > /etc/dpkg/dpkg.cfg.d/nbsandbox-fonts \
+ && apt-get update && apt-get upgrade -y --no-install-recommends \
+ && apt-get install -y --no-install-recommends fonts-noto-core fonts-noto-cjk \
+ && rm -rf /var/lib/apt/lists/* \
  && pip install --root-user-action=ignore --require-hashes --no-deps -r /tmp/requirements.txt \
  && rm /tmp/requirements.txt \
  # Runs have no network, so pip is of no use there: removed, with the
@@ -60,6 +68,13 @@ RUN echo /opt/nbsandbox/lib > "$(python -c 'import sysconfig; print(sysconfig.ge
 COPY export_completions.py /opt/nbsandbox/
 RUN HOME=/tmp MPLCONFIGDIR=/tmp/matplotlib python /opt/nbsandbox/export_completions.py /opt/nbsandbox/completions.json.gz \
  && rm -rf /tmp/matplotlib
+
+# matplotlib falls back across the Noto fonts, character by character, and
+# its font list is built here: scanning the fonts takes seconds, and a run's
+# MPLCONFIGDIR is an empty /tmp, so the runner copies the list in.
+COPY configure_matplotlib.py /tmp/
+RUN HOME=/tmp python /tmp/configure_matplotlib.py /opt/nbsandbox/matplotlib \
+ && rm /tmp/configure_matplotlib.py && chmod -R a+rX /opt/nbsandbox/matplotlib
 
 # The root filesystem is read-only at run time; everything writable lives in
 # /tmp (a tmpfs), /run (this run's folder) or /space (the space's files,

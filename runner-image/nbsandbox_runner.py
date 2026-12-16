@@ -444,6 +444,27 @@ def install_kernel_startup():
         dst.write(src.read())
 
 
+FONT_CACHE = "/opt/nbsandbox/matplotlib"
+
+
+def seed_font_cache(src=FONT_CACHE):
+    """Copies matplotlib's font list, built with the image, into
+    $MPLCONFIGDIR (in /tmp, empty at every start), so the first chart of a
+    run doesn't scan the image's fonts again (seconds). matplotlib rebuilds
+    the list itself if it is missing or from another version."""
+    dst = os.environ.get("MPLCONFIGDIR")
+    if not dst or not os.path.isdir(src):
+        return
+    try:
+        os.makedirs(dst, exist_ok=True)
+        for name in os.listdir(src):
+            if name.startswith("fontlist-") and name.endswith(".json") and not os.path.exists(os.path.join(dst, name)):
+                with open(os.path.join(src, name), "rb") as f, open(os.path.join(dst, name), "wb") as g:
+                    g.write(f.read())
+    except OSError:
+        pass  # only slower
+
+
 RENDER_TIMEOUT = 300  # seconds
 
 _renderer = {}  # "exporter": a warmed-up HTMLExporter, or "error"
@@ -552,6 +573,7 @@ def main(argv):
     logging.basicConfig(level=logging.INFO, handlers=[handler])
 
     install_kernel_startup()
+    seed_font_cache()
 
     import papermill
     from papermill.exceptions import PapermillExecutionError
