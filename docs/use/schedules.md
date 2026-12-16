@@ -7,7 +7,7 @@ A schedule runs a notebook, or calls a published function, at set times: a repor
 ## What a schedule has
 
 - **A name**, unique in the space, like a function's (lowercase letters, digits, `-` and `_`). It can't change.
-- **A target:** a **notebook** of the space, by path, run as it is at each fire, like starting a run; or a **function**, by name, called like an invocation: a pinned `version`, or without one the latest version at each fire.
+- **A target:** a **notebook** of the space, by path, run as it is at each fire, like starting a run (a Python script, `.py`, too: give its path as `notebook`; see [runs.md](runs.md#python-scripts)); or a **function**, by name, called like an invocation: a pinned `version`, or without one the latest version at each fire.
 - **Parameters**, checked against the notebook's or function's input contract when you save the schedule, and again at each fire (the notebook may have changed since).
 - **An environment and a size**, as for a run ([runs.md](runs.md), [connect/use.md](../connect/use.md)). Without them, the space's default environment and the default size.
 - **When:** a **cron expression** and a **time zone**.
@@ -82,7 +82,7 @@ An owner who isn't the creator can stop a schedule but not make it run something
 
 ## In the web UI
 
-A space's page has a **Schedules** section: each schedule with its target, whether it is on, its next fire in your local time, and how its last fire went. **New schedule** creates one: a name, a notebook or a function (a pinned version, or the latest), a cron expression (or one of the common ones), a time zone (yours by default), parameters as JSON, and an environment. The size isn't offered there yet: set it through the API.
+A space's page has a **Schedules** section: each schedule with its target, whether it is on, its next fire in your local time, and how its last fire went. **New schedule** creates one: a name, a notebook (or a Python script) or a function (a pinned version, or the latest), a cron expression (or one of the common ones), a time zone (yours by default), parameters as JSON, and an environment. The size isn't offered there yet: set it through the API.
 
 A schedule's page shows its next five fire times, in its time zone and in yours, and its recent fires with their outcome, reason and run (a fire's row opens its run). The buttons are the ones you may use: **Fire now**, **Change** and **Resume** for its creator; **Pause** and **Delete** for its creator or an owner of the space. A run a schedule started says so on its page, with the fire time.
 

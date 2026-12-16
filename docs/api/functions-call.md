@@ -46,7 +46,7 @@ Every finished call has the same shape: the `output` if it succeeded, an `error`
 | `interrupted` | nbsandboxd or Docker stopped mid-call | **yes** |
 | `platform_error` | couldn't start or finish for platform reasons | **yes** |
 
-`cell_index` is 0-based and counts the notebook's own cells. Retry only when `retryable` is true; the others will fail the same way with the same input.
+`cell_index` is 0-based and counts the notebook's own cells; a function published from a Python script has none, and its message names the script's line. Retry only when `retryable` is true; the others will fail the same way with the same input.
 
 **Cancel:** `POST .../runs/{id}/cancel`, optionally with `{"reason": "superseded"}`. The reason is returned in the result.
 

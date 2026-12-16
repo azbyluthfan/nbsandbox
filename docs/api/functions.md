@@ -41,6 +41,7 @@ nbsandbox.output({"region": region, "forecast": forecast, "table": df})
   Anything else raises `TypeError` in that cell, so the call fails with a clear traceback. Calling `nbsandbox.output` again replaces the earlier value. The limit is 1 MiB by default (`runs.max_output`); write larger results to a file in `NBSANDBOX_OUTPUT_DIR` (an artifact) instead.
 - **Or a stream of items:** instead of one value, a notebook can send its output as items, as each is ready, with `nbsandbox.emit(item)` (same conversions; optionally `total=` how many to expect). The caller gets each item at once, for example to draw a chart as data arrives, and the result's `output` is the list of items. A notebook does one or the other, never both; see the contract below and [5. Streamed output](functions-call.md#5-streamed-output).
 - **Progress:** `nbsandbox.progress(fraction, message)` tells callers watching how far along it is. It never changes the result.
+- **A Python script instead:** publish a `.py` file the same way (`"notebook": "score.py"`). The caller's parameters are its global variables, set before its first line, or read them with `nbsandbox.parameters()`; it returns its result with `nbsandbox.output` or `nbsandbox.emit`, as above. A script has no metadata, so its contract is given in the publish request (next section). See [use/runs.md](../use/runs.md#python-scripts).
 - **Files:** a call sees the published bundle (step 3) read-only, as its working directory. It can write only to `NBSANDBOX_OUTPUT_DIR` (artifacts), `/tmp`, and through `nbsandbox.output`.
 
 ## 2. The contract
@@ -62,8 +63,9 @@ Every function has a contract: what it accepts, and how it returns its result. D
 "output": {"mode": "stream", "item": {"type": "object", "required": ["region", "total"]}}
 ```
 
+- **A Python script** has no metadata: give its contract in the publish request, `{"notebook": "score.py", "contract": {"input": {...}, "output": {...}}}`. Without one it has no schemas (and `functions.require_schemas: true` refuses it, saying so).
 - **Without a contract:** any JSON object in, and the mode comes from the notebook's calls: one value if it calls `nbsandbox.output` (or nothing), a stream if it calls `nbsandbox.emit`.
-- **Checked when publishing:** nbsandbox scans the notebook's cells for the two calls. A notebook that calls both, or contradicts its declared mode, is refused with `400`, naming the cells. `functions.require_schemas: true` also refuses a function without input and output schemas.
+- **Checked when publishing:** nbsandbox scans the notebook's cells for the two calls. A notebook that calls both, or contradicts its declared mode, is refused with `400`, naming the cells (for a script, the script). `functions.require_schemas: true` also refuses a function without input and output schemas.
 - **Checked while running** (what a scan can't see, such as calls through another variable): calling the other mode's function fails the call as `output_invalid`.
 - **Bad parameters** are rejected before anything runs: `400 invalid_parameters`, with a `problems` list of JSON pointers and messages.
 - **An output that doesn't match** (or no output when one is declared), or an item that doesn't match `item`, ends the call as `failed` with `error.kind: output_invalid`.
