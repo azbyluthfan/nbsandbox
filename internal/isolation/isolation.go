@@ -103,7 +103,17 @@ type Fetcher struct {
 	// HTTP port (no DuckDB, no Arrow Flight): the runner gets no Flight
 	// address and the Flight port stays closed.
 	HTTPOnly bool
+	// Records, if set, is given each write the fetcher records while it
+	// runs (its output lines starting FetcherRecordPrefix; the line whole):
+	// backends follow the fetcher's output for them until it is removed
+	// (docs/project/plan-writes.md). Nothing else of its output after it
+	// serves goes anywhere.
+	Records func(line string)
 }
+
+// FetcherRecordPrefix starts a line a fetcher prints for each write
+// (fetcher.py's RECORD), signed with the run's record key.
+const FetcherRecordPrefix = "fetcher: write "
 
 // FetcherCredentialsUpdater is a backend that can replace an open
 // session's (or run's) fetcher credentials in place (Kubernetes: the

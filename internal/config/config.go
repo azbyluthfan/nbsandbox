@@ -238,6 +238,21 @@ type Connections struct {
 	// secret, and each run, session or call supplies its own credential.
 	// A space's owner declares a name as one with the type "defined:<name>".
 	Defined []DefinedConnection `yaml:"defined"`
+	// Writes are runs' writes through writable connections
+	// (docs/connect/writes.md).
+	Writes ConnectionWrites `yaml:"writes"`
+}
+
+// ConnectionWrites configures writes to external sources: off for the
+// whole nbsandbox, or capped per run. Nothing is writable until a
+// connection's owner makes it read_write.
+type ConnectionWrites struct {
+	// Enabled: false refuses every write, whatever connections allow.
+	Enabled bool `yaml:"enabled"`
+	// MaxBytes caps what one run, session or function call may write,
+	// counted as the Arrow bytes its fetcher receives; past it, writes are
+	// refused for the rest of the run.
+	MaxBytes Size `yaml:"max_bytes"`
 }
 
 // DefinedConnection is a connection the operator defines: an http one with
@@ -637,7 +652,7 @@ func Default() Settings {
 			Vault: VaultSettings{Mount: "secret", Prefix: "nbsandbox/connections", AuthMount: "kubernetes", References: []string{}}},
 			Gateway: Gateway{Address: "nbsandbox-gateway:3128"}, FetcherImage: "nbsandbox-fetcher:dev", FetcherMemory: 512 * MiB, FetcherCPUs: 1, FetcherSpill: 4 * GiB,
 			FetcherHTTPMemory: 128 * MiB, FetcherHTTPCPUs: 0.25,
-			Defined: []DefinedConnection{}},
+			Defined: []DefinedConnection{}, Writes: ConnectionWrites{Enabled: true, MaxBytes: GiB}},
 		UI: UI{Enabled: false, Listen: "127.0.0.1:8090", Auth: "none",
 			Session: UISession{Idle: time.Hour, Max: 12 * time.Hour},
 			OIDC: UIOIDC{Scopes: []string{"openid", "profile", auth.ScopeRead, auth.ScopeSpacesWrite, auth.ScopeFilesWrite,
@@ -856,16 +871,17 @@ func applyEnv(s *Settings, getenv func(string) string) error {
 		}
 	}
 	for name, p := range map[string]*bool{
-		"NBSANDBOX_S3_TLS":                 &s.Storage.S3.TLS,
-		"NBSANDBOX_S3_CREATE_BUCKET":       &s.Storage.S3.CreateBucket,
-		"NBSANDBOX_AZURE_CREATE_CONTAINER": &s.Storage.Azure.CreateContainer,
-		"NBSANDBOX_REQUIRE_SCHEMAS":        &s.Functions.RequireSchemas,
-		"NBSANDBOX_AUDIT_ENABLED":          &s.Audit.Enabled,
-		"NBSANDBOX_PACKAGES_ENABLED":       &s.Packages.Enabled,
-		"NBSANDBOX_AUDIT_DOWNLOADS":        &s.Audit.Downloads,
-		"NBSANDBOX_SESSIONS_ENABLED":       &s.Sessions.Enabled,
-		"NBSANDBOX_CONNECTIONS_ENABLED":    &s.Connections.Enabled,
-		"NBSANDBOX_SCHEDULES_ENABLED":      &s.Schedules.Enabled,
+		"NBSANDBOX_S3_TLS":                     &s.Storage.S3.TLS,
+		"NBSANDBOX_S3_CREATE_BUCKET":           &s.Storage.S3.CreateBucket,
+		"NBSANDBOX_AZURE_CREATE_CONTAINER":     &s.Storage.Azure.CreateContainer,
+		"NBSANDBOX_REQUIRE_SCHEMAS":            &s.Functions.RequireSchemas,
+		"NBSANDBOX_AUDIT_ENABLED":              &s.Audit.Enabled,
+		"NBSANDBOX_PACKAGES_ENABLED":           &s.Packages.Enabled,
+		"NBSANDBOX_AUDIT_DOWNLOADS":            &s.Audit.Downloads,
+		"NBSANDBOX_SESSIONS_ENABLED":           &s.Sessions.Enabled,
+		"NBSANDBOX_CONNECTIONS_ENABLED":        &s.Connections.Enabled,
+		"NBSANDBOX_CONNECTIONS_WRITES_ENABLED": &s.Connections.Writes.Enabled,
+		"NBSANDBOX_SCHEDULES_ENABLED":          &s.Schedules.Enabled,
 	} {
 		if v := getenv(name); v != "" {
 			b, err := strconv.ParseBool(v)
@@ -891,6 +907,13 @@ func applyEnv(s *Settings, getenv func(string) string) error {
 			}
 			*p = n
 		}
+	}
+	if v := getenv("NBSANDBOX_CONNECTIONS_WRITES_MAX_BYTES"); v != "" {
+		z, err := ParseSize(v)
+		if err != nil {
+			return fmt.Errorf("NBSANDBOX_CONNECTIONS_WRITES_MAX_BYTES: %w", err)
+		}
+		s.Connections.Writes.MaxBytes = z
 	}
 	if v := getenv("NBSANDBOX_RUN_WORKER_MEMORY"); v != "" {
 		z, err := ParseSize(v)
@@ -1168,6 +1191,9 @@ func (s Settings) Validate() error {
 		}
 		if c.FetcherHTTPMemory < 64*MiB || c.FetcherHTTPCPUs <= 0 {
 			add("connections: fetcher_http_memory must be at least 64MiB and fetcher_http_cpus positive (got %s, %v)", c.FetcherHTTPMemory, c.FetcherHTTPCPUs)
+		}
+		if c.Writes.MaxBytes < MiB {
+			add("connections.writes.max_bytes: at least 1MiB (what one run may write), got %s", c.Writes.MaxBytes)
 		}
 		for _, a := range c.Allowed {
 			if err := ValidAllowedEntry(a); err != nil {

@@ -23,7 +23,7 @@ func (d credData) Resolve(context.Context, string, string, string, []string) (st
 	return "dev", map[string]string{"people": "conn-1"}, nil
 }
 
-func (d credData) Fetcher(ctx context.Context, id, _ string, _ map[string]string, _ time.Time) (*isolation.Fetcher, error) {
+func (d credData) Fetcher(ctx context.Context, id, _ string, _ map[string]string, _ time.Time, _ connections.Scope) (*isolation.Fetcher, error) {
 	creds, err := d.Credentials(ctx, id)
 	return &isolation.Fetcher{Image: "fetcher:test", Token: "t", Credentials: creds}, err
 }

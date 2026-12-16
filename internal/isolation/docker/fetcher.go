@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/moby/moby/api/pkg/stdcopy"
@@ -145,6 +146,7 @@ func (b *Backend) startFetcher(ctx context.Context, spec isolation.RunSpec, kind
 	netName := NetworkName(spec.RunID)
 	var fetcherID string
 	joined := false
+	stopFollowing := func() {}
 	cleanup := func() {
 		cctx, cancel := freshContext(ctx)
 		defer cancel()
@@ -153,6 +155,7 @@ func (b *Backend) startFetcher(ctx context.Context, spec isolation.RunSpec, kind
 				b.log.Warn("remove fetcher", "run_id", spec.RunID, "error", err)
 			}
 		}
+		stopFollowing() // its output ends with it: the last records are read first
 		if joined {
 			if err := b.client.NetworkDisconnect(cctx, netName, f.Gateway); err != nil && !IsNotFound(err) {
 				b.log.Warn("disconnect the gateway from a run network", "run_id", spec.RunID, "error", err)
@@ -188,9 +191,11 @@ func (b *Backend) startFetcher(ctx context.Context, spec isolation.RunSpec, kind
 	if err := b.client.ContainerStart(cctx, id); err != nil {
 		return cleanup, "", fmt.Errorf("%w: start the fetcher: %w", isolation.ErrStart, err)
 	}
-	if err := b.fetcherReady(ctx, id, out); err != nil {
+	stop, err := b.fetcherReady(ctx, id, out, f.Records)
+	if err != nil {
 		return cleanup, "", fmt.Errorf("%w: %w", isolation.ErrStart, err)
 	}
+	stopFollowing = stop
 	ip, err := b.client.ContainerIP(cctx, id, netName)
 	if err != nil || ip == "" {
 		return cleanup, "", fmt.Errorf("%w: the fetcher's address on the run's network: %w", isolation.ErrStart, cmp.Or(err, errors.New("none")))
@@ -203,19 +208,30 @@ func hostsEntry(id, ip string) string { return FetcherName(id) + ":" + ip }
 
 // fetcherReady follows the fetcher's output into the run's log until it
 // says it serves. If it ends first, its last lines say why (a source it
-// couldn't attach, say).
-func (b *Backend) fetcherReady(ctx context.Context, id string, out isolation.LineSink) error {
-	lctx, cancel := context.WithTimeout(ctx, fetcherStartTimeout)
-	defer cancel()
+// couldn't attach, say). With records, it then keeps following the output
+// for the fetcher's write records (isolation.Fetcher.Records) until the
+// fetcher is gone: the stop it returns waits a little for that, then ends
+// it.
+func (b *Backend) fetcherReady(ctx context.Context, id string, out isolation.LineSink, records func(string)) (func(), error) {
+	// The stream outlives a cancelled run (its last records), but not the
+	// wait for the start: until then the run's ctx and the start timeout
+	// end it.
+	lctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	var timedOut atomic.Bool
+	timer := time.AfterFunc(fetcherStartTimeout, func() { timedOut.Store(true); cancel() })
+	unhook := context.AfterFunc(ctx, cancel)
+	starting := func() { timer.Stop(); unhook() }
 	rc, err := b.client.ContainerLogs(lctx, id)
 	if err != nil {
-		return fmt.Errorf("follow the fetcher: %w", err)
+		starting()
+		cancel()
+		return nil, fmt.Errorf("follow the fetcher: %w", err)
 	}
-	defer func() { _ = rc.Close() }()
 	pr, pw := io.Pipe()
 	go func() {
 		_, err := stdcopy.StdCopy(pw, pw, rc)
 		_ = pw.CloseWithError(err)
+		_ = rc.Close()
 	}()
 	var last []string
 	var failed string
@@ -225,8 +241,13 @@ func (b *Backend) fetcherReady(ctx context.Context, id string, out isolation.Lin
 		line := sc.Text()
 		out.Line("[fetcher] " + line)
 		if strings.HasPrefix(line, fetcherReady) {
-			_ = pr.Close()
-			return nil
+			starting()
+			if records == nil {
+				_ = pr.Close()
+				cancel()
+				return func() {}, nil
+			}
+			return followRecords(sc, records, func() { _ = pr.Close(); cancel() }), nil
 		}
 		if r, ok := strings.CutPrefix(line, fetcherStartFailed); ok {
 			failed = r
@@ -235,17 +256,47 @@ func (b *Backend) fetcherReady(ctx context.Context, id string, out isolation.Lin
 			last = last[1:]
 		}
 	}
-	if lctx.Err() != nil && ctx.Err() == nil {
-		return errors.New("the fetcher didn't start in time")
+	starting()
+	cancel()
+	_ = pr.Close()
+	if timedOut.Load() && ctx.Err() == nil {
+		return nil, errors.New("the fetcher didn't start in time")
 	}
 	if failed != "" {
-		return fmt.Errorf("the fetcher couldn't start: %s", failed)
+		return nil, fmt.Errorf("the fetcher couldn't start: %s", failed)
 	}
 	if len(last) == 0 {
-		return errors.New("the fetcher stopped before it served")
+		return nil, errors.New("the fetcher stopped before it served")
 	}
-	return fmt.Errorf("the fetcher stopped before it served: %s", strings.Join(last, " | "))
+	return nil, fmt.Errorf("the fetcher stopped before it served: %s", strings.Join(last, " | "))
 }
+
+// followRecords gives records each write record the rest of sc holds, in a
+// goroutine. The stop it returns waits for the output's end (the fetcher
+// removed) for up to recordsDrain, then ends it with end.
+func followRecords(sc *bufio.Scanner, records func(string), end func()) func() {
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for sc.Scan() {
+			if line := sc.Text(); strings.HasPrefix(line, isolation.FetcherRecordPrefix) {
+				records(line)
+			}
+		}
+	}()
+	return func() {
+		select {
+		case <-done:
+		case <-time.After(recordsDrain):
+		}
+		end()
+		<-done
+	}
+}
+
+// recordsDrain is how long a fetcher's removal waits for its last write
+// records to be read.
+const recordsDrain = 5 * time.Second
 
 // killFetcher removes what a run left on the network side: its fetcher,
 // and its network once the gateway has left it.

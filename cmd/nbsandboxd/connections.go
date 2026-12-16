@@ -73,7 +73,8 @@ func newConnections(cfg config.Settings, db *store.DB, logger *slog.Logger) (*co
 		MemoryBytes: int64(c.FetcherMemory), NanoCPUs: int64(c.FetcherCPUs * 1e9), SpillBytes: int64(c.FetcherSpill),
 		HTTPMemoryBytes: int64(c.FetcherHTTPMemory), HTTPNanoCPUs: int64(c.FetcherHTTPCPUs * 1e9),
 		ServiceAccount: c.Secrets.Vault.FetcherServiceAccount, FetcherRole: c.Secrets.Vault.FetcherRole}
-	svc := connections.New(connections.Deps{DB: db, Secrets: provider, Allowed: connections.NewAllowed(c.Allowed), Fetcher: fs, Log: logger})
+	svc := connections.New(connections.Deps{DB: db, Secrets: provider, Allowed: connections.NewAllowed(c.Allowed), Fetcher: fs,
+		Writes: connections.WritesSettings{Enabled: c.Writes.Enabled, MaxBytes: int64(c.Writes.MaxBytes)}, Log: logger})
 	defs := make([]connections.Defined, 0, len(c.Defined))
 	for _, d := range c.Defined {
 		defs = append(defs, connections.Defined{Name: d.Name, Type: d.Type, Settings: d.Settings})

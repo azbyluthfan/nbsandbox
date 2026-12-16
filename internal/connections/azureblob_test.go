@@ -86,7 +86,7 @@ func TestAzureBlobFetcher(t *testing.T) {
 		ids[name] = v.ID
 	}
 	exp := now.Add(time.Hour)
-	f, err := s.Fetcher(ctx, "run1", "alice", ids, exp)
+	f, err := s.Fetcher(ctx, "run1", "alice", ids, exp, Scope{})
 	if err != nil || f == nil {
 		t.Fatalf("fetcher: %v", err)
 	}
@@ -117,7 +117,7 @@ func TestAzureBlobFetcher(t *testing.T) {
 
 	// An endpoint the operator no longer allows: the run can't have it.
 	s.d.Allowed = NewAllowed([]string{"*.internal"})
-	if _, err := s.Fetcher(ctx, "run2", "alice", map[string]string{"cloud": ids["cloud"]}, exp); err == nil {
+	if _, err := s.Fetcher(ctx, "run2", "alice", map[string]string{"cloud": ids["cloud"]}, exp, Scope{}); err == nil {
 		t.Fatal("a fetcher for an endpoint no longer allowed")
 	}
 }

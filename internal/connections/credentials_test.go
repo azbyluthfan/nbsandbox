@@ -69,7 +69,7 @@ func TestPerRunCredentials(t *testing.T) {
 	}
 
 	// The fetcher gets the value, for that run only.
-	f, err := s.Fetcher(ctx, "run1", "alice", names, now.Add(time.Hour))
+	f, err := s.Fetcher(ctx, "run1", "alice", names, now.Add(time.Hour), Scope{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,11 +94,11 @@ func TestPerRunCredentials(t *testing.T) {
 	if err := db.PutCredentials(ctx, "run2", sealed, now); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Fetcher(ctx, "run2", "alice", names, now.Add(time.Hour)); err == nil || !strings.Contains(err.Error(), "can't be opened") {
+	if _, err := s.Fetcher(ctx, "run2", "alice", names, now.Add(time.Hour), Scope{}); err == nil || !strings.Contains(err.Error(), "can't be opened") {
 		t.Fatalf("another run's sealed value: %v", err)
 	}
 	// A run without one (its row gone): the fetcher isn't made.
-	if _, err := s.Fetcher(ctx, "run3", "alice", names, now.Add(time.Hour)); !errors.Is(err, ErrUnavailable) {
+	if _, err := s.Fetcher(ctx, "run3", "alice", names, now.Add(time.Hour), Scope{}); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("no credential at start: %v", err)
 	}
 	// Without a gateway key there's nothing to seal with.

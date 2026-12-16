@@ -77,7 +77,7 @@ func TestResolveAndFetcher(t *testing.T) {
 
 	// Fetcher: credentials for the fetcher; a token for exactly its endpoints.
 	exp := now.Add(time.Hour)
-	f, err := s.Fetcher(ctx, "run1", "alice", names, exp)
+	f, err := s.Fetcher(ctx, "run1", "alice", names, exp, Scope{})
 	if err != nil || f == nil {
 		t.Fatalf("fetcher: %v", err)
 	}
@@ -117,7 +117,7 @@ func TestResolveAndFetcher(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f, err = s.Fetcher(ctx, "run2", "alice", map[string]string{"api": oauth.ID}, exp)
+	f, err = s.Fetcher(ctx, "run2", "alice", map[string]string{"api": oauth.ID}, exp, Scope{})
 	if err != nil || f == nil {
 		t.Fatalf("http only: %+v %v", f, err)
 	}
@@ -128,18 +128,18 @@ func TestResolveAndFetcher(t *testing.T) {
 		t.Fatalf("oauth2: %+v %v", c.Allow, cfg.Sources)
 	}
 	// Nothing at all: no fetcher.
-	if f, err := s.Fetcher(ctx, "run2", "alice", map[string]string{}, exp); err != nil || f != nil {
+	if f, err := s.Fetcher(ctx, "run2", "alice", map[string]string{}, exp, Scope{}); err != nil || f != nil {
 		t.Fatalf("no names: %+v %v", f, err)
 	}
 	// Someone else's run, a connection gone, an endpoint no longer allowed.
-	if _, err := s.Fetcher(ctx, "run3", "bob", names, exp); !errors.Is(err, ErrUnavailable) {
+	if _, err := s.Fetcher(ctx, "run3", "bob", names, exp, Scope{}); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("another owner: %v", err)
 	}
-	if _, err := s.Fetcher(ctx, "run3", "alice", map[string]string{"crm": "gone"}, exp); !errors.Is(err, ErrUnavailable) {
+	if _, err := s.Fetcher(ctx, "run3", "alice", map[string]string{"crm": "gone"}, exp, Scope{}); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("deleted: %v", err)
 	}
 	s.d.Allowed = NewAllowed([]string{"minio.internal"})
-	if _, err := s.Fetcher(ctx, "run3", "alice", names, exp); !errors.Is(err, ErrUnavailable) || !strings.Contains(err.Error(), "no longer allows") {
+	if _, err := s.Fetcher(ctx, "run3", "alice", names, exp, Scope{}); !errors.Is(err, ErrUnavailable) || !strings.Contains(err.Error(), "no longer allows") {
 		t.Fatalf("no longer allowed: %v", err)
 	}
 }
@@ -168,7 +168,7 @@ func TestFetcherMountsKubernetesSecrets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f, err := s.Fetcher(ctx, "r1", "alice", map[string]string{"crm": crm.ID}, time.Now().Add(time.Hour))
+	f, err := s.Fetcher(ctx, "r1", "alice", map[string]string{"crm": crm.ID}, time.Now().Add(time.Hour), Scope{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,7 +198,7 @@ func TestFetcherReadsVault(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f, err := s.Fetcher(ctx, "r1", "alice", map[string]string{"crm": crm.ID}, time.Now().Add(time.Hour))
+	f, err := s.Fetcher(ctx, "r1", "alice", map[string]string{"crm": crm.ID}, time.Now().Add(time.Hour), Scope{})
 	if err != nil {
 		t.Fatal(err)
 	}

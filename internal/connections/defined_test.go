@@ -88,7 +88,7 @@ func TestDefinedConnections(t *testing.T) {
 	if err := db.PutCredentials(ctx, "run1", sealed, now); err != nil {
 		t.Fatal(err)
 	}
-	f, err := s.Fetcher(ctx, "run1", "bob", names, now.Add(time.Hour))
+	f, err := s.Fetcher(ctx, "run1", "bob", names, now.Add(time.Hour), Scope{})
 	if err != nil {
 		t.Fatal(err)
 	}

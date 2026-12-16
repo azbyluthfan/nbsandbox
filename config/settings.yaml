@@ -259,6 +259,12 @@ connections:
   #   - name: events
   #     type: http
   #     settings: {url: "https://api.internal/v1/", credential: per_run}
+  # Writes through connections their owner made writable (access read_write;
+  # docs/connect/writes.md). Nothing is writable until a connection opts in.
+  writes:
+    enabled: true                   # NBSANDBOX_CONNECTIONS_WRITES_ENABLED: false refuses every write
+    max_bytes: 1GiB                 # NBSANDBOX_CONNECTIONS_WRITES_MAX_BYTES: what one run, session or call may
+                                    # write (Arrow bytes its fetcher receives); past it, refused for the rest of it
 
 # Who may call the API (docs/auth/overview.md). Basic auth uses users_file; bearer
 # tokens come from an OpenID Connect provider. Spaces belong to the caller's ID.

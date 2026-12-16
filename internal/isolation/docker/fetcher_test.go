@@ -8,6 +8,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/moby/moby/api/types/mount"
@@ -98,6 +99,33 @@ func TestRunWithFetcher(t *testing.T) {
 	}
 	if h := f.created.host.ExtraHosts; !slices.Contains(h, FetcherName(spec.RunID)+":10.5.0.3") {
 		t.Fatalf("runner's hosts %v", h)
+	}
+}
+
+// After it serves, only the fetcher's write records go anywhere: to the
+// fetcher's Records, never into the run's log.
+func TestFetcherRecords(t *testing.T) {
+	f := newFakeDocker()
+	f.fetcherLogs = multiplex("", "fetcher: serving 1 source(s) on grpc://0.0.0.0:8815\n"+
+		"fetcher: write abc {\"name\":\"crm\"}\nsomething else\nfetcher: write def {\"name\":\"lake\"}\n")
+	f.exit <- 0
+	spec := fetcherSpec()
+	var mu sync.Mutex
+	var got []string
+	spec.Fetcher.Records = func(line string) { mu.Lock(); got = append(got, line); mu.Unlock() }
+	var out lines
+	if _, err := newTestBackend(f).Run(context.Background(), spec, &out); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if want := []string{`fetcher: write abc {"name":"crm"}`, `fetcher: write def {"name":"lake"}`}; !slices.Equal(got, want) {
+		t.Fatalf("records %q", got)
+	}
+	for _, l := range out.all() {
+		if strings.Contains(l, "fetcher: write") || strings.Contains(l, "something else") {
+			t.Fatalf("in the run's log: %q", l)
+		}
 	}
 }
 

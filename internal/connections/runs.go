@@ -146,6 +146,9 @@ type fetcherSource struct {
 	// Credential: the source's credential is the run's own, this name's
 	// in the fetcher's credentials (isolation.Fetcher.Credentials).
 	Credential string `json:"credential,omitempty"`
+	// Write: what this run may write through the source, or why not; nil
+	// for a read-only connection.
+	Write *fetcherWrite `json:"write,omitempty"`
 	// Listen: the loopback address of the source's forwarder, which its host
 	// name resolves to in the fetcher (MySQL with tls verify: its client
 	// checks the name it connected to, and skips the check for 127.0.0.1).
@@ -175,6 +178,8 @@ type fetcherConfig struct {
 	} `json:"gateway"`
 	Sources []fetcherSource `json:"sources"`
 	Vault   *fetcherVault   `json:"vault,omitempty"`
+	// Writes: the run's record key and cap (a SQL fetcher's).
+	Writes *fetcherWrites `json:"writes,omitempty"`
 	// HTTPOnly: every source is an HTTP API; the fetcher starts its HTTP
 	// proxy alone, without DuckDB or Arrow Flight.
 	HTTPOnly bool `json:"http_only,omitempty"`
@@ -185,14 +190,16 @@ var served = map[string]bool{TypePostgreSQL: true, TypeMySQL: true, TypeSQLServe
 
 // Fetcher makes a run's fetcher: its configuration with the credentials of
 // each name the run resolved, and a gateway token for exactly their
-// endpoints, valid until expires. Nil if the run reads nothing.
-func (s *Service) Fetcher(ctx context.Context, runID, owner string, names map[string]string, expires time.Time) (*isolation.Fetcher, error) {
+// endpoints, valid until expires. Nil if the run reads nothing. A writable
+// connection's targets go to it only if the run may write (scope).
+func (s *Service) Fetcher(ctx context.Context, runID, owner string, names map[string]string, expires time.Time, scope Scope) (*isolation.Fetcher, error) {
 	fs := s.d.Fetcher
 	var cfg fetcherConfig
 	var allow []string
 	var mounts []isolation.SecretMount
 	hosts := map[string]string{}
 	var creds, perRunValues map[string]string // per-run credentials, opened when first needed; those of this fetcher
+	denied, askedDenied := "", false          // why this run may not write, asked when first needed
 	keys := make([]string, 0, len(names))
 	for n := range names {
 		keys = append(keys, n)
@@ -220,6 +227,19 @@ func (s *Service) Fetcher(ctx context.Context, runID, owner string, names map[st
 			}
 		}
 		src := fetcherSource{Name: name, Type: c.Type, Settings: settings}
+		if w := writesOf(c); w.Access == AccessReadWrite && writable(c.Type) {
+			if !askedDenied {
+				if denied, err = s.writeDenied(ctx, owner, scope); err != nil {
+					return nil, err
+				}
+				askedDenied = true
+			}
+			if denied != "" {
+				src.Write = &fetcherWrite{Refused: denied}
+			} else {
+				src.Write = &fetcherWrite{Tables: w.Tables, Prefix: w.Prefix}
+			}
+		}
 		if PerRun(c.Type, settings) {
 			if creds == nil {
 				if creds, err = s.openCredentials(ctx, runID); err != nil {
@@ -290,6 +310,13 @@ func (s *Service) Fetcher(ctx context.Context, runID, owner string, names map[st
 	if cfg.HTTPOnly {
 		mem, cpus, spill = fs.HTTPMemoryBytes, fs.HTTPNanoCPUs, 0 // no DuckDB: nothing spills
 	}
+	var key []byte
+	if !cfg.HTTPOnly {
+		// Every SQL fetcher records writes, refused ones too.
+		key = make([]byte, 32)
+		_, _ = rand.Read(key)
+		cfg.Writes = &fetcherWrites{Key: hex.EncodeToString(key), MaxBytes: s.d.Writes.MaxBytes}
+	}
 	cfg.Token = randomToken()
 	cfg.Gateway.Address = fs.GatewayAddress
 	cfg.Gateway.Token = gateway.Sign(fs.GatewayKey, gateway.Claims{Run: runID, Allow: allow, Exp: expires.Unix()})
@@ -297,9 +324,13 @@ func (s *Service) Fetcher(ctx context.Context, runID, owner string, names map[st
 	if err != nil {
 		return nil, err
 	}
-	return &isolation.Fetcher{Image: fs.Image, Config: b, Token: cfg.Token, Gateway: fs.GatewayContainer, Mounts: mounts, Hosts: hosts,
+	f := &isolation.Fetcher{Image: fs.Image, Config: b, Token: cfg.Token, Gateway: fs.GatewayContainer, Mounts: mounts, Hosts: hosts,
 		MemoryBytes: mem, NanoCPUs: cpus, SpillBytes: spill, VaultLogin: cfg.Vault != nil, ServiceAccount: fs.ServiceAccount,
-		Credentials: perRunValues, HTTPOnly: cfg.HTTPOnly}, nil
+		Credentials: perRunValues, HTTPOnly: cfg.HTTPOnly}
+	if key != nil {
+		f.Records = s.recorder(runID, owner, scope, key)
+	}
+	return f, nil
 }
 
 // targets are the host:port endpoints a source's fetcher connects to,

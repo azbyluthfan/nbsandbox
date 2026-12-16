@@ -22,6 +22,7 @@ type fakeData struct {
 	mu     sync.Mutex
 	gone   bool // the connections were deleted after submission
 	got    map[string]string
+	scope  connections.Scope
 	perRun bool // crm takes a credential per run
 }
 
@@ -76,13 +77,13 @@ func (f *fakeData) Types(_ context.Context, _ string, names map[string]string) (
 	return out, nil
 }
 
-func (f *fakeData) Fetcher(_ context.Context, runID, _ string, names map[string]string, _ time.Time) (*isolation.Fetcher, error) {
+func (f *fakeData) Fetcher(_ context.Context, runID, _ string, names map[string]string, _ time.Time, scope connections.Scope) (*isolation.Fetcher, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.gone {
 		return nil, errors.New(`"crm"'s connection no longer exists`)
 	}
-	f.got = names
+	f.got, f.scope = names, scope
 	return &isolation.Fetcher{Image: "fetcher:test", Token: "tok-" + runID}, nil
 }
 
@@ -112,10 +113,15 @@ func TestRunsReadConnections(t *testing.T) {
 		t.Fatalf("recorded: %v", names)
 	}
 	data.mu.Lock()
-	gotNames := data.got
+	gotNames, scope := data.got, data.scope
 	data.mu.Unlock()
 	if gotNames["crm"] != "conn-prod" || len(fetchers) != 1 || fetchers[0] == nil || fetchers[0].Token != "tok-"+v.ID {
 		t.Fatalf("fetcher: %v %+v", gotNames, fetchers)
+	}
+	// Writes are asked for as the run's caller, in its space (the role is
+	// checked when the fetcher is made).
+	if scope != (connections.Scope{SpaceID: sp}) {
+		t.Fatalf("scope: %+v", scope)
 	}
 
 	// The default environment.
