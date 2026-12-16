@@ -26,13 +26,18 @@ type Space struct {
 	// Role is the caller's role in it, where a query asked for one
 	// (SpaceAccess, ListSpaces): "owner", "write" or "read".
 	Role string
+	// ExpiresAfter is how long it may go unused before the cleanup deletes
+	// it (0: never); ExpiresAt is when that is, moved forward by activity
+	// (zero when it never expires).
+	ExpiresAfter time.Duration
+	ExpiresAt    time.Time
 }
 
 // CreateSpace inserts a space.
 func (db *DB) CreateSpace(ctx context.Context, sp Space) error {
 	_, err := db.w.ExecContext(ctx,
-		"INSERT INTO spaces(id, owner, name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
-		sp.ID, sp.Owner, sp.Name, sp.CreatedAt.UnixMilli(), sp.UpdatedAt.UnixMilli())
+		"INSERT INTO spaces(id, owner, name, created_at, updated_at, expires_after, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+		sp.ID, sp.Owner, sp.Name, sp.CreatedAt.UnixMilli(), sp.UpdatedAt.UnixMilli(), sp.ExpiresAfter.Milliseconds(), expiresAt(sp))
 	return err
 }
 

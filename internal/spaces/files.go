@@ -215,6 +215,7 @@ func (s *Service) Upload(ctx context.Context, owner, id, dir string, next NextPa
 		return nil, s.mapStoreErr(dests[0], err)
 	}
 	s.forgetUsage(id)
+	s.Touch(ctx, id)
 	out := make([]File, 0, len(parts))
 	for _, d := range dests {
 		f, err := s.db.GetFile(ctx, id, d)

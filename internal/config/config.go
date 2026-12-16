@@ -55,6 +55,8 @@ type Settings struct {
 	Uploads    Uploads    `yaml:"uploads"`
 	Quotas     Quotas     `yaml:"quotas"`
 	Runs       Runs       `yaml:"runs"`
+	// Spaces configures spaces' expiry (docs/use/spaces-and-files.md).
+	Spaces Spaces `yaml:"spaces"`
 
 	Functions Functions `yaml:"functions"`
 	// Schedules start runs at set times (docs/use/schedules.md).
@@ -587,6 +589,21 @@ type Functions struct {
 	RequireSchemas bool `yaml:"require_schemas"`
 }
 
+// Spaces configures spaces' expiry: a space with one is deleted by the
+// cleanup (runs.cleanup_every) once it has gone unused that long.
+type Spaces struct {
+	// DefaultExpiry is the expiry of a space created without expires_after
+	// (default 0: none). Set, every new space expires: a caller may choose
+	// another expiry, but not none.
+	DefaultExpiry time.Duration `yaml:"default_expiry"`
+	// MaxExpiry is the longest expiry a caller may choose (default 8760h, a
+	// year); it bounds default_expiry too.
+	MaxExpiry time.Duration `yaml:"max_expiry"`
+	// MinExpiry is the shortest (default 1h). For tests only
+	// (NBSANDBOX_SPACES_MIN_EXPIRY): it is not a settings-file key.
+	MinExpiry time.Duration `yaml:"-"`
+}
+
 // Schedules configures scheduled runs (docs/project/plan-scheduled-runs.md).
 type Schedules struct {
 	// Enabled: API nodes fire schedules, and schedules can be created
@@ -641,6 +658,7 @@ func Default() Settings {
 			Lease:             30 * time.Second,
 		},
 		Schedules:     Schedules{Enabled: true, MinInterval: 5 * time.Minute, MaxPerSpace: 20, MaxPerCreator: 100, Poll: 15 * time.Second},
+		Spaces:        Spaces{MaxExpiry: 8760 * time.Hour, MinExpiry: time.Hour},
 		ShutdownGrace: 60 * time.Second,
 		Audit:         Audit{Enabled: true, Retention: 90 * 24 * time.Hour, Downloads: true},
 		Packages: Packages{Enabled: false, IndexURL: "https://pypi.org/simple", Allowed: []string{}, Hosts: []string{}, MaxSize: GiB,
@@ -860,6 +878,9 @@ func applyEnv(s *Settings, getenv func(string) string) error {
 		"NBSANDBOX_SESSIONS_MAX":           &s.Sessions.Max,
 		"NBSANDBOX_SCHEDULES_MIN_INTERVAL": &s.Schedules.MinInterval,
 		"NBSANDBOX_SCHEDULES_POLL":         &s.Schedules.Poll,
+		"NBSANDBOX_SPACES_DEFAULT_EXPIRY":  &s.Spaces.DefaultExpiry,
+		"NBSANDBOX_SPACES_MAX_EXPIRY":      &s.Spaces.MaxExpiry,
+		"NBSANDBOX_SPACES_MIN_EXPIRY":      &s.Spaces.MinExpiry,
 	}
 	for k, p := range durations {
 		if v := getenv(k); v != "" {
@@ -1118,6 +1139,15 @@ func (s Settings) Validate() error {
 	}
 	if sc := s.Schedules; sc.MinInterval < time.Minute || sc.MinInterval > 24*time.Hour {
 		add("schedules.min_interval: must be between 1m and 24h, got %s", sc.MinInterval)
+	}
+	switch sp := s.Spaces; {
+	case sp.MinExpiry <= 0:
+		add("spaces: the shortest expiry (NBSANDBOX_SPACES_MIN_EXPIRY) must be positive, got %s", sp.MinExpiry)
+	case sp.MaxExpiry < sp.MinExpiry:
+		add("spaces.max_expiry: must be at least %s, got %s", sp.MinExpiry, sp.MaxExpiry)
+	case sp.DefaultExpiry != 0 && (sp.DefaultExpiry < sp.MinExpiry || sp.DefaultExpiry > sp.MaxExpiry):
+		add("spaces.default_expiry: must be 0 (no expiry) or between %s and spaces.max_expiry (%s), got %s",
+			sp.MinExpiry, sp.MaxExpiry, sp.DefaultExpiry)
 	}
 	if sc := s.Schedules; sc.MaxPerSpace < 0 || sc.MaxPerCreator < 0 {
 		add("schedules.max_per_space and max_per_creator: must be 0 (no limit) or more, got %d and %d", sc.MaxPerSpace, sc.MaxPerCreator)

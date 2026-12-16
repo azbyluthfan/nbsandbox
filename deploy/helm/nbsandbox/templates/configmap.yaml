@@ -53,6 +53,9 @@ data:
       concurrency: {{ .Values.worker.concurrency }}
       retention: {{ .Values.runs.retention | quote }}
       lease: {{ .Values.runs.lease | quote }}
+    spaces:
+      default_expiry: {{ .Values.spaces.defaultExpiry | quote }}
+      max_expiry: {{ .Values.spaces.maxExpiry | quote }}
     functions:
       require_schemas: {{ .Values.functions.requireSchemas }}
     schedules:

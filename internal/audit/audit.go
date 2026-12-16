@@ -106,6 +106,14 @@ const (
 	ActionSignOut = "SignOut"
 )
 
+// ActionExpireSpace is the cleanup deleting a space that went unused for
+// its expiry (actor nbsandbox, via cleanup).
+const ActionExpireSpace = "space.expired"
+
+// ActorSystem is the actor of what nbsandbox does on its own (method
+// "system").
+const ActorSystem = "nbsandbox"
+
 // Entry is what a transport knows about a finished operation.
 type Entry struct {
 	// Actor and Method name the caller when ctx carries none (a sign-out,

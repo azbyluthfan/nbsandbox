@@ -180,6 +180,7 @@ func (m *Manager) Publish(ctx context.Context, owner, spaceID, name string, req 
 	if err := m.d.DB.AddFunctionVersion(ctx, fv); err != nil {
 		return VersionView{}, err
 	}
+	m.d.Spaces.Touch(ctx, spaceID)
 	m.d.Log.Info("function published", "space_id", spaceID, "function", name, "version", version, "bytes", size)
 	return versionView(fv, true), nil
 }

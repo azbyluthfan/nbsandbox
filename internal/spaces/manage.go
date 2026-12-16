@@ -109,6 +109,7 @@ func (s *Service) WriteFile(ctx context.Context, owner, id string, req WriteRequ
 		return File{}, s.mapStoreErr(req.Path, err)
 	}
 	s.forgetUsage(id)
+	s.Touch(ctx, id)
 	return s.Stat(ctx, owner, id, req.Path)
 }
 
@@ -138,6 +139,7 @@ func (s *Service) CreateFolder(ctx context.Context, owner, id, p string) (File, 
 	if err := s.db.CreateFolder(ctx, id, p, s.now()); err != nil {
 		return File{}, s.mapStoreErr(p, err)
 	}
+	s.Touch(ctx, id)
 	return s.Stat(ctx, owner, id, p)
 }
 
@@ -168,6 +170,7 @@ func (s *Service) Move(ctx context.Context, owner, id, from, to, ifMatch string)
 	if err != nil {
 		return File{}, s.mapStoreErr(to, err)
 	}
+	s.Touch(ctx, id)
 	return fileFromRow(row), nil
 }
 
@@ -185,6 +188,7 @@ func (s *Service) DeletePath(ctx context.Context, owner, id, p string, recursive
 		return s.mapStoreErr(p, err)
 	}
 	s.forgetUsage(id)
+	s.Touch(ctx, id)
 	return nil
 }
 

@@ -80,6 +80,11 @@ type Config struct {
 	// IdempotencyWindow is how long an Idempotency-Key on a space's creation
 	// returns that space (runs.idempotency_window; default 24h).
 	IdempotencyWindow time.Duration
+	// Expiry: what a space created without expires_after gets
+	// (spaces.default_expiry; 0: no expiry), the longest allowed
+	// (spaces.max_expiry; default 8760h) and the shortest (default 1h; less
+	// only in tests).
+	DefaultExpiry, MaxExpiry, MinExpiry time.Duration
 }
 
 // OwnerLimits are one owner's limits; zero fields keep the defaults.
@@ -139,6 +144,12 @@ func New(cfg Config, db *store.DB, blobs blob.Store, log *slog.Logger) (*Service
 	if cfg.MaxFilesPerUpload == 0 {
 		cfg.MaxFilesPerUpload = 100
 	}
+	if cfg.MaxExpiry == 0 {
+		cfg.MaxExpiry = DefaultMaxExpiry
+	}
+	if cfg.MinExpiry == 0 {
+		cfg.MinExpiry = MinExpiry
+	}
 	s := &Service{cfg: cfg, db: db, blobs: blobs, log: log, now: time.Now, usage: map[string]usageEntry{}}
 	for _, d := range []string{s.spacesDir(), s.tmpDir()} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
@@ -184,6 +195,10 @@ type Space struct {
 	CreatedAt time.Time
 	UpdatedAt time.Time
 	Usage     Usage
+	// ExpiresAfter is how long the space may go unused before it is
+	// deleted (0: never); ExpiresAt when that is now (zero: never).
+	ExpiresAfter time.Duration
+	ExpiresAt    time.Time
 }
 
 // Role is what a caller may do in a space (docs/project/plan-shared-spaces.md).
@@ -269,6 +284,9 @@ type CreateRequest struct {
 	Name           string
 	Members        []Grant
 	IdempotencyKey string
+	// ExpiresAfter: nil, the default (spaces.default_expiry); 0, no expiry
+	// (only while there is no default).
+	ExpiresAfter *time.Duration
 }
 
 // ErrIdempotencyMismatch: the Idempotency-Key was used with another request.
@@ -286,6 +304,13 @@ func (s *Service) CreateWith(ctx context.Context, owner string, req CreateReques
 	}
 	if len(req.Members) > MaxCreateMembers {
 		return Space{}, false, invalid("a space's creation grants at most %d roles", MaxCreateMembers)
+	}
+	expiry := s.cfg.DefaultExpiry
+	if req.ExpiresAfter != nil {
+		expiry = *req.ExpiresAfter
+	}
+	if err := s.validExpiry(expiry); err != nil {
+		return Space{}, false, err
 	}
 	now := s.now()
 	var members []store.Member
@@ -315,7 +340,7 @@ func (s *Service) CreateWith(ctx context.Context, owner string, req CreateReques
 		if window <= 0 {
 			window = 24 * time.Hour
 		}
-		idem = &store.Idempotency{Owner: owner, Key: req.IdempotencyKey, BodyHash: createHash(name, members), Since: now.Add(-window)}
+		idem = &store.Idempotency{Owner: owner, Key: req.IdempotencyKey, BodyHash: createHash(name, members, req.ExpiresAfter), Since: now.Add(-window)}
 	}
 	id := NewID()
 	dir := s.Dir(id)
@@ -329,8 +354,8 @@ func (s *Service) CreateWith(ctx context.Context, owner string, req CreateReques
 		}
 	}
 	maxSpaces, quota := s.limitsFor(owner)
-	got, replay, err := s.db.CreateSpaceWith(ctx, store.Space{ID: id, Owner: owner, Name: name, CreatedAt: now, UpdatedAt: now},
-		maxSpaces, members, idem)
+	got, replay, err := s.db.CreateSpaceWith(ctx, store.Space{ID: id, Owner: owner, Name: name, CreatedAt: now, UpdatedAt: now,
+		ExpiresAfter: expiry}, maxSpaces, members, idem)
 	if err != nil || replay {
 		_ = os.RemoveAll(dir)
 	}
@@ -345,18 +370,27 @@ func (s *Service) CreateWith(ctx context.Context, owner string, req CreateReques
 		sp, err := s.Get(ctx, owner, got)
 		return sp, true, err
 	}
-	return Space{ID: id, Name: name, Owner: owner, Role: RoleOwner, CreatedAt: now, UpdatedAt: now, Usage: Usage{QuotaBytes: quota}}, false, nil
+	out := Space{ID: id, Name: name, Owner: owner, Role: RoleOwner, CreatedAt: now, UpdatedAt: now, Usage: Usage{QuotaBytes: quota},
+		ExpiresAfter: expiry}
+	if expiry > 0 {
+		out.ExpiresAt = now.Add(expiry)
+	}
+	return out, false, nil
 }
 
 // createHash identifies a creation's body for its idempotency key: the name
-// and the roles, in a fixed order.
-func createHash(name string, members []store.Member) string {
+// and the roles, in a fixed order, and the expiry if one was asked for.
+func createHash(name string, members []store.Member, expiry *time.Duration) string {
 	ms := make([]string, 0, len(members))
 	for _, m := range members {
 		ms = append(ms, m.Principal+"\x00"+m.Role)
 	}
 	sort.Strings(ms)
-	h := sha256.Sum256([]byte(name + "\x01" + strings.Join(ms, "\x01")))
+	body := name + "\x01" + strings.Join(ms, "\x01")
+	if expiry != nil {
+		body += "\x02" + expiry.String()
+	}
+	h := sha256.Sum256([]byte(body))
 	return hex.EncodeToString(h[:])
 }
 
@@ -409,7 +443,8 @@ func (s *Service) RoleIn(ctx context.Context, caller, id string) (Role, error) {
 }
 
 func fromStore(sp store.Space) Space {
-	return Space{ID: sp.ID, Name: sp.Name, Owner: sp.Owner, Role: Role(sp.Role), CreatedAt: sp.CreatedAt, UpdatedAt: sp.UpdatedAt}
+	return Space{ID: sp.ID, Name: sp.Name, Owner: sp.Owner, Role: Role(sp.Role), CreatedAt: sp.CreatedAt, UpdatedAt: sp.UpdatedAt,
+		ExpiresAfter: sp.ExpiresAfter, ExpiresAt: sp.ExpiresAt}
 }
 
 // List returns one page of the spaces caller has a role in (only role, if
@@ -434,21 +469,53 @@ func (s *Service) List(ctx context.Context, owner string, role Role, cursor stri
 
 // Rename changes the display name.
 func (s *Service) Rename(ctx context.Context, owner, id, name string) (Space, error) {
-	name = strings.TrimSpace(name)
-	if err := validName(name); err != nil {
-		return Space{}, err
+	return s.Update(ctx, owner, id, UpdateRequest{Name: &name})
+}
+
+// UpdateRequest is a change to a space (owners): nil fields stay as they
+// are.
+type UpdateRequest struct {
+	Name *string
+	// ExpiresAfter: the new expiry, counted from now; 0 removes it (only
+	// while spaces.default_expiry is off).
+	ExpiresAfter *time.Duration
+}
+
+// Update changes a space's name, its expiry, or both (owners).
+func (s *Service) Update(ctx context.Context, caller, id string, req UpdateRequest) (Space, error) {
+	if req.Name == nil && req.ExpiresAfter == nil {
+		return Space{}, invalid("nothing to change: give name, expires_after or both")
 	}
-	sp, err := s.access(ctx, owner, id, RoleOwner)
+	var name string
+	if req.Name != nil {
+		name = strings.TrimSpace(*req.Name)
+		if err := validName(name); err != nil {
+			return Space{}, err
+		}
+	}
+	if req.ExpiresAfter != nil {
+		if err := s.validExpiry(*req.ExpiresAfter); err != nil {
+			return Space{}, err
+		}
+	}
+	sp, err := s.access(ctx, caller, id, RoleOwner)
 	if err != nil {
 		return Space{}, err
 	}
-	if err := s.db.RenameSpace(ctx, sp.Owner, id, name, s.now()); err != nil {
-		if errors.Is(err, store.ErrNotFound) {
-			return Space{}, ErrNotFound
-		}
+	now := s.now()
+	if req.Name != nil {
+		err = s.db.RenameSpace(ctx, sp.Owner, id, name, now)
+	}
+	if err == nil && req.ExpiresAfter != nil {
+		err = s.db.SetSpaceExpiry(ctx, id, *req.ExpiresAfter, now)
+	}
+	if errors.Is(err, store.ErrNotFound) {
+		return Space{}, ErrNotFound
+	}
+	if err != nil {
 		return Space{}, err
 	}
-	return s.Get(ctx, owner, id)
+	return s.Get(ctx, caller, id)
 }
 
 // Delete removes the space with all files and runs. It
@@ -471,16 +538,24 @@ func (s *Service) Delete(ctx context.Context, owner, id string) error {
 	case err != nil:
 		return err
 	}
+	s.removeDeleted(id)
+	return nil
+}
+
+// removeDeleted removes what is left on this host of a space whose row is
+// gone: its folder is moved aside, then removed. Its files' contents in
+// object storage go with the cleanup (CollectGarbage) once nothing refers
+// to them.
+func (s *Service) removeDeleted(id string) {
 	trash := filepath.Join(s.spacesDir(), ".trash-"+id)
 	if err := os.Rename(s.Dir(id), trash); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		s.log.Error("move deleted space to trash", "space_id", id, "error", err)
-		return nil // the row is gone; the consistency check finishes the job
+		return // the row is gone; the consistency check finishes the job
 	}
 	if err := os.RemoveAll(trash); err != nil {
 		s.log.Error("remove deleted space", "space_id", id, "error", err)
 	}
 	s.forgetUsage(id)
-	return nil
 }
 
 // Usage returns a space's usage: the file index's bytes, plus what is on
