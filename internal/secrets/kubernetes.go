@@ -46,6 +46,14 @@ func (k *Kubernetes) Namespace() string { return k.namespace }
 
 func managedName(connectionID string) string { return "nbsandbox-conn-" + connectionID }
 
+// ownPrefixes are the names of the Secrets nbsandbox itself keeps in the
+// runs namespace: a connection's stored secret and a run's fetcher
+// configuration (which holds that run's credentials). A reference to one
+// would hand another connection's or another run's credentials to the
+// referencing user's fetcher, so they are refused when a connection is
+// saved and again when a run mounts it.
+var ownPrefixes = []string{"nbsandbox-conn-", "nbsandbox-fetch-"}
+
 // ParseRef splits a reference into the Secret's name and the key within it.
 func ParseRef(ref string) (name, key string, err error) {
 	name, key, ok := strings.Cut(ref, "#")
@@ -53,6 +61,24 @@ func ParseRef(ref string) (name, key string, err error) {
 		return "", "", fmt.Errorf("%w: %q (expected secret-name#key, a Secret in the runs namespace)", ErrBadReference, ref)
 	}
 	return name, key, nil
+}
+
+// Referable refuses a reference (secret-name#key) to one of nbsandbox's own
+// Secrets, by name. Connections whose secret nbsandbox stores mount their
+// own Secret without this check; a referenced one is checked when it is
+// saved (Check, which also looks at the Secret's labels) and again when a
+// run mounts it.
+func Referable(ref string) error {
+	name, _, err := ParseRef(ref)
+	if err != nil {
+		return err
+	}
+	for _, p := range ownPrefixes {
+		if strings.HasPrefix(name, p) {
+			return fmt.Errorf("%w: %q is one of nbsandbox's own Secrets (%s…), which a connection can't reference", ErrBadReference, name, p)
+		}
+	}
+	return nil
 }
 
 // Store implements Provider.
@@ -108,8 +134,13 @@ func (k *Kubernetes) Remove(ctx context.Context, ref string) error {
 }
 
 // Check implements Provider: the Secret exists in the namespace and has the
-// key. Its value is read by the API call but never kept or returned.
+// key, and isn't one of nbsandbox's own (Referable, and its labels). The
+// API call returns its value,
+// which is never kept, used or returned.
 func (k *Kubernetes) Check(ctx context.Context, ref string) error {
+	if err := Referable(ref); err != nil {
+		return err
+	}
 	name, key, err := ParseRef(ref)
 	if err != nil {
 		return err
@@ -120,6 +151,9 @@ func (k *Kubernetes) Check(ctx context.Context, ref string) error {
 	}
 	if err != nil {
 		return err
+	}
+	if cur.Labels[LabelManagedBy] == labelManagedBy {
+		return fmt.Errorf("%w: %q is one of nbsandbox's own Secrets, which a connection can't reference", ErrBadReference, name)
 	}
 	if _, ok := cur.Data[key]; !ok {
 		return fmt.Errorf("%w: secret %q has no key %q", ErrBadReference, name, key)

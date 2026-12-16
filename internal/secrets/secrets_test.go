@@ -117,6 +117,23 @@ func TestKubernetes(t *testing.T) {
 	if err := k.Check(ctx, "crm-prod#password"); err != nil {
 		t.Fatalf("existing reference: %v", err)
 	}
+	// nbsandbox's own Secrets can't be referenced: by name (another
+	// connection's, a run's fetcher configuration) or by label.
+	if _, err := client.CoreV1().Secrets("runs").Create(ctx, &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "renamed", Namespace: "runs",
+		Labels: map[string]string{LabelManagedBy: "nbsandbox"}}, Data: map[string][]byte{"secret": []byte("x")}}, metav1.CreateOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	for _, own := range []string{"nbsandbox-conn-c1#secret", "nbsandbox-fetch-r1#credentials.json", "renamed#secret"} {
+		if err := k.Check(ctx, own); !errors.Is(err, ErrBadReference) {
+			t.Errorf("Check(%q) allowed one of nbsandbox's own Secrets: %v", own, err)
+		}
+	}
+	if err := Referable("nbsandbox-fetch-r1#config.json"); !errors.Is(err, ErrBadReference) {
+		t.Errorf("Referable allowed a fetcher's Secret: %v", err)
+	}
+	if err := Referable("crm-prod#password"); err != nil {
+		t.Errorf("Referable refused another Secret: %v", err)
+	}
 	for _, bad := range []string{"crm-prod#nope", "missing#password", "no-key", "Bad_Name#k", "a#bad/key"} {
 		if err := k.Check(ctx, bad); !errors.Is(err, ErrBadReference) {
 			t.Errorf("Check(%q): %v", bad, err)

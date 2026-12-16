@@ -120,7 +120,7 @@ func run(ctx context.Context, args []string, opt serveOptions) error {
 	// bearer tokens from an OpenID Connect provider.
 	authn := &auth.Authenticator{Log: logger}
 	var users *auth.Users
-	if cfg.UsersFile != "" && (cfg.Auth.BasicEnabled() || cfg.UI.Enabled) {
+	if cfg.UsersFile != "" && cfg.NeedsUsers() {
 		if users, err = auth.LoadUsers(cfg.UsersFile); err != nil {
 			return err
 		}

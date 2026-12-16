@@ -416,6 +416,7 @@ func (b *Backend) fetcherReady(ctx context.Context, name string, out isolation.L
 	var failed string
 	sc := bufio.NewScanner(stream)
 	sc.Buffer(make([]byte, 64<<10), 1<<20)
+	sc.Split(isolation.CappedLines(1 << 20))
 	for sc.Scan() {
 		line := strings.TrimSuffix(sc.Text(), "\r")
 		out.Line("[fetcher] " + line)

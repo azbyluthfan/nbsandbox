@@ -134,6 +134,19 @@ BUILDER_IMAGE ?= nbsandbox-runner-builder:dev
 NODE_IMAGE   ?= node:22.11.0-alpine3.20
 PY_BASE      := python:3.13-slim@sha256:09a17cad02668ae61ece136b4fd36ac3849e14f670ebedb637ea3e15580525bc
 
+# Docker's build cache grows with every image build (a few GB a day of
+# rebuilds filled Docker Desktop's disk); after each build it is cut back to
+# its most recent DOCKER_CACHE_MAX, so rebuilds stay fast; make docker-tidy
+# clears it all (the soaks run it first). Only the build cache: no image,
+# container or volume is touched.
+DOCKER_CACHE_MAX ?= 4gb
+TIDY_CACHE = -@docker builder prune -f --max-used-space $(DOCKER_CACHE_MAX) >/dev/null 2>&1 || true
+
+.PHONY: docker-tidy
+docker-tidy: ## Clear Docker's whole build cache (images stay; the next builds are slower) and show Docker's disk use
+	-@docker builder prune -a -f 2>/dev/null | tail -1
+	@docker system df
+
 .PHONY: runner-image
 runner-image: ## Build the runner image with its manifest label, and the builder image for package sets (Docker needed)
 	docker build -q --target runner -t $(RUNNER_IMAGE)-unlabelled runner-image >/dev/null
@@ -144,6 +157,7 @@ runner-image: ## Build the runner image with its manifest label, and the builder
 	@echo "built $(RUNNER_IMAGE) ($$(wc -c < bin/runner-manifest.json) byte manifest)"
 	docker build -q --target builder -t $(BUILDER_IMAGE) runner-image >/dev/null
 	@echo "built $(BUILDER_IMAGE) (builds spaces' package sets)"
+	$(TIDY_CACHE)
 
 .PHONY: runner-test
 runner-test: ## Runner image tests and wrapper unit tests (Docker needed)
@@ -160,6 +174,7 @@ FETCHER_IMAGE ?= nbsandbox-fetcher:dev
 fetcher-image: ## Build the fetcher image: reads runs' external data (Docker needed)
 	docker build -q -t $(FETCHER_IMAGE) fetcher-image >/dev/null
 	@echo "built $(FETCHER_IMAGE)"
+	$(TIDY_CACHE)
 
 .PHONY: fetcher-test
 fetcher-test: fetcher-image ## Fetcher gate and lockdown tests, inside the image (Docker needed)
@@ -197,6 +212,7 @@ up: dev-data ## Start the dev stack: API on 127.0.0.1:8080, web UI on 127.0.0.1:
 	@$(STOP_KIND)
 	-@$(CLUSTER) stop >/dev/null 2>&1
 	$(COMPOSE) up -d --build
+	$(TIDY_CACHE)
 
 .PHONY: seed
 seed: ## Fill the dev stack with example spaces, notebooks, data, runs and a function (as the demo users; safe to run again)
@@ -479,7 +495,7 @@ test-backend: ## Backend conformance suite against the local Docker daemon
 .PHONY: test-integration
 # The soak: several spaces at once, sampled every minute, judged on trends;
 # cleanup timers shortened so every cleanup path runs many times. 45 min by
-# default (the weekly CI run); SOAK_DURATION=3h before a release. docs/perf/soak-tests.md has the
+# default (the weekly CI run); SOAK_DURATION=12h before a release. docs/perf/soak-tests.md has the
 # baseline it is compared with.
 SOAK_DURATION ?= 45m
 SOAK_ENV := NBSANDBOX_SHUTDOWN_GRACE=5s NBSANDBOX_RUN_TIMEOUT=60s NBSANDBOX_RUN_CONCURRENCY=4 NBSANDBOX_SESSIONS_PER_USER=0 \
@@ -487,7 +503,7 @@ SOAK_ENV := NBSANDBOX_SHUTDOWN_GRACE=5s NBSANDBOX_RUN_TIMEOUT=60s NBSANDBOX_RUN_
 	NBSANDBOX_SCHEDULES_MIN_INTERVAL=1m
 
 .PHONY: soak
-soak: dev-data ## Soak test (default 45m): leaks judged on trends, cleanup timers shortened (restarts the stack)
+soak: dev-data docker-tidy ## Soak test (default 45m): leaks judged on trends, cleanup timers shortened (restarts the stack)
 	@$(STOP_KIND)
 	-@$(CLUSTER) stop >/dev/null 2>&1
 	$(SOAK_ENV) $(COMPOSE) up -d --build --force-recreate nbsandboxd
@@ -502,7 +518,7 @@ load-connections: ## Reading runs under load: per-run cost, a burst, gateway thr
 # The soak with reading beside it: connections on, the test sources up, and
 # a space that reads runs, refused runs, function calls and sessions in turn.
 .PHONY: soak-connections
-soak-connections: dev-data fetcher-image ## Soak test with reading runs, sessions and function calls (connections on; default 45m)
+soak-connections: dev-data fetcher-image docker-tidy ## Soak test with reading runs, sessions and function calls (connections on; default 45m)
 	@$(STOP_KIND)
 	-@$(CLUSTER) stop >/dev/null 2>&1
 	$(SOAK_ENV) NBSANDBOX_CONNECTIONS_ENABLED=true NBSANDBOX_CONNECTIONS_ALLOWED=$(TEST_SOURCES_ALLOWED) \

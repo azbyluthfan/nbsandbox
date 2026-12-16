@@ -933,6 +933,13 @@ func applyEnv(s *Settings, getenv func(string) string) error {
 }
 
 // Validate returns every problem at once, joined.
+// NeedsUsers reports whether users.yaml is used: for basic auth on the API,
+// or the web UI's own sign-in form (ui.auth basic) and its no-sign-in mode
+// (auth none). A web UI signing in with OIDC needs none.
+func (s Settings) NeedsUsers() bool {
+	return s.Auth.BasicEnabled() || (s.UI.Enabled && s.UI.Auth != string(uiauth.ModeOIDC))
+}
+
 func (s Settings) Validate() error {
 	var errs []error
 	add := func(format string, args ...any) { errs = append(errs, fmt.Errorf(format, args...)) }
@@ -978,7 +985,7 @@ func (s Settings) Validate() error {
 	if !filepath.IsAbs(s.DataDir) {
 		add("data_dir: must be an absolute path, got %q", s.DataDir)
 	}
-	if s.UsersFile == "" && (s.Auth.BasicEnabled() || (s.UI.Enabled && s.UI.Auth != string(uiauth.ModeOIDC))) {
+	if s.UsersFile == "" && s.NeedsUsers() {
 		add("users_file: must not be empty while basic auth or the web UI is on")
 	}
 	if _, err := auth.NewTrustedProxies(s.Auth.TrustedProxies); err != nil {
