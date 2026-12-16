@@ -49,7 +49,7 @@ A run that binds connections gets a fetcher, a network of its own, and two token
 
 | | Docker | Kubernetes |
 |---|---|---|
-| The run's network | an internal bridge network of its own, joined by the runner, the fetcher and the gateway; no way out | a deny-all NetworkPolicy on the runs namespace, and a policy per run letting the runner reach only its fetcher, and the fetcher only the gateway |
+| The run's network | an internal bridge network of its own, joined by the runner, the fetcher and the gateway; no way out | a deny-all NetworkPolicy on the runs namespace; two policies per run, runner → fetcher (the runner's egress and the fetcher's ingress), so the runner reaches only its fetcher; and one chart-wide policy letting every fetcher reach the gateway |
 | A run without connections | network mode `none` | the deny-all policy alone |
 
 - **The fetcher token** (random, per run) is what the notebook presents to its fetcher, in `NBSANDBOX_FETCHER_TOKEN`. It opens that fetcher only, and only while the run lasts. It is not a credential to any source.
@@ -80,7 +80,7 @@ A connection's credential reaches the run's fetcher, never the runner:
 | At rest | the operator's secret provider: sealed in PostgreSQL with `connections.secrets.master_key` (built-in), a Kubernetes Secret in the runs namespace, or Vault/OpenBao. A per-run credential is sealed for its run only. |
 | Run starts (built-in, Docker) | the worker opens it and passes it in the fetcher's environment; the fetcher drops it from its environment once read |
 | Run starts (built-in, Kubernetes) | the worker opens it into a Secret of the run's own, mounted only by the fetcher Pod |
-| Run starts (Kubernetes Secrets) | the fetcher Pod mounts the connection's Secret; nbsandboxd never reads it |
+| Run starts (Kubernetes Secrets) | the fetcher Pod mounts the connection's Secret; nbsandboxd never uses its value (it fetches a referenced Secret only to check that it exists and has the key) |
 | Run starts (Vault/OpenBao) | the fetcher logs in with its service account and reads it itself, through the gateway |
 | While the run lasts | in the fetcher's memory: it connects to the database or storage itself, or adds the credential to each HTTP request the notebook sends through it |
 | Run ends | removed with the fetcher; the run's own Secret and its per-run credentials are deleted |

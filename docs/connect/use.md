@@ -4,7 +4,7 @@
 
 Once you have [created a connection](create.md), a space gives it a name, and notebooks query the name in runs, sessions and function calls.
 
-## 2. Bind names in a space
+## Bind names in a space
 
 A space binds names to connections, in one or more **environments**: the same names in each, so the same notebook reads development or production data without edits. In a shared space, owners declare the names and each member binds their own connections to them ([use/sharing.md](../use/sharing.md#data-each-members-own-connections)).
 
@@ -20,7 +20,7 @@ curl -u alice:… -X PUT https://nbsandbox.example/v1/spaces/$SPACE/connections 
 
 Names are lowercase SQL identifiers (`crm`, `sales_lake`). Sending `default_environment` declares the space's names from your bindings (owners); without it, you bind your own connections to names already declared, and `missing` says which you haven't. A connection a space binds can't be deleted until it's unbound.
 
-## 3. Query in a notebook
+## Query in a notebook
 
 ```python
 import nbsandbox
@@ -43,7 +43,7 @@ nbsandbox.connections()                                                         
 
 **What a query may not do** (it fails with `nbsandbox.QueryError`, saying why): anything but one `SELECT`; send SQL to a source as is (`postgres_query`, …); read files or URLs other than its names' buckets and containers; put a path in `FROM` (`FROM 's3://…'`: use `lake.parquet('…')`); compute a table function's arguments (write paths out: `lake.csv('a.csv')`, not `lake.csv(x || '.csv')`); change settings or load extensions.
 
-## 4. Run, in an environment
+## Run, in an environment
 
 ```sh
 curl -u alice:… -X POST https://nbsandbox.example/v1/spaces/$SPACE/runs -H 'Content-Type: application/json' \
@@ -56,7 +56,7 @@ Without `environment`, the space's default. The run records which environment it
 
 **Live data:** a run reads the source as it is at that moment. For results you can reproduce, read a snapshot (a dated table, a versioned Parquet folder).
 
-## 5. In an interactive session
+## In an interactive session
 
 A session reads the same names, from its cells ([use/sessions.md](../use/sessions.md)): open it with `"environment"` (the space's default otherwise). Its fetcher starts with it and goes when it ends; an open session keeps the environment it was opened in.
 
@@ -65,7 +65,7 @@ curl -u alice:… -X POST https://nbsandbox.example/v1/spaces/$SPACE/sessions -H
   -d '{"notebook": "explore.ipynb", "environment": "dev"}'
 ```
 
-## 6. In a published function
+## In a published function
 
 A version records the names its space declared when it was published, and their types: `"connections": {"crm": "postgresql"}` on the version. A call names the environment (`"environment"` on `…/invoke`, the space's default otherwise), where the **caller's own bindings** must give every one of those names a connection of the same type; otherwise the call is refused (`400`) before anything runs, saying which names are missing. The run reads only the names its version declared.
 
@@ -73,4 +73,4 @@ Anyone with a role in the space can call its functions ([use/sharing.md](../use/
 
 ---
 
-Connections: [Overview](overview.md) · [Create a connection](create.md) · **Use a connection** · [Call an HTTP API](http-apis.md) · [Per-run credentials](per-run-credentials.md) · [Turning connections on](setup.md) · [Vault or OpenBao](vault.md)
+Connections: [Overview](overview.md) · [Create a connection](create.md) · **Use a connection** · [Call an HTTP API](http-apis.md) · [Write to a source](writes.md) · [Per-run credentials](per-run-credentials.md) · [Turning connections on](setup.md) · [Vault or OpenBao](vault.md)

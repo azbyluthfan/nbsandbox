@@ -27,9 +27,9 @@ client = SomeSDK(base_url=c.url, api_key=c.token)
 - **HTTPS** certificates are checked against the system's authorities, and `ca` if you give it. Plain `http://` works, but anyone on the network can read it.
 - **Redirects** aren't followed: one under the connection's URL comes back with the fetcher's address, which requests follows; one elsewhere can't be reached from the run. WebSocket upgrades aren't supported.
 - **Errors** from the fetcher itself (a name the run doesn't have, a path outside the URL, an API it can't reach) raise `nbsandbox.APIError` in `nbsandbox.http()`; other clients see the status, with an `X-Nbsandbox-Error: fetcher` header. The API's own answers, errors included, come back as they are.
-- **In the fetcher's log** (the run's log, `[fetcher]`): each request's name, method, path, status, bytes and time; never query strings, bodies or credentials.
+- **In the fetcher's log:** each request's name, method, path, status, bytes and time; never query strings, bodies or credentials. These lines are in the fetcher container's own log only, removed with it, not in the run's log (which gets only the fetcher's start-up lines, `[fetcher]`).
 - **A run that reads only HTTP APIs** gets a lighter fetcher: no DuckDB and no Arrow Flight (so `nbsandbox.sql()` has nothing to query), with limits of its own (`connections.fetcher_http_memory`, `fetcher_http_cpus`; [perf/fetchers.md](../perf/fetchers.md#a-fetcher-for-http-apis-only)).
 
 ---
 
-Connections: [Overview](overview.md) · [Create a connection](create.md) · [Use a connection](use.md) · **Call an HTTP API** · [Per-run credentials](per-run-credentials.md) · [Turning connections on](setup.md) · [Vault or OpenBao](vault.md)
+Connections: [Overview](overview.md) · [Create a connection](create.md) · [Use a connection](use.md) · **Call an HTTP API** · [Write to a source](writes.md) · [Per-run credentials](per-run-credentials.md) · [Turning connections on](setup.md) · [Vault or OpenBao](vault.md)
