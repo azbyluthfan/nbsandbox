@@ -373,26 +373,43 @@ func (s *Service) RemoveRun(spaceID, runID string) error {
 	return nil
 }
 
-// ReadNotebook reads and validates the notebook a run will execute.
+// ReadNotebook reads and validates the notebook a run will execute. A
+// Python script (.py) is read as the notebook that runs it (ScriptNotebook).
 func (s *Service) ReadNotebook(ctx context.Context, spaceID, p string) ([]byte, error) {
 	if err := ValidatePath(p); err != nil {
 		return nil, err
 	}
-	if !strings.HasSuffix(strings.ToLower(p), ".ipynb") {
-		return nil, invalid("%s is not a notebook (.ipynb)", p)
+	what := "notebook"
+	switch {
+	case IsScript(p):
+		what = "script"
+	case !strings.HasSuffix(strings.ToLower(p), ".ipynb"):
+		return nil, invalid("%s is not a notebook (.ipynb) or a Python script (.py)", p)
 	}
 	row, err := s.db.GetFile(ctx, spaceID, p)
 	if err != nil || row.Kind != "file" {
-		return nil, invalid("notebook %s does not exist in the space", p)
+		return nil, invalid("%s %s does not exist in the space", what, p)
 	}
 	if row.Size > s.cfg.MaxFile {
-		return nil, invalid("notebook %s is larger than the file limit", p)
+		return nil, invalid("%s %s is larger than the file limit", what, p)
 	}
 	b, err := s.readContent(ctx, row.SHA256, row.Size)
 	if err != nil {
 		return nil, err
 	}
-	if err := ValidateNotebook(strings.NewReader(string(b))); err != nil {
+	return runnable(p, b)
+}
+
+// runnable checks a notebook, or wraps a script as one.
+func runnable(p string, b []byte) ([]byte, error) {
+	if IsScript(p) {
+		nb, err := ScriptNotebook(p, b)
+		if err != nil {
+			return nil, invalid("%s: %v", p, err)
+		}
+		return nb, nil
+	}
+	if err := ValidateNotebook(bytes.NewReader(b)); err != nil {
 		return nil, invalid("%s: %v", p, err)
 	}
 	return b, nil

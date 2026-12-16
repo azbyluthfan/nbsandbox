@@ -177,7 +177,7 @@ func TestReadNotebookAndSpaceFiles(t *testing.T) {
 		t.Fatalf("ReadNotebook: %v", err)
 	}
 	var ie *InvalidError
-	for _, p := range []string{"missing.ipynb", "helpers.py"} {
+	for _, p := range []string{"missing.ipynb", "requirements.txt"} {
 		if _, err := e.svc.ReadNotebook(ctx, sp.ID, p); !errors.As(err, &ie) {
 			t.Errorf("ReadNotebook(%q) = %v, want InvalidError", p, err)
 		}
