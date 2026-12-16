@@ -589,3 +589,28 @@ func TestSchedulesSettings(t *testing.T) {
 		}
 	}
 }
+
+// users.yaml is read for basic auth and the web UI's own sign-in, never for
+// a UI signing in with OIDC (the Helm chart doesn't mount it then).
+func TestNeedsUsers(t *testing.T) {
+	for _, c := range []struct {
+		basic  bool
+		ui     bool
+		uiAuth string
+		want   bool
+	}{
+		{false, false, "oidc", false},
+		{false, true, "oidc", false},
+		{false, true, "basic", true},
+		{false, true, "none", true},
+		{true, false, "oidc", true},
+		{true, true, "oidc", true},
+	} {
+		s := Default()
+		s.Auth.Basic = &c.basic
+		s.UI.Enabled, s.UI.Auth = c.ui, c.uiAuth
+		if got := s.NeedsUsers(); got != c.want {
+			t.Errorf("basic %v, ui %v %s: NeedsUsers %v, want %v", c.basic, c.ui, c.uiAuth, got, c.want)
+		}
+	}
+}
