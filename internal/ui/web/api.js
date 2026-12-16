@@ -280,6 +280,42 @@ export class Api {
     return this.request("DELETE", `/spaces/${enc(space)}/functions/${enc(name)}`);
   }
 
+  schedules(space) {
+    return this.request("GET", `/spaces/${enc(space)}/schedules`).then((d) => d.items);
+  }
+
+  schedule(space, name) {
+    return this.request("GET", `/spaces/${enc(space)}/schedules/${enc(name)}`);
+  }
+
+  createSchedule(space, body) {
+    return this.request("POST", `/spaces/${enc(space)}/schedules`, body);
+  }
+
+  updateSchedule(space, name, body) {
+    return this.request("PATCH", `/spaces/${enc(space)}/schedules/${enc(name)}`, body);
+  }
+
+  pauseSchedule(space, name, reason) {
+    return this.request("POST", `/spaces/${enc(space)}/schedules/${enc(name)}/pause`, { reason });
+  }
+
+  resumeSchedule(space, name) {
+    return this.request("POST", `/spaces/${enc(space)}/schedules/${enc(name)}/resume`);
+  }
+
+  fireSchedule(space, name) {
+    return this.request("POST", `/spaces/${enc(space)}/schedules/${enc(name)}/fire`);
+  }
+
+  deleteSchedule(space, name) {
+    return this.request("DELETE", `/spaces/${enc(space)}/schedules/${enc(name)}`);
+  }
+
+  scheduleFires(space, name, limit = 50) {
+    return this.request("GET", `/spaces/${enc(space)}/schedules/${enc(name)}/fires?limit=${limit}`).then((d) => d.items);
+  }
+
   result(space, id) {
     return this.request("GET", `/spaces/${enc(space)}/runs/${enc(id)}/result`);
   }
