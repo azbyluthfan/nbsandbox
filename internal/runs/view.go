@@ -208,6 +208,20 @@ type View struct {
 	StartedAt          *time.Time     `json:"started_at,omitempty"`
 	FinishedAt         *time.Time     `json:"finished_at,omitempty"`
 	Result             *Result        `json:"result,omitempty"`
+	// Writes are what the run wrote through writable connections, as its
+	// fetcher recorded them (docs/connect/writes.md); one run's view only.
+	Writes []Write `json:"writes,omitempty"`
+}
+
+// Write is one of a run's writes to an external source.
+type Write struct {
+	Connection string    `json:"connection"` // the space's name for it
+	Type       string    `json:"type"`
+	Op         string    `json:"op"`     // append or write_file
+	Target     string    `json:"target"` // schema.table, or the object's path in its bucket or container
+	Rows       int64     `json:"rows"`
+	Bytes      int64     `json:"bytes"` // Arrow bytes the fetcher received
+	At         time.Time `json:"at"`
 }
 
 // ScheduleRef names a run's schedule: its ID, and its name while it exists.
@@ -265,6 +279,9 @@ func (m *Manager) view(ctx context.Context, r store.Run, withResult bool) View {
 			}
 		}
 	}
+	if withResult && r.Environment != "" {
+		v.Writes = m.writes(ctx, r.ID)
+	}
 	if withResult && r.Terminal() {
 		if b, err := m.d.Spaces.ReadRunFile(ctx, r.SpaceID, r.ID, spaces.RunResult, m.cfg.MaxOutput+1<<20); err == nil {
 			var res Result
@@ -274,6 +291,20 @@ func (m *Manager) view(ctx context.Context, r store.Run, withResult bool) View {
 		}
 	}
 	return v
+}
+
+// writes are a run's writes, or none if they can't be read now.
+func (m *Manager) writes(ctx context.Context, runID string) []Write {
+	ws, err := m.d.DB.RunWrites(ctx, runID)
+	if err != nil {
+		m.d.Log.Warn("read a run's writes", "run_id", runID, "error", err)
+		return nil
+	}
+	out := make([]Write, 0, len(ws))
+	for _, w := range ws {
+		out = append(out, Write{Connection: w.Name, Type: w.Type, Op: w.Op, Target: w.Target, Rows: w.Rows, Bytes: w.Bytes, At: w.WrittenAt.UTC()})
+	}
+	return out
 }
 
 // Get returns one run with its result.

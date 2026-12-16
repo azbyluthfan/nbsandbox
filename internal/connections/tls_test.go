@@ -104,7 +104,7 @@ func TestFetcherHostAliases(t *testing.T) {
 		}
 		names[n] = v.ID
 	}
-	f, err := s.Fetcher(ctx, "r1", "alice", names, now.Add(time.Hour))
+	f, err := s.Fetcher(ctx, "r1", "alice", names, now.Add(time.Hour), Scope{})
 	if err != nil {
 		t.Fatal(err)
 	}

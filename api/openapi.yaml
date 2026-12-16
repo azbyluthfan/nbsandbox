@@ -728,6 +728,9 @@ paths:
                 type: { type: string, enum: [postgresql, mysql, sqlserver, s3, azureblob, http] }
                 settings: { $ref: "#/components/schemas/ConnectionSettings" }
                 secret: { $ref: "#/components/schemas/ConnectionSecretInput" }
+                access: { $ref: "#/components/schemas/ConnectionAccess" }
+                write_tables: { $ref: "#/components/schemas/ConnectionWriteTables" }
+                write_prefix: { $ref: "#/components/schemas/ConnectionWritePrefix" }
       responses:
         "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Connection" } } } }
         "400": { $ref: "#/components/responses/BadRequest" }
@@ -796,8 +799,8 @@ paths:
     patch:
       security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.connections] }]
       tags: [connections]
-      summary: Rename a connection, replace its settings, or replace its secret
-      description: Settings, when given, replace them all. A new secret replaces the old one at once, for every space using the connection.
+      summary: Rename a connection, replace its settings, its secret or its access
+      description: "Settings, when given, replace them all. A new secret replaces the old one at once, for every space using the connection. Access read drops the write targets; a write target, when given, replaces it."
       requestBody:
         required: true
         content:
@@ -809,6 +812,9 @@ paths:
                 name: { type: string, pattern: "^[a-z][a-z0-9_-]{0,62}$" }
                 settings: { $ref: "#/components/schemas/ConnectionSettings" }
                 secret: { $ref: "#/components/schemas/ConnectionSecretInput" }
+                access: { $ref: "#/components/schemas/ConnectionAccess" }
+                write_tables: { $ref: "#/components/schemas/ConnectionWriteTables" }
+                write_prefix: { $ref: "#/components/schemas/ConnectionWritePrefix" }
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Connection" } } } }
         "400": { $ref: "#/components/responses/BadRequest" }
@@ -2311,9 +2317,36 @@ components:
         value: { type: string, minLength: 1 }
         ref: { type: string }
         none: { type: boolean }
+    ConnectionAccess:
+      type: string
+      enum: [read, read_write]
+      default: read
+      description: >-
+        read_write lets runs, sessions and calls of spaces bound to it write
+        to its write targets (docs/connect/writes.md), when their caller has
+        write in the space. Databases and object storage only.
+    ConnectionWriteTables:
+      type: array
+      maxItems: 100
+      description: "A writable database's tables, schema.table: the only ones nbsandbox.append may add rows to"
+      items: { type: string, pattern: "^[A-Za-z_][A-Za-z0-9_$]{0,62}\\.[A-Za-z_][A-Za-z0-9_$]{0,62}$" }
+    ConnectionWritePrefix:
+      type: string
+      description: "A writable bucket's or container's folder (exports/, say): nbsandbox.write_file writes only under it"
+    RunWrite:
+      type: object
+      required: [connection, type, op, target, rows, bytes, at]
+      properties:
+        connection: { type: string, description: The space's name for the connection }
+        type: { type: string }
+        op: { type: string, enum: [append, write_file] }
+        target: { type: string, description: "schema.table, or the object's path in its bucket or container" }
+        rows: { type: integer, format: int64 }
+        bytes: { type: integer, format: int64, description: Arrow bytes the fetcher received }
+        at: { type: string, format: date-time }
     Connection:
       type: object
-      required: [id, name, type, settings, secret, created_at, updated_at]
+      required: [id, name, type, settings, secret, access, created_at, updated_at]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
@@ -2327,6 +2360,9 @@ components:
             mode: { type: string, enum: [none, managed, referenced] }
             provider: { type: string, description: builtin or kubernetes }
             ref: { type: string, description: A referenced secret's name#key }
+        access: { $ref: "#/components/schemas/ConnectionAccess" }
+        write_tables: { $ref: "#/components/schemas/ConnectionWriteTables" }
+        write_prefix: { $ref: "#/components/schemas/ConnectionWritePrefix" }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
         used_by:
@@ -2729,6 +2765,10 @@ components:
             id: { type: string, format: uuid }
             name: { type: string, description: "Absent once the schedule was deleted" }
         fire_time: { type: string, format: date-time, description: The fire time it was started for, with schedule }
+        writes:
+          type: array
+          description: "What it wrote through writable connections, as its fetcher recorded them (one run's GET only; refused writes are in the audit log)"
+          items: { $ref: "#/components/schemas/RunWrite" }
     ScheduleSettings:
       type: object
       additionalProperties: true

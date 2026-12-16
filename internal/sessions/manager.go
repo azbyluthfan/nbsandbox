@@ -206,7 +206,7 @@ func (m *Manager) Wake() {
 // DataAccess resolves a session's names and makes its fetcher.
 type DataAccess interface {
 	Resolve(ctx context.Context, caller, spaceID, environment string, only []string) (string, map[string]string, error)
-	Fetcher(ctx context.Context, id, owner string, names map[string]string, expires time.Time) (*isolation.Fetcher, error)
+	Fetcher(ctx context.Context, id, owner string, names map[string]string, expires time.Time, scope connections.Scope) (*isolation.Fetcher, error)
 	// SealCredentials checks and seals a session's per-run credentials
 	// (docs/project/plan-v0.6.md, V4, V6); Credentials opens them again.
 	SealCredentials(ctx context.Context, subject, owner string, names map[string]string,

@@ -29,7 +29,9 @@ type DataAccess interface {
 	// Declared is the space's declared names and their types.
 	Declared(ctx context.Context, spaceID string) (map[string]string, error)
 	Types(ctx context.Context, owner string, names map[string]string) (map[string]string, error)
-	Fetcher(ctx context.Context, runID, owner string, names map[string]string, expires time.Time) (*isolation.Fetcher, error)
+	// Fetcher makes a run's fetcher; scope decides whether it may write
+	// through writable connections (docs/project/plan-writes.md).
+	Fetcher(ctx context.Context, runID, owner string, names map[string]string, expires time.Time, scope connections.Scope) (*isolation.Fetcher, error)
 	// SealCredentials checks the credentials a run supplies for its names
 	// (docs/project/plan-v0.6.md, V4) and seals them for the run.
 	SealCredentials(ctx context.Context, subject, owner string, names map[string]string,
@@ -166,7 +168,9 @@ func (e *executor) fetcherFor(ctx context.Context, r store.Run) (*isolation.Fetc
 	}
 	// The gateway token outlives the run's timeout a little: the run is
 	// stopped by then whatever happens.
-	return e.d.Data.Fetcher(ctx, r.ID, r.Owner, names, e.d.Now().Add(timeout+5*time.Minute))
+	// A run, a schedule's or a function call writes as its caller: only
+	// with write in the space (checked now, at start).
+	return e.d.Data.Fetcher(ctx, r.ID, r.Owner, names, e.d.Now().Add(timeout+5*time.Minute), connections.Scope{SpaceID: r.SpaceID})
 }
 
 func sortedKeys[V any](m map[string]V) []string {

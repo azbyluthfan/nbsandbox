@@ -545,9 +545,9 @@ test-cluster-schedules: cluster-data ## Scheduled runs through the cluster stack
 test-connections: dev-data fetcher-image ## Reading external data, end to end: the dev stack with connections on, sources on the gateway's network
 	@$(STOP_KIND)
 	-@$(CLUSTER) stop >/dev/null 2>&1
-	NBSANDBOX_CONNECTIONS_ENABLED=true NBSANDBOX_CONNECTIONS_ALLOWED=$(TEST_SOURCES_ALLOWED) \
+	NBSANDBOX_CONNECTIONS_ENABLED=true NBSANDBOX_CONNECTIONS_ALLOWED=$(TEST_SOURCES_ALLOWED) NBSANDBOX_CONNECTIONS_WRITES_MAX_BYTES=1MiB \
 		NBSANDBOX_SHUTDOWN_GRACE=5s NBSANDBOX_RUN_TIMEOUT=120s NBSANDBOX_SESSIONS_PER_USER=0 $(COMPOSE) up -d --build
-	NBSANDBOX_TEST_CONNECTIONS=1 NBSANDBOX_RUN_TIMEOUT=120s $(GO) test -tags integration -count=1 -timeout 20m -run 'TestConnections' $(TESTFLAGS) ./tests/integration/; \
+	NBSANDBOX_TEST_CONNECTIONS=1 NBSANDBOX_CONNECTIONS_WRITES_MAX_BYTES=1MiB NBSANDBOX_RUN_TIMEOUT=120s $(GO) test -tags integration -count=1 -timeout 20m -run 'TestConnections' $(TESTFLAGS) ./tests/integration/; \
 		status=$$?; docker rm -fv $(TEST_SOURCES) >/dev/null 2>&1; exit $$status
 
 .PHONY: perf-fetcher-http

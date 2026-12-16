@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/azbyluthfan/nbsandbox/internal/connections"
 	"github.com/azbyluthfan/nbsandbox/internal/isolation"
 	"github.com/azbyluthfan/nbsandbox/internal/store"
 )
@@ -509,5 +510,9 @@ func (m *Manager) fetcherFor(ctx context.Context, s store.Session) (*isolation.F
 	if err != nil || len(names) == 0 {
 		return nil, err
 	}
-	return m.d.Data.Fetcher(ctx, s.ID, s.Owner, names, m.d.Now().Add(m.cfg.Max+5*time.Minute))
+	scope := connections.Scope{SpaceID: s.SpaceID, Session: true}
+	if s.Mode == store.SessionReadOnly {
+		scope.ReadOnly = "a read-only session can't write"
+	}
+	return m.d.Data.Fetcher(ctx, s.ID, s.Owner, names, m.d.Now().Add(m.cfg.Max+5*time.Minute), scope)
 }

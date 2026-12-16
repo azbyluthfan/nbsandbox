@@ -253,7 +253,7 @@ const waitText = "This call waits up to wait_seconds (default 120, at most 600).
 // runs again, replacing them, once the limits are known.
 func (t *tools) registerLimited(s *mcp.Server) {
 	mcp.AddTool(s, &mcp.Tool{Name: "run_notebook", Annotations: changes("Run a notebook", false),
-		Description: "Run a notebook of the space in a fresh sandbox, with parameters, and wait for its result: the status, the error with the failing cell if it failed, and the value it returned with nbsandbox.output(...). " +
+		Description: "Run a notebook of the space in a fresh sandbox, with parameters, and wait for its result: the status, the error with the failing cell if it failed, the value it returned with nbsandbox.output(...), and what it wrote through writable connections (writes). " +
 			"A Python script (.py) runs the same way: its parameters are globals set before it starts (or read them with nbsandbox.parameters()), and a failure names its line. " +
 			"A run works on a copy of the space; its changes to the files are written back when it ends (unless read_only). Files it writes under its artifacts folder are listed by list_artifacts. " +
 			t.limitsText(false) + " " + waitText + " If the run isn't finished by then, the result says so (finished: false): that is not an error; call get_run_result to keep waiting."},
@@ -300,7 +300,14 @@ func (t *tools) waitResult(ctx context.Context, req *mcp.CallToolRequest, spaceI
 			return nil, err
 		}
 		if code == http.StatusOK {
-			return map[string]any{"run_id": runID, "finished": true, "result": v}, nil
+			out := map[string]any{"run_id": runID, "finished": true, "result": v}
+			// What it wrote through writable connections (docs/connect/writes.md).
+			if run, _, err := t.call(ctx, req, "GET", base, nil, http.StatusOK); err == nil {
+				if m, ok := run.(map[string]any); ok && m["writes"] != nil {
+					out["writes"] = m["writes"]
+				}
+			}
+			return out, nil
 		}
 		if left == 0 || ctx.Err() != nil {
 			run, _, err := t.call(ctx, req, "GET", base, nil, http.StatusOK)

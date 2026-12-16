@@ -332,12 +332,14 @@ func (b *Backend) resolveGateway(ctx context.Context, hostport string) (string, 
 // network policies, its Pod) and returns its address once it serves. The
 // cleanup it returns removes all of it; call it whatever the error.
 func (b *Backend) startFetcher(ctx context.Context, spec isolation.RunSpec, kind fetcherKind, out isolation.LineSink) (string, func(), error) {
+	stopFollowing := func() {}
 	cleanup := func() {
 		cctx, cancel := freshContext(ctx)
 		defer cancel()
 		if err := b.killFetcher(cctx, spec.RunID); err != nil { // the names don't depend on the kind
 			b.log.Warn("remove a run's fetcher", "run_id", spec.RunID, "error", err)
 		}
+		stopFollowing() // its output ends with it: the last records are read first
 	}
 	gw, err := b.resolveGateway(ctx, spec.Fetcher.Gateway)
 	if err != nil {
@@ -356,17 +358,20 @@ func (b *Backend) startFetcher(ctx context.Context, spec isolation.RunSpec, kind
 	if _, err := b.client.CoreV1().Pods(b.cfg.Namespace).Create(cctx, buildFetcherPod(b.cfg, spec, kind, gw), metav1.CreateOptions{}); err != nil {
 		return "", cleanup, fmt.Errorf("%w: create the fetcher: %w", isolation.ErrStart, err)
 	}
-	addr, err := b.fetcherReady(ctx, FetcherName(spec.RunID), out)
+	addr, stop, err := b.fetcherReady(ctx, FetcherName(spec.RunID), out, spec.Fetcher.Records)
 	if err != nil {
 		return "", cleanup, fmt.Errorf("%w: %w", isolation.ErrStart, err)
 	}
+	stopFollowing = stop
 	return addr, cleanup, nil
 }
 
 // fetcherReady waits until the fetcher runs, follows its output into the
 // run's log until it says it serves, and returns its Pod's address. If it
-// ends first, its last lines say why.
-func (b *Backend) fetcherReady(ctx context.Context, name string, out isolation.LineSink) (string, error) {
+// ends first, its last lines say why. With records, it then keeps following
+// the output for the fetcher's write records until the fetcher is gone (the
+// stop it returns).
+func (b *Backend) fetcherReady(ctx context.Context, name string, out isolation.LineSink, records func(string)) (string, func(), error) {
 	wctx, cancel := context.WithTimeout(ctx, fetcherStartTimeout)
 	defer cancel()
 	var checked time.Time
@@ -385,15 +390,28 @@ func (b *Backend) fetcherReady(ctx context.Context, name string, out isolation.L
 		return false, nil
 	}); err != nil {
 		if wctx.Err() != nil && ctx.Err() == nil {
-			return "", errors.New("the fetcher didn't start in time")
+			return "", nil, errors.New("the fetcher didn't start in time")
 		}
-		return "", fmt.Errorf("the fetcher didn't start: %w", err)
+		return "", nil, fmt.Errorf("the fetcher didn't start: %w", err)
 	}
-	stream, err := b.client.CoreV1().Pods(b.cfg.Namespace).GetLogs(name, &corev1.PodLogOptions{Container: fetcherContainer, Follow: true}).Stream(wctx)
+	// The stream outlives the start's timeout and a cancelled run (its
+	// last records); until the fetcher serves, either ends it.
+	sctx, scancel := context.WithCancel(context.WithoutCancel(ctx))
+	unhook := context.AfterFunc(wctx, scancel)
+	stream, err := b.client.CoreV1().Pods(b.cfg.Namespace).GetLogs(name, &corev1.PodLogOptions{Container: fetcherContainer, Follow: true}).Stream(sctx)
 	if err != nil {
-		return "", fmt.Errorf("follow the fetcher: %w", err)
+		unhook()
+		scancel()
+		return "", nil, fmt.Errorf("follow the fetcher: %w", err)
 	}
-	defer func() { _ = stream.Close() }()
+	following := false
+	defer func() {
+		if !following {
+			unhook()
+			scancel()
+			_ = stream.Close()
+		}
+	}()
 	var last []string
 	var failed string
 	sc := bufio.NewScanner(stream)
@@ -404,9 +422,13 @@ func (b *Backend) fetcherReady(ctx context.Context, name string, out isolation.L
 		if strings.HasPrefix(line, fetcherReady) {
 			p, err := b.client.CoreV1().Pods(b.cfg.Namespace).Get(wctx, name, metav1.GetOptions{})
 			if err != nil {
-				return "", err
+				return "", nil, err
 			}
-			return p.Status.PodIP, nil
+			if records == nil || !unhook() {
+				return p.Status.PodIP, func() {}, nil
+			}
+			following = true
+			return p.Status.PodIP, followRecords(sc, records, func() { scancel(); _ = stream.Close() }), nil
 		}
 		if r, ok := strings.CutPrefix(line, fetcherStartFailed); ok {
 			failed = r
@@ -416,16 +438,43 @@ func (b *Backend) fetcherReady(ctx context.Context, name string, out isolation.L
 		}
 	}
 	if wctx.Err() != nil && ctx.Err() == nil {
-		return "", errors.New("the fetcher didn't start in time")
+		return "", nil, errors.New("the fetcher didn't start in time")
 	}
 	if failed != "" {
-		return "", fmt.Errorf("the fetcher couldn't start: %s", failed)
+		return "", nil, fmt.Errorf("the fetcher couldn't start: %s", failed)
 	}
 	if len(last) == 0 {
-		return "", errors.New("the fetcher stopped before it served")
+		return "", nil, errors.New("the fetcher stopped before it served")
 	}
-	return "", fmt.Errorf("the fetcher stopped before it served: %s", strings.Join(last, " | "))
+	return "", nil, fmt.Errorf("the fetcher stopped before it served: %s", strings.Join(last, " | "))
 }
+
+// followRecords gives records each write record the rest of sc holds, in a
+// goroutine. The stop it returns waits for the output's end (the fetcher
+// removed) for up to recordsDrain, then ends it with end.
+func followRecords(sc *bufio.Scanner, records func(string), end func()) func() {
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for sc.Scan() {
+			if line := strings.TrimSuffix(sc.Text(), "\r"); strings.HasPrefix(line, isolation.FetcherRecordPrefix) {
+				records(line)
+			}
+		}
+	}()
+	return func() {
+		select {
+		case <-done:
+		case <-time.After(recordsDrain):
+		}
+		end()
+		<-done
+	}
+}
+
+// recordsDrain is how long a fetcher's removal waits for its last write
+// records to be read.
+const recordsDrain = 5 * time.Second
 
 // mountCheckEvery is how often a fetcher that doesn't start is checked
 // for a Secret it can't mount.

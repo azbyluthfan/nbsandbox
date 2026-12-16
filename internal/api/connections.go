@@ -6,6 +6,7 @@ package api
 import (
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/azbyluthfan/nbsandbox/internal/audit"
 	"github.com/azbyluthfan/nbsandbox/internal/connections"
@@ -72,16 +73,25 @@ func (a *API) createConnection(w http.ResponseWriter, r *http.Request) {
 		Type     string         `json:"type"`
 		Settings map[string]any `json:"settings"`
 		Secret   *secretBody    `json:"secret"`
+		// Writes (docs/connect/writes.md): read (the default) or read_write.
+		Access      string   `json:"access"`
+		WriteTables []string `json:"write_tables"`
+		WritePrefix string   `json:"write_prefix"`
 	}
 	if err := decodeJSON(r, &body, false); err != nil {
 		writeConnectionError(w, r, err)
 		return
 	}
-	in := connections.Input{Name: body.Name, Type: body.Type, Settings: body.Settings, Secret: body.Secret.input()}
+	in := connections.Input{Name: body.Name, Type: body.Type, Settings: body.Settings, Secret: body.Secret.input(),
+		Writes: connections.Writes{Access: body.Access, Tables: body.WriteTables, Prefix: body.WritePrefix}}
 	if body.Secret != nil && body.Secret.Value == nil && body.Secret.Ref == nil {
 		in.Secret.None = true
 	}
-	audit.SetDetail(r.Context(), body.Name+" ("+body.Type+")")
+	detail := body.Name + " (" + body.Type + ")"
+	if body.Access == connections.AccessReadWrite {
+		detail += ", read_write"
+	}
+	audit.SetDetail(r.Context(), detail)
 	v, err := a.d.Connections.Create(r.Context(), user(r), in)
 	if err != nil {
 		writeConnectionError(w, r, err)
@@ -134,19 +144,29 @@ func (a *API) updateConnection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Name     *string        `json:"name"`
-		Settings map[string]any `json:"settings"`
-		Secret   *secretBody    `json:"secret"`
+		Name        *string        `json:"name"`
+		Settings    map[string]any `json:"settings"`
+		Secret      *secretBody    `json:"secret"`
+		Access      *string        `json:"access"`
+		WriteTables *[]string      `json:"write_tables"`
+		WritePrefix *string        `json:"write_prefix"`
 	}
 	if err := decodeJSON(r, &body, false); err != nil {
 		writeConnectionError(w, r, err)
 		return
 	}
-	p := connections.Patch{Name: body.Name, Settings: body.Settings}
+	p := connections.Patch{Name: body.Name, Settings: body.Settings, Access: body.Access, WriteTables: body.WriteTables, WritePrefix: body.WritePrefix}
+	var details []string
 	if body.Secret != nil {
 		in := body.Secret.input()
 		p.Secret = &in
-		audit.SetDetail(r.Context(), "secret replaced")
+		details = append(details, "secret replaced")
+	}
+	if body.Access != nil || body.WriteTables != nil || body.WritePrefix != nil {
+		details = append(details, "access changed")
+	}
+	if len(details) > 0 {
+		audit.SetDetail(r.Context(), strings.Join(details, ", "))
 	}
 	v, err := a.d.Connections.Update(r.Context(), user(r), r.PathValue("connection_id"), p)
 	if err != nil {

@@ -6,6 +6,7 @@ package grpcapi
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/structpb"
@@ -66,7 +67,8 @@ func toConnection(v connections.View) *pb.Connection {
 	settings, _ := structpb.NewStruct(v.Settings)
 	out := &pb.Connection{Id: v.ID, Name: v.Name, Type: v.Type, Settings: settings,
 		Secret:    &pb.ConnectionSecret{Mode: v.Secret.Mode, Provider: v.Secret.Provider, Ref: v.Secret.Ref},
-		CreatedAt: timestamppb.New(v.CreatedAt), UpdatedAt: timestamppb.New(v.UpdatedAt)}
+		CreatedAt: timestamppb.New(v.CreatedAt), UpdatedAt: timestamppb.New(v.UpdatedAt),
+		Access: v.Access, WriteTables: v.WriteTables, WritePrefix: v.WritePrefix}
 	for _, u := range v.UsedBy {
 		out.UsedBy = append(out.UsedBy, &pb.ConnectionUse{SpaceId: u.SpaceID, SpaceName: u.SpaceName, Environment: u.Environment, Name: u.Name})
 	}
@@ -142,9 +144,14 @@ func (s *server) CreateConnection(ctx context.Context, req *connect.Request[pb.C
 		return nil, err
 	}
 	m := req.Msg
-	audit.SetDetail(ctx, m.Name+" ("+m.Type+")")
+	detail := m.Name + " (" + m.Type + ")"
+	if m.Access == connections.AccessReadWrite {
+		detail += ", read_write"
+	}
+	audit.SetDetail(ctx, detail)
 	v, err := s.d.Connections.Create(ctx, owner(ctx), connections.Input{Name: m.Name, Type: m.Type,
-		Settings: m.GetSettings().AsMap(), Secret: secretInput(m.Secret)})
+		Settings: m.GetSettings().AsMap(), Secret: secretInput(m.Secret),
+		Writes: connections.Writes{Access: m.Access, Tables: m.WriteTables, Prefix: m.WritePrefix}})
 	if err != nil {
 		return nil, s.connectionErr(err)
 	}
@@ -203,10 +210,22 @@ func (s *server) UpdateConnection(ctx context.Context, req *connect.Request[pb.U
 	if m.Settings != nil {
 		p.Settings = m.Settings.AsMap()
 	}
+	var details []string
 	if m.Secret != nil {
 		in := secretInput(m.Secret)
 		p.Secret = &in
-		audit.SetDetail(ctx, "secret replaced")
+		details = append(details, "secret replaced")
+	}
+	p.Access, p.WritePrefix = m.Access, m.WritePrefix
+	if m.WriteTables != nil {
+		t := m.WriteTables.Tables
+		p.WriteTables = &t
+	}
+	if p.Access != nil || p.WriteTables != nil || p.WritePrefix != nil {
+		details = append(details, "access changed")
+	}
+	if len(details) > 0 {
+		audit.SetDetail(ctx, strings.Join(details, ", "))
 	}
 	v, err := s.d.Connections.Update(ctx, owner(ctx), m.ConnectionId, p)
 	if err != nil {

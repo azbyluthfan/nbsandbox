@@ -33,7 +33,7 @@ A credential reaches only the run's fetcher, never the notebook's container:
    - built-in store, on Kubernetes: the worker opens them into a Secret of the run's own, which only the fetcher Pod mounts;
    - Kubernetes Secrets: the fetcher Pod mounts them; nbsandboxd never reads them;
    - Vault or OpenBao: the fetcher logs in with its own service account and reads them itself, through the gateway.
-3. **While the run lasts**, the notebook gets a token for its own fetcher, and through it data (SQL and files) or responses (HTTP, the fetcher adding the credential to each request). The token opens no source, and no other run's fetcher.
+3. **While the run lasts**, the notebook gets a token for its own fetcher, and through it data (SQL and files) or responses (HTTP, the fetcher adding the credential to each request). The token opens no source, and no other run's fetcher. Through a [writable connection](writes.md), the notebook sends rows or a file to the fetcher with the same token, and the fetcher writes them with the connection's credential: the credential still never leaves the fetcher.
 4. **When the run ends**, the fetcher is removed with its environment and mounts, the run's own Secret (Kubernetes) is deleted, and so are its per-run credentials.
 
 So a notebook can use the data its connections allow while the run lasts, but can't read or take away a credential. Interactive sessions and published functions work the same way: the fetcher lives as long as the session or the call.
@@ -48,6 +48,7 @@ So a notebook can use the data its connections allow while the run lasts, but ca
 | Another run's fetcher | No: each reading run has its own network (Docker), or its own network policies (Kubernetes). |
 | The internet | No. |
 | The fetcher's files and settings | No: it reads only its run's buckets and containers, and its configuration is locked after start. |
+| Writing to a source | Only through a connection its owner made [writable](writes.md), only to the tables or the folder it lists, only with `nbsandbox.append` and `nbsandbox.write_file` (never through SQL), and only when the run's caller has `write` in the space. Each write is recorded on the run and in the audit log. |
 | The gateway | Only to the endpoints in the run's token, never loopback or link-local (cloud metadata) addresses, whatever the token says. |
 
 The integration tests check each row (`make test-connections`).

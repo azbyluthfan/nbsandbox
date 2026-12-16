@@ -197,7 +197,12 @@ func run(ctx context.Context, args []string, opt serveOptions) error {
 	if err != nil {
 		return fmt.Errorf("connections: %w", err)
 	}
+	// The audit log, made before any worker starts: writes through runs'
+	// fetchers are recorded there too.
+	recorder := audit.New(audit.Config{Enabled: cfg.Audit.Enabled, Retention: cfg.Audit.Retention, Downloads: cfg.Audit.Downloads},
+		db, logger, metrics.AuditFailures)
 	if conns != nil {
+		conns.SetAudit(recorder)
 		runDeps.Data = conns
 	}
 	comps := completions.NewPublisher(context.WithoutCancel(ctx), blobs, logger)
@@ -322,8 +327,6 @@ func run(ctx context.Context, args []string, opt serveOptions) error {
 	// so they don't hold up the HTTP shutdown.
 	shuttingDown := make(chan struct{})
 	health := obs.NewHealth(3*time.Second, checks...)
-	recorder := audit.New(audit.Config{Enabled: cfg.Audit.Enabled, Retention: cfg.Audit.Retention, Downloads: cfg.Audit.Downloads},
-		db, logger, metrics.AuditFailures)
 	go recorder.Run(ctx, cfg.Runs.CleanupEvery)
 	// Schedules (docs/use/schedules.md): API nodes fire them; off
 	// (schedules.enabled: false), they can still be listed, paused and

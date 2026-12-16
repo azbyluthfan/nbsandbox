@@ -20,6 +20,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/azbyluthfan/nbsandbox/internal/audit"
 	"github.com/azbyluthfan/nbsandbox/internal/secrets"
 	"github.com/azbyluthfan/nbsandbox/internal/spaces"
 	"github.com/azbyluthfan/nbsandbox/internal/store"
@@ -62,14 +63,18 @@ type Deps struct {
 	Allowed Allowed
 	// Fetcher makes runs' fetchers (mediated reads).
 	Fetcher FetcherSettings
-	Log     *slog.Logger
-	Now     func() time.Time // default time.Now
+	// Writes are the operator's settings for writes (connections.writes).
+	Writes WritesSettings
+	Log    *slog.Logger
+	Now    func() time.Time // default time.Now
 }
 
 // Service manages connections and what spaces bind.
 type Service struct {
 	d       Deps
 	defined map[string]map[string]any // the operator's connections' settings, by name (checked)
+
+	audit *audit.Recorder // where writes are recorded (SetAudit)
 
 	sealOnce sync.Once // the per-run credentials' sealer, made when first needed
 	seal     *sealer
@@ -101,6 +106,8 @@ type Input struct {
 	Name, Type string
 	Settings   map[string]any
 	Secret     SecretInput
+	// Writes: read-only unless Access is read_write (docs/project/plan-writes.md).
+	Writes Writes
 }
 
 // Patch changes a connection; nil fields stay as they are. Settings, when
@@ -109,6 +116,11 @@ type Patch struct {
 	Name     *string
 	Settings map[string]any
 	Secret   *SecretInput
+	// Access, WriteTables and WritePrefix, when given, replace theirs;
+	// access read drops the targets.
+	Access      *string
+	WriteTables *[]string
+	WritePrefix *string
 }
 
 // SecretView describes a credential without revealing it.
@@ -120,14 +132,18 @@ type SecretView struct {
 
 // View is a connection as callers see it: never its secret's value.
 type View struct {
-	ID        string         `json:"id"`
-	Name      string         `json:"name"`
-	Type      string         `json:"type"`
-	Settings  map[string]any `json:"settings"`
-	Secret    SecretView     `json:"secret"`
-	CreatedAt time.Time      `json:"created_at"`
-	UpdatedAt time.Time      `json:"updated_at"`
-	UsedBy    []Use          `json:"used_by,omitempty"`
+	ID       string         `json:"id"`
+	Name     string         `json:"name"`
+	Type     string         `json:"type"`
+	Settings map[string]any `json:"settings"`
+	Secret   SecretView     `json:"secret"`
+	// Access is read or read_write; a writable one names its targets.
+	Access      string    `json:"access"`
+	WriteTables []string  `json:"write_tables,omitempty"`
+	WritePrefix string    `json:"write_prefix,omitempty"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+	UsedBy      []Use     `json:"used_by,omitempty"`
 }
 
 // Use is a place a connection is bound.
@@ -148,6 +164,8 @@ func view(c store.Connection) View {
 	if c.SecretMode == store.SecretNone {
 		v.Secret.Provider = ""
 	}
+	w := writesOf(c)
+	v.Access, v.WriteTables, v.WritePrefix = w.Access, w.Tables, w.Prefix
 	return v
 }
 
@@ -230,6 +248,10 @@ func (s *Service) Create(ctx context.Context, owner string, in Input) (View, err
 	if err != nil {
 		return View{}, err
 	}
+	w, err := checkWrites(in.Type, in.Writes)
+	if err != nil {
+		return View{}, err
+	}
 	id := spaces.NewID()
 	mode, provider, ref, err := s.putSecret(ctx, id, in.Type, norm, in.Secret)
 	if err != nil {
@@ -239,6 +261,7 @@ func (s *Service) Create(ctx context.Context, owner string, in Input) (View, err
 	now := s.d.Now()
 	c := store.Connection{ID: id, Owner: owner, Name: in.Name, Type: in.Type, Settings: string(b),
 		SecretMode: mode, SecretProvider: provider, SecretRef: ref, CreatedAt: now, UpdatedAt: now}
+	setWrites(&c, w)
 	if err := s.d.DB.InsertConnection(ctx, c); err != nil {
 		s.dropSecret(ctx, mode, ref)
 		return View{}, err
@@ -303,8 +326,25 @@ func (s *Service) Update(ctx context.Context, owner, id string, p Patch) (View, 
 	if err != nil {
 		return View{}, err
 	}
+	w := writesOf(c)
+	if p.Access != nil {
+		w.Access = *p.Access
+		if w.Access == AccessRead && p.WriteTables == nil && p.WritePrefix == nil {
+			w.Tables, w.Prefix = nil, ""
+		}
+	}
+	if p.WriteTables != nil {
+		w.Tables = *p.WriteTables
+	}
+	if p.WritePrefix != nil {
+		w.Prefix = *p.WritePrefix
+	}
+	if w, err = checkWrites(c.Type, w); err != nil {
+		return View{}, err
+	}
 	b, _ := json.Marshal(norm)
 	old := c
+	setWrites(&c, w)
 	c.Name, c.Settings, c.UpdatedAt = name, string(b), s.d.Now()
 	if p.Secret != nil {
 		// A new managed value overwrites the same place (the reference is the
