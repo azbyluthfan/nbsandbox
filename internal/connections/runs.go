@@ -328,7 +328,7 @@ func (s *Service) Fetcher(ctx context.Context, runID, owner string, names map[st
 		MemoryBytes: mem, NanoCPUs: cpus, SpillBytes: spill, VaultLogin: cfg.Vault != nil, ServiceAccount: fs.ServiceAccount,
 		Credentials: perRunValues, HTTPOnly: cfg.HTTPOnly}
 	if key != nil {
-		f.Records = s.recorder(runID, owner, scope, key)
+		f.Records = s.recorder(runID, owner, scope, key) //nolint:contextcheck // records arrive after the request that made the fetcher ends
 	}
 	return f, nil
 }

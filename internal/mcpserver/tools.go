@@ -303,8 +303,8 @@ func (t *tools) waitResult(ctx context.Context, req *mcp.CallToolRequest, spaceI
 			out := map[string]any{"run_id": runID, "finished": true, "result": v}
 			// What it wrote through writable connections (docs/connect/writes.md).
 			if run, _, err := t.call(ctx, req, "GET", base, nil, http.StatusOK); err == nil {
-				if w, ok := run.(map[string]any)["writes"]; ok {
-					out["writes"] = w
+				if m, ok := run.(map[string]any); ok && m["writes"] != nil {
+					out["writes"] = m["writes"]
 				}
 			}
 			return out, nil
