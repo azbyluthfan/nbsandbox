@@ -2,7 +2,7 @@
 
 # Plan: scheduled runs
 
-**Status (2026-12-13):** proposed; not built.
+**Status (2026-12-16):** decided (S2 to S4 as written); not built.
 
 ## Why
 
