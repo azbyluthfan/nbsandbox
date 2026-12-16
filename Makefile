@@ -88,7 +88,7 @@ fuzz: ## Run every fuzz target for FUZZTIME each (default 30s; the weekly CI run
 	@set -e; for t in \
 		spaces:FuzzValidatePath spaces:FuzzValidateNotebook runs:FuzzNormalizeParameters runs:FuzzParseRunEvent \
 		deps:FuzzScanners isolation/docker:FuzzLineWriter auth:FuzzVerify auth:FuzzParseBasic \
-		tarfs:FuzzReadTar contract:FuzzFromNotebook api:FuzzResumePoint blob:FuzzValidKey config:FuzzParseSize; do \
+		tarfs:FuzzReadTar contract:FuzzFromNotebook api:FuzzResumePoint blob:FuzzValidKey config:FuzzParseSize schedules:FuzzParseSpec; do \
 		echo "== $${t#*:} (internal/$${t%%:*})"; \
 		$(GO) test ./internal/$${t%%:*}/ -run '^$$' -fuzz "^$${t#*:}$$" -fuzztime $(FUZZTIME); \
 	done

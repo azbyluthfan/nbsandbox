@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	_ "time/tzdata" // built in: a schedule's zone reads the same on any host or image
 
 	"github.com/robfig/cron/v3"
 )
