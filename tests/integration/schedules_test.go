@@ -19,7 +19,7 @@ import (
 // schedule every minute (schedules.min_interval 1m) and polls every 2 s.
 
 // sleeper is a notebook that sleeps secs seconds (a parameter).
-const sleeper = `{"nbformat": 4, "nbformat_minor": 5, "metadata": {}, "cells": [
+const sleeper = `{"nbformat": 4, "nbformat_minor": 5, "metadata": {"kernelspec": {"name": "python3", "display_name": "Python 3", "language": "python"}}, "cells": [
   {"cell_type": "code", "metadata": {"tags": ["parameters"]}, "execution_count": null, "outputs": [], "source": "secs = 0"},
   {"cell_type": "code", "metadata": {}, "execution_count": null, "outputs": [], "source": "import time\ntime.sleep(secs)\nprint('slept', secs)"}
 ]}`
@@ -149,6 +149,9 @@ func TestSchedulesFireEveryMinute(t *testing.T) {
 		if !ok || r.Owner != "alice" || r.Schedule == nil || r.Schedule.ID != s.ID || r.Schedule.Name != s.Name ||
 			r.FireTime == nil || !r.FireTime.Equal(f.FireTime) {
 			t.Errorf("fire %+v: run %+v", f, r)
+		}
+		if r.Status != "succeeded" && r.Status != "running" && r.Status != "queued" {
+			t.Errorf("run of %s: %s", f.FireTime, r.Status)
 		}
 		// It starts within a few seconds of its time.
 		if late := r.CreatedAt.Sub(f.FireTime); late < 0 || late > 10*time.Second {
@@ -287,7 +290,7 @@ func TestSchedulesRestartAcrossFire(t *testing.T) {
 	back := time.Now()
 	missed := []time.Time{first.FireTime.Add(time.Minute), first.FireTime.Add(2 * time.Minute)}
 	// Once it fired again on time after the restart.
-	next := back.Truncate(time.Minute).Add(time.Minute)
+	next := back.UTC().Truncate(time.Minute).Add(time.Minute) // UTC: a map key, as the fires' times are
 	var fires []fireJSON
 	for deadline := next.Add(30 * time.Second); time.Now().Before(deadline); time.Sleep(time.Second) {
 		fires = scheduleFires(t, "alice", sp, s.Name)
