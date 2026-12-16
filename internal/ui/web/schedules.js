@@ -205,11 +205,12 @@ export function showSchedule(main, state, name, role, { openRun, deleted }) {
  */
 export function scheduleDialog(state, existing, done) {
   const { api, space } = state;
-  const notebooks = state.files.filter((f) => f.type !== "folder" && /\.ipynb$/i.test(f.path)).map((f) => f.path).sort();
+  // Notebooks, and Python scripts (which run as notebooks do).
+  const notebooks = state.files.filter((f) => f.type !== "folder" && /\.(ipynb|py)$/i.test(f.path)).map((f) => f.path).sort();
   const functions = state.functions.map((f) => f.name);
   const s = existing || {};
   const name = el("input", { type: "text", value: s.name || "", pattern: "[a-z0-9][a-z0-9_-]{0,62}", placeholder: "daily-report", disabled: !!existing });
-  const kind = el("select", {}, el("option", { value: "notebook" }, "a notebook"), el("option", { value: "function" }, "a function"));
+  const kind = el("select", {}, el("option", { value: "notebook" }, "a notebook or script"), el("option", { value: "function" }, "a function"));
   kind.value = s.function ? "function" : "notebook";
   const nb = el("select", {}, notebooks.map((p) => el("option", { value: p, selected: p === s.notebook }, p)));
   const fn = el("select", {}, functions.map((f) => el("option", { value: f, selected: f === s.function }, f)));
@@ -228,7 +229,7 @@ export function scheduleDialog(state, existing, done) {
   const which = el("div", { class: "form-grid" });
   const drawTarget = () => {
     clear(which).append(...(kind.value === "notebook"
-      ? [el("label", {}, "Notebook"), notebooks.length ? nb : el("span", { class: "muted" }, "The space has no notebooks.")]
+      ? [el("label", {}, "Notebook or script"), notebooks.length ? nb : el("span", { class: "muted" }, "The space has no notebooks or Python scripts.")]
       : [el("label", {}, "Function"), functions.length ? fn : el("span", { class: "muted" }, "The space has no published functions."),
         el("label", {}, "Version"), version, el("span", { class: "hint" }, "Empty: the latest version at each fire.")]));
   };

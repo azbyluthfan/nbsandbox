@@ -28,6 +28,11 @@ export function kindOf(path) {
   return "unknown";
 }
 
+/** True for a Python script (.py): it runs, and publishes, as a notebook does. */
+export function isScript(path) {
+  return extension(path) === "py";
+}
+
 /** True when the bytes look like text (no NUL in the first 8 KB). */
 export function looksLikeText(bytes) {
   const n = Math.min(bytes.length, 8192);

@@ -210,8 +210,10 @@ export class Api {
     return this.request("GET", `/spaces/${enc(space)}/functions/${enc(name)}/versions/${version}`);
   }
 
-  publish(space, name, notebook, files) {
-    return this.request("POST", `/spaces/${enc(space)}/functions/${enc(name)}/versions`, { notebook, files });
+  publish(space, name, notebook, files, contract) {
+    const body = { notebook, files };
+    if (contract) body.contract = contract;
+    return this.request("POST", `/spaces/${enc(space)}/functions/${enc(name)}/versions`, body);
   }
 
   invoke(space, name, version, parameters, environment) {

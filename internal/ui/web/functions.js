@@ -7,7 +7,7 @@
 
 import { ApiError } from "./api.js";
 import { el, clear, toast, badge, timeAgo, formatBytes, icon } from "./dom.js";
-import { codeBlock } from "./viewers.js";
+import { codeBlock, isScript } from "./viewers.js";
 import { chosenEnvironment, environmentPicker } from "./connections.js";
 
 const SIMPLE = new Set(["string", "number", "integer", "boolean"]);
@@ -235,10 +235,19 @@ export function showFunction(main, state, name, { openRun, deleted }) {
   };
 }
 
-/** Asks which name and files to publish the notebook with, then publishes. */
+/**
+ * Asks which name and files to publish the notebook with, then publishes. A
+ * Python script has no metadata to hold a contract: the dialog takes one.
+ */
 export function publishDialog(state, path, done) {
   const { api, space } = state;
-  const base = path.split("/").pop().replace(/\.ipynb$/i, "").toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+/, "") || "function";
+  const script = isScript(path);
+  const what = script ? "script" : "notebook";
+  const contract = script
+    ? el("textarea", { rows: "4", spellcheck: "false", "aria-label": "Contract (JSON)",
+      placeholder: '{"input": {"type": "object", "properties": {"region": {"type": "string"}}}, "output": {"type": "object"}}' })
+    : null;
+  const base = path.split("/").pop().replace(/\.(ipynb|py)$/i, "").toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+/, "") || "function";
   const name = el("input", { type: "text", value: base, pattern: "[a-z0-9][a-z0-9_-]{0,62}", "aria-label": "Function name" });
   const choices = state.files
     .filter((f) => f.path !== path)
@@ -248,9 +257,17 @@ export function publishDialog(state, path, done) {
   const publish = el("button", { type: "button" }, "Publish");
   publish.addEventListener("click", async () => {
     const files = choices.filter((c) => c.box.checked).map((c) => c.f.path);
+    let spec;
+    if (contract && contract.value.trim()) {
+      try {
+        spec = JSON.parse(contract.value);
+      } catch {
+        return toast('The contract must be JSON, e.g. {"input": {...}, "output": {...}}');
+      }
+    }
     publish.disabled = true;
     try {
-      const v = await api.publish(space, name.value.trim(), path, files);
+      const v = await api.publish(space, name.value.trim(), path, files, spec);
       toast(`Published ${v.function} v${v.version}.`, "info");
       dialog.close();
       dialog.remove();
@@ -263,9 +280,10 @@ export function publishDialog(state, path, done) {
   });
   dialog.append(
     el("h2", {}, `Publish ${path}`),
-    el("p", { class: "muted" }, "Publishing copies the saved notebook (not unsaved edits) and the files you pick into a new, immutable version. Calls use that copy until you publish again."),
+    el("p", { class: "muted" }, `Publishing copies the saved ${what} (not unsaved edits) and the files you pick into a new, immutable version. Calls use that copy until you publish again.`),
     el("label", {}, "Function name ", name),
-    el("p", {}, "Files and folders the notebook reads:"),
+    contract ? el("label", {}, "Contract (optional JSON: input and output schemas) ", contract) : null,
+    el("p", {}, `Files and folders the ${what} reads:`),
     choices.length
       ? el("ul", { class: "choices" }, choices.map((c) => el("li", {}, el("label", {}, c.box, ` ${c.f.path}${c.f.type === "folder" ? "/" : ""}`))))
       : el("p", { class: "muted" }, "The space has no other files."),

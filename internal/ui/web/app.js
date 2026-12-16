@@ -23,7 +23,7 @@
 
 import { Api, listUsers, ApiError, session, signOut } from "./api.js";
 import { el, clear, toast, formatBytes, timeAgo, badge, icon, fileIcon, menuButton } from "./dom.js";
-import { kindOf } from "./viewers.js";
+import { kindOf, isScript } from "./viewers.js";
 import { showRun } from "./run.js";
 import { openFilePage } from "./filepage.js";
 import { showFunction, publishDialog } from "./functions.js";
@@ -858,17 +858,19 @@ function openFolder(dir) {
 function openFile(path) {
   const file = state.files.find((f) => f.path === path && f.type !== "folder");
   const notebook = kindOf(path) === "notebook";
+  const runnable = notebook || isScript(path); // a Python script runs and publishes as a notebook does
   const publish = () => publishDialog(state, path, (name) => reload().then(() => go(state.user, state.space, "fn", name)));
   // Next to Save and Download: the rest of what can be done with the file.
   const head = () => [menuButton([
-    notebook ? { label: "Publish as function…", icon: "function", onclick: publish } : null,
+    runnable ? { label: "Publish as function…", icon: "function", onclick: publish } : null,
     { label: "Rename or move…", icon: "pencil", onclick: () => moveItem(path, false) },
     "-",
     { label: "Delete", icon: "trash", danger: true, onclick: () => deleteItem(path, false) },
   ])];
-  // A notebook runs interactively in its session, or as a whole in a run.
+  // A notebook runs interactively in its session, or as a whole in a run;
+  // a script only in a run.
   const bar = notebook && file ? sessionBar({ api: state.api, space: state.space, path, notebook: () => page.notebook() }) : null;
-  const extra = () => (notebook ? [bar ? bar.node : null, runForm(path)].filter(Boolean) : []);
+  const extra = () => (runnable ? [bar ? bar.node : null, runForm(path)].filter(Boolean) : []);
   const page = openFilePage(newPage(), {
     api: state.api, space: state.space, path, file, modules: state.modules, headActions: head, extraActions: extra,
     kernel: bar ? bar.kernel : undefined, startKernel: bar ? bar.start : undefined,
@@ -891,7 +893,8 @@ function runForm(path) {
     spellcheck: "false",
   });
   const readOnly = el("input", { type: "checkbox" });
-  const button = el("button", { type: "button", title: "Runs the saved version of the notebook" }, icon("play"), "Run");
+  const what = isScript(path) ? "script" : "notebook";
+  const button = el("button", { type: "button", title: `Runs the saved version of the ${what}` }, icon("play"), "Run");
   button.addEventListener("click", async () => {
     let parameters;
     const text = params.value.trim();
@@ -905,7 +908,7 @@ function runForm(path) {
         return toast("Parameters must be a JSON object.");
       }
     }
-    if (state.page && state.page.dirty && state.page.dirty() && !confirm("The run uses the saved notebook, not your unsaved changes. Run anyway?")) return;
+    if (state.page && state.page.dirty && state.page.dirty() && !confirm(`The run uses the saved ${what}, not your unsaved changes. Run anyway?`)) return;
     startRun(path, parameters, readOnly.checked, button);
   });
   const last = lastRunOf(path);
