@@ -233,7 +233,7 @@ connections:
     key: ""                         # NBSANDBOX_GATEWAY_KEY: signs run tokens, the gateway's key too;
                                     # openssl rand -base64 32
   fetcher_image: nbsandbox-fetcher:dev  # NBSANDBOX_FETCHER_IMAGE: reads a run's sources (make fetcher-image)
-  fetcher_memory: 1GiB              # each fetcher's limits, beside its run's; about 120 MiB idle, 640 MiB for a large GROUP BY, which spills at less (docs/perf/fetchers.md);
+  fetcher_memory: 512MiB            # each fetcher's limits, beside its run's; about 120 MiB idle, 640 MiB for a large GROUP BY, which spills at less (docs/perf/fetchers.md);
                                     # DuckDB spills past 3/4 of it into fetcher_spill
   fetcher_cpus: 1
   fetcher_spill: 4GiB               # each SQL fetcher's spill on disk, its own, removed with it; DuckDB fails a query

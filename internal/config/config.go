@@ -614,7 +614,7 @@ func Default() Settings {
 			WriteBack: 5 * time.Minute, MaxMessage: 2 * MiB, Retention: 7 * 24 * time.Hour, Listen: ":8091"},
 		Connections: Connections{Enabled: false, Allowed: []string{}, Secrets: ConnectionSecrets{Provider: SecretsBuiltin,
 			Vault: VaultSettings{Mount: "secret", Prefix: "nbsandbox/connections", AuthMount: "kubernetes", References: []string{}}},
-			Gateway: Gateway{Address: "nbsandbox-gateway:3128"}, FetcherImage: "nbsandbox-fetcher:dev", FetcherMemory: GiB, FetcherCPUs: 1, FetcherSpill: 4 * GiB,
+			Gateway: Gateway{Address: "nbsandbox-gateway:3128"}, FetcherImage: "nbsandbox-fetcher:dev", FetcherMemory: 512 * MiB, FetcherCPUs: 1, FetcherSpill: 4 * GiB,
 			FetcherHTTPMemory: 128 * MiB, FetcherHTTPCPUs: 0.25,
 			Defined: []DefinedConnection{}},
 		UI: UI{Enabled: false, Listen: "127.0.0.1:8090", Auth: "none",

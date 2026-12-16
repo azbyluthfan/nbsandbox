@@ -6,6 +6,7 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 
 ### Upgrading from 0.6.0
 
+- **Each SQL or object-storage fetcher reserves 512 MiB, not 1 GiB** (`connections.fetcher_memory`). With the spill on disk every measured workload completes there ([perf/fetchers.md](docs/perf/fetchers.md)); set it back to `1GiB` (Helm `connections.fetcherMemory`) if your notebooks aggregate or join much more data in one query.
 - **Workers on Docker with sizes may start fewer large runs at once.** A worker now counts its runs' memory, by default `runs.concurrency` runs of the default size (and at least the largest size). If you sized hosts for `runs.concurrency` runs of the largest size, set `runs.worker_memory` to that to keep the old behaviour. Without sizes, and on Kubernetes, nothing changes.
 - **The fetcher image has DuckDB's `azure` extension.** Use this release's fetcher image; an older one skips Azure Blob connections, and queries of them fail.
 - **On Kubernetes, SQL fetcher Pods reserve ephemeral storage:** `connections.fetcherSpill` (4 GiB) plus an eighth and 64 MiB, about 4.6 GiB each. Nodes of the runs namespace need that much allocatable ephemeral storage per reading run, or fetchers stay pending; lower `fetcherSpill`, or set it to `"0"` for the old spill to memory. Use this release's fetcher image: an older one spills to `/tmp` (memory) as before. On Docker each fetcher's spill is a volume on the host's disk, bounded only by DuckDB: leave room for it.
