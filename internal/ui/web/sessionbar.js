@@ -19,7 +19,7 @@ const KERNEL_TEXT = {
 };
 
 /**
- * ctx: {api, space, path, notebook(): the NotebookEditor (for Run all)}.
+ * ctx: {api, space, path, user (the caller), notebook(): the NotebookEditor (for Run all)}.
  * Returns {node, kernel(), start(), close()}.
  */
 export function sessionBar(ctx) {
@@ -45,6 +45,7 @@ export function sessionBar(ctx) {
 
   let starting = null;
   const k = new KernelSession(ctx.api, ctx.space, ctx.path, {
+    user: ctx.user,
     onState: show,
     onNotice: (text) => toast(text, "info"),
   });
@@ -154,8 +155,8 @@ export function sessionBar(ctx) {
   });
 
   show({ status: "none" });
-  // Join the notebook's session if it has one (opened in another tab, or
-  // before a reload).
+  // Join the caller's session of the notebook if they have one (opened in
+  // another tab, or before a reload); never another member's.
   k.find().then((s) => s && s.status !== "ended" && k.attach(s)).catch(() => {});
 
   return {

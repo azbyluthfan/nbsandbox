@@ -60,14 +60,22 @@ function msgId() {
   return Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
 }
 
+/** The caller's session of the notebook in a space's list: an owner's list
+ * also holds other members' sessions, which only their opener can join. */
+export function ownSession(items, notebook, user) {
+  return items.find((s) => s.notebook === notebook && s.owner === user) || null;
+}
+
 export class KernelSession {
   /**
-   * api: the UI's Api; space, notebook: what it is for.
+   * api: the UI's Api; space, notebook: what it is for; user: the caller
+   * (an owner's list holds other members' sessions, which it can't join).
    * onState({status, kernel, mode, reason}): the session's state changed.
    * onNotice(text): something to tell the user (a file write-back).
    */
-  constructor(api, space, notebook, { onState, onNotice } = {}) {
+  constructor(api, space, notebook, { user, onState, onNotice } = {}) {
     this.api = api;
+    this.user = user || "";
     this.space = space;
     this.notebook = notebook;
     this.onState = onState || (() => {});
@@ -93,10 +101,10 @@ export class KernelSession {
     this.onState({ status: this.status, kernel: this.kernel, mode: this.mode, reason: this.reason });
   }
 
-  /** The notebook's open session, if it has one (null otherwise). */
+  /** The caller's open session of the notebook, if they have one (null otherwise). */
   async find() {
     const list = await this.api.request("GET", this.path());
-    return (list.items || []).find((s) => s.notebook === this.notebook) || null;
+    return ownSession(list.items || [], this.notebook, this.user);
   }
 
   /** Opens (or joins) the notebook's session and connects to it. */
