@@ -15,6 +15,12 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 
 - **Document libraries in the runner image:** python-pptx, python-docx, openpyxl, xlsxwriter, reportlab, pypdf and seaborn, so a run or session builds a PowerPoint deck, a Word document, an Excel workbook or a PDF as an artifact without custom packages ([use/results.md](docs/use/results.md#building-documents)). Editor completion covers them; MCP `nbsandbox_runtime` names them.
 - **Azure Blob Storage is read like S3:** an `azureblob` connection reads CSV and Parquet files in one container (`lake.csv('…')`, `lake.parquet('…')`), with an account key, a SAS token or a connection string, or none for a public container. Other containers of the account are out of reach. Its `endpoint` is Azure's by default; another cloud's, or an emulator's such as Azurite (the account in the path, plain http when the URL says so), can be set. `ca` trusts a private authority ([connect/create.md](docs/connect/create.md#azure-blob-storage)).
+- **MCP tools shaped for agents** ([api/mcp.md](docs/api/mcp.md#tools)):
+  - `edit_file` changes one exact piece of a text file in place (refused unless it occurs exactly once), or a notebook's cell by its index, and returns a unified diff. It writes only if nobody changed the file since it was read. `read_file` takes `start_line` and `end_line` and says which lines of how many it returned.
+  - `run_command` runs a shell command in a session's container and returns its exit code, stdout and stderr: through the kernel, with nothing a cell can't do.
+  - Each `run_cell` and `run_command` gets a fresh `OUTPUT_DIR` in the session's `/tmp` (never written back to the space); the files left there come back with the result.
+  - `read_file` and `read_artifact` return binary files: images as images, others as embedded resources, up to `nbsandbox-mcp -max-embed` (10 MiB by default), larger ones as a link to download with the caller's own credentials.
+  - `run_notebook`, `open_session`, `run_cell` and `run_command` state the limits (memory, CPUs, `/tmp`, time, the wait, no network) in their descriptions, from `GET /v1/runtime`; a call that outlives its wait is a result that says how to keep waiting, not an error.
 
 ### Changed
 
@@ -22,7 +28,6 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 
 ### Not yet
 
-- **Documents back to agents:** an agent can build a deck or a PDF, but MCP `read_artifact` describes a binary file by its size instead of returning it; the user downloads it.
 - **No system fonts in the runner image:** PDFs from reportlab's built-in fonts show only Western European text, and charts have no Chinese, Japanese or Korean characters ([use/results.md](docs/use/results.md#building-documents)).
 - **CPUs aren't counted** when a worker on Docker starts runs: a run's CPUs are a cap, so runs that share cores run slower.
 - **Azure Blob Storage with Entra ID** (a managed identity or workload identity): connections use an account key, a SAS token or a connection string.

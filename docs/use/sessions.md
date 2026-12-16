@@ -65,7 +65,7 @@ curl -su alice:… -X POST "$URL/v1/spaces/$SPACE/sessions" -H 'Content-Type: ap
 
 Then open the WebSocket `GET /v1/spaces/{id}/sessions/{session_id}/channel` and exchange Jupyter messages, one JSON object per text message. [api/sessions-and-connections.md](../api/sessions-and-connections.md#7-work-interactively-a-session) describes the protocol; the OpenAPI spec lists every endpoint. gRPC has the same as `SessionService` (the channel is a bidirectional stream). Opening, using and ending a session needs the `nbsandbox.sessions` scope (`nbsandbox.runs` allowed it before 0.6). It's a scope of its own, so a token can open sessions without being able to start runs.
 
-AI agents get sessions as MCP tools (`open_session`, `run_cell`, `complete_code`, `end_session`): [api/mcp.md](../api/mcp.md#tools).
+AI agents get sessions as MCP tools (`open_session`, `run_cell`, `run_command`, `complete_code`, `end_session`), with the files each cell or command leaves in its `OUTPUT_DIR` returned with its result: [api/mcp.md](../api/mcp.md#tools).
 
 ## Reading connections
 
