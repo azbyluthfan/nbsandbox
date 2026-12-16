@@ -563,3 +563,29 @@ func TestPackagesOnKubernetes(t *testing.T) {
 		t.Fatalf("without connections: %v", err)
 	}
 }
+
+func TestSchedulesSettings(t *testing.T) {
+	d := Default().Schedules
+	if !d.Enabled || d.MinInterval != 5*time.Minute || d.MaxPerSpace != 20 || d.MaxPerCreator != 100 || d.Poll != 15*time.Second {
+		t.Fatalf("defaults %+v", d)
+	}
+	s, err := Load("", envOf(map[string]string{
+		"NBSANDBOX_SCHEDULES_ENABLED":         "false",
+		"NBSANDBOX_SCHEDULES_MIN_INTERVAL":    "1m",
+		"NBSANDBOX_SCHEDULES_MAX_PER_SPACE":   "0",
+		"NBSANDBOX_SCHEDULES_MAX_PER_CREATOR": "3",
+		"NBSANDBOX_SCHEDULES_POLL":            "2s",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sc := s.Schedules; sc.Enabled || sc.MinInterval != time.Minute || sc.MaxPerSpace != 0 || sc.MaxPerCreator != 3 || sc.Poll != 2*time.Second {
+		t.Fatalf("from env %+v", sc)
+	}
+	for k, v := range map[string]string{"NBSANDBOX_SCHEDULES_MIN_INTERVAL": "30s", "NBSANDBOX_SCHEDULES_POLL": "5m",
+		"NBSANDBOX_SCHEDULES_MAX_PER_SPACE": "-1"} {
+		if _, err := Load("", envOf(map[string]string{k: v})); err == nil {
+			t.Errorf("%s=%s accepted", k, v)
+		}
+	}
+}
