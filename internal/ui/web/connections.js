@@ -120,6 +120,7 @@ export async function showConnections(api, page) {
         el("td", { class: "muted" }, (TYPES[c.type] || { label: c.type }).label),
         el("td", { class: "muted" }, endpointOf(c)),
         el("td", { class: "muted" }, secretOf(c)),
+        el("td", { class: "muted" }, accessOf(c)),
         el("td", { class: "muted" }, `changed ${timeAgo(c.updated_at)}`),
         el("td", {},
           el("button", { type: "button", class: "ghost small", title: "Change", onclick: () => editDialog(api, c, render) }, icon("pencil")),
@@ -135,6 +136,14 @@ function endpointOf(c) {
   if (s.bucket) return `${s.endpoint || ""}/${s.bucket}`;
   if (s.container) return `${s.account}/${s.container}`;
   return s.url || "";
+}
+
+// Writable connections (docs/connect/writes.md): what runs may write.
+const WRITABLE = { postgresql: "tables", mysql: "tables", sqlserver: "tables", s3: "prefix", azureblob: "prefix" };
+
+function accessOf(c) {
+  if (c.access !== "read_write") return "read-only";
+  return c.write_prefix ? `writes under ${c.write_prefix}` : `writes ${(c.write_tables || []).join(", ")}`;
 }
 
 function secretOf(c) {
@@ -168,6 +177,23 @@ function editDialog(api, c, done) {
     el("option", { value: "none" }, "None"));
   const secret = el("input", { type: "password", autocomplete: "new-password", "aria-label": "Secret" });
   const ref = el("input", { "aria-label": "Reference", placeholder: "name#key (a Kubernetes Secret) or path#key (Vault)", hidden: true });
+  const access = el("select", { "aria-label": "Access" },
+    el("option", { value: "read", selected: !c || c.access !== "read_write" }, "Read only"),
+    el("option", { value: "read_write", selected: !!c && c.access === "read_write" }, "Read and write (to the targets below)"));
+  const tables = el("textarea", { rows: "3", spellcheck: "false", "aria-label": "Tables runs may append to",
+    placeholder: "schema.table, one per line (e.g. public.scores)" });
+  tables.value = c && c.write_tables ? c.write_tables.join("\n") : "";
+  const prefix = el("input", { "aria-label": "Folder runs may write under", placeholder: "e.g. exports/", value: c && c.write_prefix ? c.write_prefix : "" });
+  const writes = el("div", { class: "fields" });
+  const drawAccess = () => {
+    const kind = WRITABLE[type.value];
+    clear(writes);
+    if (!kind) return;
+    writes.append(el("label", { title: "Runs, sessions and calls whose caller has write in the space may write to these targets only" }, "Access", access));
+    if (access.value !== "read_write") return;
+    writes.append(kind === "tables" ? el("label", {}, "Tables runs may append to", tables) : el("label", {}, "Folder runs may write under", prefix));
+  };
+  access.addEventListener("change", drawAccess);
   const inputs = {};
   const drawFields = () => {
     const t = TYPES[type.value];
@@ -187,8 +213,10 @@ function editDialog(api, c, done) {
     ref.hidden = secretMode.value !== "ref";
   };
   type.addEventListener("change", drawFields);
+  type.addEventListener("change", drawAccess);
   secretMode.addEventListener("change", drawSecret);
   drawFields();
+  drawAccess();
   drawSecret();
   const save = el("button", { type: "button" }, icon("save"), c ? "Save" : "Create");
   save.addEventListener("click", async () => {
@@ -202,15 +230,22 @@ function editDialog(api, c, done) {
     if (secretMode.value === "value") sec = { value: secret.value };
     if (secretMode.value === "ref") sec = { ref: ref.value.trim() };
     if (secretMode.value === "none") sec = { none: true };
+    const acc = {};
+    const kind = WRITABLE[type.value];
+    if (kind) {
+      acc.access = access.value;
+      if (access.value === "read_write" && kind === "tables") acc.write_tables = tables.value.split(/[\s,]+/).filter(Boolean);
+      if (access.value === "read_write" && kind === "prefix") acc.write_prefix = prefix.value.trim();
+    }
     save.disabled = true;
     try {
       if (c) {
-        const patch = { settings };
+        const patch = { settings, ...acc };
         if (name.value.trim() !== c.name) patch.name = name.value.trim();
         if (sec) patch.secret = sec;
         await api.updateConnection(c.id, patch);
       } else {
-        await api.createConnection({ name: name.value.trim(), type: type.value, settings, secret: sec || { none: true } });
+        await api.createConnection({ name: name.value.trim(), type: type.value, settings, secret: sec || { none: true }, ...acc });
       }
       secret.value = "";
       dialog.close();
@@ -224,8 +259,8 @@ function editDialog(api, c, done) {
   dialog.append(
     el("h2", {}, c ? `Change ${c.name}` : "New connection"),
     el("label", {}, "Type", type), el("label", {}, "Name", name), fields,
-    el("label", {}, "Secret", secretMode), secret, ref,
-    el("p", { class: "muted" }, "Give nbsandbox a read-only user: the database's own permissions are what really limits a query."),
+    el("label", {}, "Secret", secretMode), secret, ref, writes,
+    el("p", { class: "muted" }, "Give nbsandbox a read-only user, or for a writable connection one that may write only its targets: the source's own permissions are what really limits a run."),
     el("div", { class: "actions" }, save, el("button", { type: "button", class: "ghost", onclick: () => dialog.close() }, "Cancel")));
   dialog.addEventListener("close", () => dialog.remove());
   document.body.append(dialog);
@@ -255,7 +290,7 @@ export function spaceConnectionsSection(api, space, role, onConnections) {
       ? el("span", { class: "muted", title: "The operator's connection: nothing to choose; each run supplies its own credential" }, "the operator's")
       : el("select", { "aria-label": `${name} in ${env}`, onchange: (e) => { model.cells[env][name] = e.target.value; draw(); } },
         el("option", { value: "" }, "—"),
-        conns.filter((c) => c.type === model.names[name]).map((c) => el("option", { value: c.id, selected: model.cells[env][name] === c.id }, c.name)));
+        conns.filter((c) => c.type === model.names[name]).map((c) => el("option", { value: c.id, selected: model.cells[env][name] === c.id }, c.access === "read_write" ? `${c.name} (writable)` : c.name)));
     const typeCell = (name) => owner
       ? el("select", { "aria-label": `${name}'s type`, onchange: (e) => {
         model.names[name] = e.target.value;

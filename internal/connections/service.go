@@ -116,8 +116,11 @@ type Patch struct {
 	Name     *string
 	Settings map[string]any
 	Secret   *SecretInput
-	// Writes, when given, replaces the access and its targets.
-	Writes *Writes
+	// Access, WriteTables and WritePrefix, when given, replace theirs;
+	// access read drops the targets.
+	Access      *string
+	WriteTables *[]string
+	WritePrefix *string
 }
 
 // SecretView describes a credential without revealing it.
@@ -324,8 +327,17 @@ func (s *Service) Update(ctx context.Context, owner, id string, p Patch) (View, 
 		return View{}, err
 	}
 	w := writesOf(c)
-	if p.Writes != nil {
-		w = *p.Writes
+	if p.Access != nil {
+		w.Access = *p.Access
+		if w.Access == AccessRead && p.WriteTables == nil && p.WritePrefix == nil {
+			w.Tables, w.Prefix = nil, ""
+		}
+	}
+	if p.WriteTables != nil {
+		w.Tables = *p.WriteTables
+	}
+	if p.WritePrefix != nil {
+		w.Prefix = *p.WritePrefix
 	}
 	if w, err = checkWrites(c.Type, w); err != nil {
 		return View{}, err

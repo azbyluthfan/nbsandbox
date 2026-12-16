@@ -627,6 +627,19 @@ message Run {
   // The schedule that started it, and the fire time it was for.
   ScheduleRef schedule = 29;
   google.protobuf.Timestamp fire_time = 30;
+  // What it wrote through writable connections (one run's view only).
+  repeated RunWrite writes = 31;
+}
+
+// One of a run's writes to an external source, as its fetcher recorded it.
+message RunWrite {
+  string connection = 1; // the space's name for it
+  string type = 2;
+  string op = 3;     // append or write_file
+  string target = 4; // schema.table, or the object's path in its bucket or container
+  int64 rows = 5;
+  int64 bytes = 6;   // Arrow bytes the fetcher received
+  google.protobuf.Timestamp at = 7;
 }
 
 // A run's schedule: its ID, and its name while it exists.
@@ -1137,6 +1150,11 @@ message CreateConnectionRequest {
   string type = 2; // postgresql, mysql, sqlserver, s3, azureblob or http
   google.protobuf.Struct settings = 3;
   ConnectionSecretInput secret = 4;
+  // Writes (docs/connect/writes.md): read (the default) or read_write, with
+  // write_tables (databases, schema.table) or write_prefix (object storage).
+  string access = 5;
+  repeated string write_tables = 6;
+  string write_prefix = 7;
 }
 // How a secret is kept; never its value.
 message ConnectionSecret {
@@ -1159,6 +1177,9 @@ message Connection {
   google.protobuf.Timestamp created_at = 6;
   google.protobuf.Timestamp updated_at = 7;
   repeated ConnectionUse used_by = 8; // GetConnection only
+  string access = 9; // read or read_write
+  repeated string write_tables = 10;
+  string write_prefix = 11;
 }
 message ListConnectionsRequest {}
 message ListDefinedConnectionsRequest {}
@@ -1181,6 +1202,13 @@ message UpdateConnectionRequest {
   optional string name = 2;
   google.protobuf.Struct settings = 3; // replaces them all, when given
   ConnectionSecretInput secret = 4; // replaces the secret, when given
+  optional string access = 5; // read drops the targets
+  WriteTables write_tables = 6; // replaces them, when given
+  optional string write_prefix = 7;
+}
+// A writable database connection's tables, schema.table.
+message WriteTables {
+  repeated string tables = 1;
 }
 message DeleteConnectionResponse {}
 message GetSpaceConnectionsRequest {
