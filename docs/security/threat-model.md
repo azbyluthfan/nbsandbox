@@ -13,6 +13,7 @@ Status: **reviewed for v0.6.0** (2026-11-29: per-run credentials, the operator's
 | Fair share of CPU, memory, PIDs and disk for each run | host kernel cgroups, host disk |
 | The host and the Docker daemon | outside every container |
 | User credentials and service configuration | `users.yaml`, `settings.yaml`, nbsandboxd's environment |
+| nbsandbox's own object storage credential (when it isn't the cloud's identity) | nbsandboxd's environment, from a Kubernetes Secret or `deploy/.env`, and its memory; never given to a run, a fetcher or a package build ([Object storage](../deploy/object-storage.md)) |
 | Connections' credentials (database passwords, storage keys) and the data behind them | a secret provider (Kubernetes Secrets, Vault/OpenBao, or the built-in store); while a run reads, its fetcher's memory |
 
 ## Who might cause harm
