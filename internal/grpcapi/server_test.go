@@ -22,6 +22,7 @@ import (
 
 	"connectrpc.com/connect"
 	"golang.org/x/crypto/bcrypt"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/structpb"
 
 	pb "github.com/azbyluthfan/nbsandbox/gen/nbsandbox/v1"
@@ -239,7 +240,7 @@ func TestEveryRPC(t *testing.T) {
 	if _, err := alice.spaces.GetSpace(ctx, connect.NewRequest(&pb.GetSpaceRequest{SpaceId: "nope"})); code(err) != connect.CodeInvalidArgument {
 		t.Fatalf("bad id: %v", err)
 	}
-	if got, err := alice.spaces.UpdateSpace(ctx, connect.NewRequest(&pb.UpdateSpaceRequest{SpaceId: sid, Name: "renamed"})); err != nil || got.Msg.Name != "renamed" {
+	if got, err := alice.spaces.UpdateSpace(ctx, connect.NewRequest(&pb.UpdateSpaceRequest{SpaceId: sid, Name: proto.String("renamed")})); err != nil || got.Msg.Name != "renamed" {
 		t.Fatalf("rename: %v %v", got, err)
 	}
 	if l, err := alice.spaces.ListSpaces(ctx, connect.NewRequest(&pb.ListSpacesRequest{Limit: 10})); err != nil || len(l.Msg.Items) != 1 {

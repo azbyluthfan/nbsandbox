@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"mime"
 	"mime/multipart"
 	"net/http"
@@ -36,6 +37,10 @@ type spaceJSON struct {
 	CreatedAt time.Time  `json:"created_at"`
 	UpdatedAt time.Time  `json:"updated_at"`
 	Usage     *usageJSON `json:"usage,omitempty"`
+	// ExpiresAfter is how long the space may go unused before it is
+	// deleted, ExpiresAt when that is now: both null when it never expires.
+	ExpiresAfter *string    `json:"expires_after"`
+	ExpiresAt    *time.Time `json:"expires_at"`
 }
 
 type usageJSON struct {
@@ -47,6 +52,10 @@ type usageJSON struct {
 
 func toSpaceJSON(sp spaces.Space, withUsage bool) spaceJSON {
 	out := spaceJSON{ID: sp.ID, Name: sp.Name, Owner: sp.Owner, Role: string(sp.Role), CreatedAt: sp.CreatedAt.UTC(), UpdatedAt: sp.UpdatedAt.UTC()}
+	if sp.ExpiresAfter > 0 {
+		after, at := spaces.FormatExpiry(sp.ExpiresAfter), sp.ExpiresAt.UTC()
+		out.ExpiresAfter, out.ExpiresAt = &after, &at
+	}
 	if withUsage {
 		out.Usage = &usageJSON{BytesUsed: sp.Usage.BytesUsed, QuotaBytes: sp.Usage.QuotaBytes,
 			FileCount: sp.Usage.FileCount, RunCount: sp.Usage.RunCount}
@@ -127,21 +136,27 @@ func decodeJSON(r *http.Request, v any, allowEmpty bool) error {
 
 func (a *API) createSpace(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Name    string         `json:"name"`
-		Members []spaces.Grant `json:"members"`
+		Name         string          `json:"name"`
+		Members      []spaces.Grant  `json:"members"`
+		ExpiresAfter json.RawMessage `json:"expires_after"`
 	}
 	if err := decodeJSON(r, &body, true); err != nil {
 		writeDomainError(w, r, err)
 		return
 	}
+	expiry, err := ExpiryParam(body.ExpiresAfter, false)
+	if err != nil {
+		writeDomainError(w, r, err)
+		return
+	}
 	sp, replay, err := a.d.Spaces.CreateWith(r.Context(), user(r), spaces.CreateRequest{
-		Name: body.Name, Members: body.Members, IdempotencyKey: r.Header.Get("Idempotency-Key")})
+		Name: body.Name, Members: body.Members, IdempotencyKey: r.Header.Get("Idempotency-Key"), ExpiresAfter: expiry})
 	if err != nil {
 		writeDomainError(w, r, err)
 		return
 	}
 	audit.SetSpace(r.Context(), sp.ID)
-	audit.SetDetail(r.Context(), CreateDetail(sp.Name, body.Members, replay))
+	audit.SetDetail(r.Context(), CreateDetail(sp, body.Members, replay))
 	w.Header().Set("Location", "/v1/spaces/"+sp.ID)
 	code := http.StatusCreated
 	if replay {
@@ -150,10 +165,13 @@ func (a *API) createSpace(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, code, toSpaceJSON(sp, true))
 }
 
-// CreateDetail is a space creation's audit detail: its name and the roles
-// it granted, so each grant is in the audit log.
-func CreateDetail(name string, members []spaces.Grant, replay bool) string {
-	d := "name " + name
+// CreateDetail is a space creation's audit detail: its name, the roles it
+// granted, so each grant is in the audit log, and its expiry.
+func CreateDetail(sp spaces.Space, members []spaces.Grant, replay bool) string {
+	d := "name " + sp.Name
+	if sp.ExpiresAfter > 0 {
+		d += "; expires after " + spaces.FormatExpiry(sp.ExpiresAfter) + " unused"
+	}
 	if len(members) > 0 {
 		gs := make([]string, 0, len(members))
 		for _, m := range members {
@@ -208,22 +226,74 @@ func (a *API) getSpace(w http.ResponseWriter, r *http.Request) {
 
 func (a *API) patchSpace(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Name *string `json:"name"`
+		Name         *string         `json:"name"`
+		ExpiresAfter json.RawMessage `json:"expires_after"`
 	}
 	if err := decodeJSON(r, &body, false); err != nil {
 		writeDomainError(w, r, err)
 		return
 	}
-	if body.Name == nil {
-		writeDomainError(w, r, &spaces.InvalidError{Msg: "name is required"})
-		return
-	}
-	sp, err := a.d.Spaces.Rename(r.Context(), user(r), r.PathValue("id"), *body.Name)
+	expiry, err := ExpiryParam(body.ExpiresAfter, true)
 	if err != nil {
 		writeDomainError(w, r, err)
 		return
 	}
+	if body.Name == nil && expiry == nil {
+		writeDomainError(w, r, &spaces.InvalidError{Msg: "give name, expires_after or both"})
+		return
+	}
+	sp, err := a.d.Spaces.Update(r.Context(), user(r), r.PathValue("id"), spaces.UpdateRequest{Name: body.Name, ExpiresAfter: expiry})
+	if err != nil {
+		writeDomainError(w, r, err)
+		return
+	}
+	audit.SetDetail(r.Context(), UpdateDetail(body.Name, expiry))
 	WriteJSON(w, http.StatusOK, toSpaceJSON(sp, true))
+}
+
+// ExpiryParam reads expires_after from a JSON body: a duration ("72h",
+// "90m"), a number of seconds, or "0" or 0 for none. Absent, it is nil;
+// null is nil too when creating (the default applies), and none when
+// changing a space (removeOnNull).
+func ExpiryParam(raw json.RawMessage, removeOnNull bool) (*time.Duration, error) {
+	if len(raw) == 0 {
+		return nil, nil
+	}
+	var none time.Duration
+	if string(raw) == "null" {
+		if removeOnNull {
+			return &none, nil
+		}
+		return nil, nil
+	}
+	var str string
+	if err := json.Unmarshal(raw, &str); err == nil {
+		d, err := spaces.ParseExpiry(str)
+		return &d, err
+	}
+	var secs int64
+	if err := json.Unmarshal(raw, &secs); err != nil || secs < 0 || secs > int64(math.MaxInt64/time.Second) {
+		return nil, &spaces.InvalidError{Msg: "expires_after must be a duration such as \"72h\" or \"90m\", a number of seconds, or 0 or null for none"}
+	}
+	d := time.Duration(secs) * time.Second
+	return &d, nil
+}
+
+// UpdateDetail is a space change's audit detail: its new name, its new
+// expiry, or both.
+func UpdateDetail(name *string, expiry *time.Duration) string {
+	var ds []string
+	if name != nil {
+		ds = append(ds, "name "+*name)
+	}
+	switch {
+	case expiry == nil:
+	case *expiry == 0:
+		ds = append(ds, "expiry removed")
+	default:
+		ds = append(ds, "expires after "+spaces.FormatExpiry(*expiry)+" unused")
+	}
+	return strings.Join(ds, "; ")
 }
 
 func (a *API) deleteSpace(w http.ResponseWriter, r *http.Request) {

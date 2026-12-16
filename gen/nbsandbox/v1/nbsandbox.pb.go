@@ -33,14 +33,18 @@ const (
 )
 
 type Space struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	Usage         *Usage                 `protobuf:"bytes,5,opt,name=usage,proto3" json:"usage,omitempty"`
-	Owner         string                 `protobuf:"bytes,6,opt,name=owner,proto3" json:"owner,omitempty"` // its creator and account
-	Role          string                 `protobuf:"bytes,7,opt,name=role,proto3" json:"role,omitempty"`   // the caller's role in it: read, write or owner
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Id        string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name      string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	Usage     *Usage                 `protobuf:"bytes,5,opt,name=usage,proto3" json:"usage,omitempty"`
+	Owner     string                 `protobuf:"bytes,6,opt,name=owner,proto3" json:"owner,omitempty"` // its creator and account
+	Role      string                 `protobuf:"bytes,7,opt,name=role,proto3" json:"role,omitempty"`   // the caller's role in it: read, write or owner
+	// How long it may go unused before it is deleted ("72h"), and when that
+	// is now: "" and unset when it never expires.
+	ExpiresAfter  string                 `protobuf:"bytes,8,opt,name=expires_after,json=expiresAfter,proto3" json:"expires_after,omitempty"`
+	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -122,6 +126,20 @@ func (x *Space) GetRole() string {
 		return x.Role
 	}
 	return ""
+}
+
+func (x *Space) GetExpiresAfter() string {
+	if x != nil {
+		return x.ExpiresAfter
+	}
+	return ""
+}
+
+func (x *Space) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
 }
 
 type Member struct {
@@ -565,8 +583,12 @@ type CreateSpaceRequest struct {
 	// A retried creation with the same key and request returns the space the
 	// first one made (within runs.idempotency_window).
 	IdempotencyKey string `protobuf:"bytes,3,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Delete the space once it has gone unused this long: a duration such as
+	// "72h" (1h to spaces.max_expiry), or "0" for never (only while
+	// spaces.default_expiry is off). Unset: spaces.default_expiry.
+	ExpiresAfter  *string `protobuf:"bytes,4,opt,name=expires_after,json=expiresAfter,proto3,oneof" json:"expires_after,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CreateSpaceRequest) Reset() {
@@ -616,6 +638,13 @@ func (x *CreateSpaceRequest) GetMembers() []*Grant {
 func (x *CreateSpaceRequest) GetIdempotencyKey() string {
 	if x != nil {
 		return x.IdempotencyKey
+	}
+	return ""
+}
+
+func (x *CreateSpaceRequest) GetExpiresAfter() string {
+	if x != nil && x.ExpiresAfter != nil {
+		return *x.ExpiresAfter
 	}
 	return ""
 }
@@ -828,10 +857,14 @@ func (x *GetSpaceRequest) GetSpaceId() string {
 	return ""
 }
 
+// Changes the name, the expiry, or both (owners); unset fields stay.
 type UpdateSpaceRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	SpaceId       string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	SpaceId string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	Name    *string                `protobuf:"bytes,2,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	// A new expiry, counted from now; "0" removes it (only while
+	// spaces.default_expiry is off).
+	ExpiresAfter  *string `protobuf:"bytes,3,opt,name=expires_after,json=expiresAfter,proto3,oneof" json:"expires_after,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -874,8 +907,15 @@ func (x *UpdateSpaceRequest) GetSpaceId() string {
 }
 
 func (x *UpdateSpaceRequest) GetName() string {
-	if x != nil {
-		return x.Name
+	if x != nil && x.Name != nil {
+		return *x.Name
+	}
+	return ""
+}
+
+func (x *UpdateSpaceRequest) GetExpiresAfter() string {
+	if x != nil && x.ExpiresAfter != nil {
+		return *x.ExpiresAfter
 	}
 	return ""
 }
@@ -11600,7 +11640,7 @@ var File_nbsandbox_v1_nbsandbox_proto protoreflect.FileDescriptor
 
 const file_nbsandbox_v1_nbsandbox_proto_rawDesc = "" +
 	"\n" +
-	"\x1cnbsandbox/v1/nbsandbox.proto\x12\fnbsandbox.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xf6\x01\n" +
+	"\x1cnbsandbox/v1/nbsandbox.proto\x12\fnbsandbox.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xd6\x02\n" +
 	"\x05Space\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x129\n" +
@@ -11610,7 +11650,10 @@ const file_nbsandbox_v1_nbsandbox_proto_rawDesc = "" +
 	"updated_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12)\n" +
 	"\x05usage\x18\x05 \x01(\v2\x13.nbsandbox.v1.UsageR\x05usage\x12\x14\n" +
 	"\x05owner\x18\x06 \x01(\tR\x05owner\x12\x12\n" +
-	"\x04role\x18\a \x01(\tR\x04role\"\xae\x01\n" +
+	"\x04role\x18\a \x01(\tR\x04role\x12#\n" +
+	"\rexpires_after\x18\b \x01(\tR\fexpiresAfter\x129\n" +
+	"\n" +
+	"expires_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\xae\x01\n" +
 	"\x06Member\x12\x1c\n" +
 	"\tprincipal\x18\x01 \x01(\tR\tprincipal\x12\x12\n" +
 	"\x04role\x18\x02 \x01(\tR\x04role\x12\x18\n" +
@@ -11641,11 +11684,13 @@ const file_nbsandbox_v1_nbsandbox_proto_rawDesc = "" +
 	"quotaBytes\x12\x1d\n" +
 	"\n" +
 	"file_count\x18\x03 \x01(\x03R\tfileCount\x12\x1b\n" +
-	"\trun_count\x18\x04 \x01(\x05R\brunCount\"\x80\x01\n" +
+	"\trun_count\x18\x04 \x01(\x05R\brunCount\"\xbc\x01\n" +
 	"\x12CreateSpaceRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12-\n" +
 	"\amembers\x18\x02 \x03(\v2\x13.nbsandbox.v1.GrantR\amembers\x12'\n" +
-	"\x0fidempotency_key\x18\x03 \x01(\tR\x0eidempotencyKey\"9\n" +
+	"\x0fidempotency_key\x18\x03 \x01(\tR\x0eidempotencyKey\x12(\n" +
+	"\rexpires_after\x18\x04 \x01(\tH\x00R\fexpiresAfter\x88\x01\x01B\x10\n" +
+	"\x0e_expires_after\"9\n" +
 	"\x05Grant\x12\x1c\n" +
 	"\tprincipal\x18\x01 \x01(\tR\tprincipal\x12\x12\n" +
 	"\x04role\x18\x02 \x01(\tR\x04role\"U\n" +
@@ -11658,10 +11703,13 @@ const file_nbsandbox_v1_nbsandbox_proto_rawDesc = "" +
 	"\vnext_cursor\x18\x02 \x01(\tR\n" +
 	"nextCursor\",\n" +
 	"\x0fGetSpaceRequest\x12\x19\n" +
-	"\bspace_id\x18\x01 \x01(\tR\aspaceId\"C\n" +
+	"\bspace_id\x18\x01 \x01(\tR\aspaceId\"\x8d\x01\n" +
 	"\x12UpdateSpaceRequest\x12\x19\n" +
-	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\"/\n" +
+	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x17\n" +
+	"\x04name\x18\x02 \x01(\tH\x00R\x04name\x88\x01\x01\x12(\n" +
+	"\rexpires_after\x18\x03 \x01(\tH\x01R\fexpiresAfter\x88\x01\x01B\a\n" +
+	"\x05_nameB\x10\n" +
+	"\x0e_expires_after\"/\n" +
 	"\x12DeleteSpaceRequest\x12\x19\n" +
 	"\bspace_id\x18\x01 \x01(\tR\aspaceId\"\x15\n" +
 	"\x13DeleteSpaceResponse\"\x94\x01\n" +
@@ -12901,328 +12949,329 @@ var file_nbsandbox_v1_nbsandbox_proto_depIdxs = []int32{
 	189, // 0: nbsandbox.v1.Space.created_at:type_name -> google.protobuf.Timestamp
 	189, // 1: nbsandbox.v1.Space.updated_at:type_name -> google.protobuf.Timestamp
 	8,   // 2: nbsandbox.v1.Space.usage:type_name -> nbsandbox.v1.Usage
-	189, // 3: nbsandbox.v1.Member.granted_at:type_name -> google.protobuf.Timestamp
-	1,   // 4: nbsandbox.v1.ListMembersResponse.items:type_name -> nbsandbox.v1.Member
-	10,  // 5: nbsandbox.v1.CreateSpaceRequest.members:type_name -> nbsandbox.v1.Grant
-	0,   // 6: nbsandbox.v1.ListSpacesResponse.items:type_name -> nbsandbox.v1.Space
-	189, // 7: nbsandbox.v1.File.modified:type_name -> google.protobuf.Timestamp
-	19,  // 8: nbsandbox.v1.UploadFilesRequest.target:type_name -> nbsandbox.v1.UploadTarget
-	17,  // 9: nbsandbox.v1.UploadFilesResponse.files:type_name -> nbsandbox.v1.File
-	17,  // 10: nbsandbox.v1.ListFilesResponse.items:type_name -> nbsandbox.v1.File
-	17,  // 11: nbsandbox.v1.FileChunk.file:type_name -> nbsandbox.v1.File
-	26,  // 12: nbsandbox.v1.PutFileRequest.target:type_name -> nbsandbox.v1.PutTarget
-	17,  // 13: nbsandbox.v1.PutFileResponse.file:type_name -> nbsandbox.v1.File
-	189, // 14: nbsandbox.v1.AdminSpace.created_at:type_name -> google.protobuf.Timestamp
-	189, // 15: nbsandbox.v1.AdminSpace.updated_at:type_name -> google.protobuf.Timestamp
-	8,   // 16: nbsandbox.v1.AdminSpace.usage:type_name -> nbsandbox.v1.Usage
-	32,  // 17: nbsandbox.v1.AdminListSpacesResponse.items:type_name -> nbsandbox.v1.AdminSpace
-	41,  // 18: nbsandbox.v1.SpacePackages.installed:type_name -> nbsandbox.v1.InstalledPackage
-	189, // 19: nbsandbox.v1.SpacePackages.built_at:type_name -> google.protobuf.Timestamp
-	82,  // 20: nbsandbox.v1.AdminRun.run:type_name -> nbsandbox.v1.Run
-	42,  // 21: nbsandbox.v1.AdminListRunsResponse.items:type_name -> nbsandbox.v1.AdminRun
-	189, // 22: nbsandbox.v1.DrainState.since:type_name -> google.protobuf.Timestamp
-	189, // 23: nbsandbox.v1.AuditEvent.at:type_name -> google.protobuf.Timestamp
-	189, // 24: nbsandbox.v1.AdminListAuditRequest.since:type_name -> google.protobuf.Timestamp
-	189, // 25: nbsandbox.v1.AdminListAuditRequest.until:type_name -> google.protobuf.Timestamp
-	50,  // 26: nbsandbox.v1.AdminListAuditResponse.items:type_name -> nbsandbox.v1.AuditEvent
-	189, // 27: nbsandbox.v1.Function.created_at:type_name -> google.protobuf.Timestamp
-	189, // 28: nbsandbox.v1.Function.updated_at:type_name -> google.protobuf.Timestamp
-	54,  // 29: nbsandbox.v1.Function.versions:type_name -> nbsandbox.v1.FunctionVersion
-	189, // 30: nbsandbox.v1.FunctionVersion.created_at:type_name -> google.protobuf.Timestamp
-	55,  // 31: nbsandbox.v1.FunctionVersion.contract:type_name -> nbsandbox.v1.Contract
-	174, // 32: nbsandbox.v1.FunctionVersion.connections:type_name -> nbsandbox.v1.FunctionVersion.ConnectionsEntry
-	190, // 33: nbsandbox.v1.Contract.input:type_name -> google.protobuf.Value
-	190, // 34: nbsandbox.v1.Contract.output:type_name -> google.protobuf.Value
-	190, // 35: nbsandbox.v1.Contract.item:type_name -> google.protobuf.Value
-	190, // 36: nbsandbox.v1.ContractSpec.input:type_name -> google.protobuf.Value
-	190, // 37: nbsandbox.v1.ContractSpec.output:type_name -> google.protobuf.Value
-	53,  // 38: nbsandbox.v1.ListFunctionsResponse.items:type_name -> nbsandbox.v1.Function
-	56,  // 39: nbsandbox.v1.PublishFunctionRequest.contract:type_name -> nbsandbox.v1.ContractSpec
-	190, // 40: nbsandbox.v1.InvokeFunctionRequest.parameters:type_name -> google.protobuf.Value
-	175, // 41: nbsandbox.v1.InvokeFunctionRequest.connection_credentials:type_name -> nbsandbox.v1.InvokeFunctionRequest.ConnectionCredentialsEntry
-	189, // 42: nbsandbox.v1.ConnectionCredential.expires_at:type_name -> google.protobuf.Timestamp
-	190, // 43: nbsandbox.v1.Schedule.parameters:type_name -> google.protobuf.Value
-	68,  // 44: nbsandbox.v1.Schedule.paused:type_name -> nbsandbox.v1.SchedulePause
-	189, // 45: nbsandbox.v1.Schedule.next_fires:type_name -> google.protobuf.Timestamp
-	69,  // 46: nbsandbox.v1.Schedule.last_fire:type_name -> nbsandbox.v1.ScheduleFire
-	189, // 47: nbsandbox.v1.Schedule.created_at:type_name -> google.protobuf.Timestamp
-	189, // 48: nbsandbox.v1.Schedule.updated_at:type_name -> google.protobuf.Timestamp
-	189, // 49: nbsandbox.v1.SchedulePause.at:type_name -> google.protobuf.Timestamp
-	189, // 50: nbsandbox.v1.ScheduleFire.fire_time:type_name -> google.protobuf.Timestamp
-	189, // 51: nbsandbox.v1.ScheduleFire.decided_at:type_name -> google.protobuf.Timestamp
-	67,  // 52: nbsandbox.v1.ListSchedulesResponse.items:type_name -> nbsandbox.v1.Schedule
-	190, // 53: nbsandbox.v1.CreateScheduleRequest.parameters:type_name -> google.protobuf.Value
-	190, // 54: nbsandbox.v1.UpdateScheduleRequest.parameters:type_name -> google.protobuf.Value
-	69,  // 55: nbsandbox.v1.ListScheduleFiresResponse.items:type_name -> nbsandbox.v1.ScheduleFire
-	190, // 56: nbsandbox.v1.Run.parameters:type_name -> google.protobuf.Value
-	85,  // 57: nbsandbox.v1.Run.dependency_warnings:type_name -> nbsandbox.v1.DependencyWarning
-	189, // 58: nbsandbox.v1.Run.created_at:type_name -> google.protobuf.Timestamp
-	189, // 59: nbsandbox.v1.Run.started_at:type_name -> google.protobuf.Timestamp
-	189, // 60: nbsandbox.v1.Run.finished_at:type_name -> google.protobuf.Timestamp
-	86,  // 61: nbsandbox.v1.Run.result:type_name -> nbsandbox.v1.RunRecord
-	84,  // 62: nbsandbox.v1.Run.schedule:type_name -> nbsandbox.v1.ScheduleRef
-	189, // 63: nbsandbox.v1.Run.fire_time:type_name -> google.protobuf.Timestamp
-	83,  // 64: nbsandbox.v1.Run.writes:type_name -> nbsandbox.v1.RunWrite
-	189, // 65: nbsandbox.v1.RunWrite.at:type_name -> google.protobuf.Timestamp
-	190, // 66: nbsandbox.v1.RunRecord.parameters:type_name -> google.protobuf.Value
-	87,  // 67: nbsandbox.v1.RunRecord.error:type_name -> nbsandbox.v1.CellError
-	190, // 68: nbsandbox.v1.RunRecord.output:type_name -> google.protobuf.Value
-	85,  // 69: nbsandbox.v1.RunRecord.dependency_warnings:type_name -> nbsandbox.v1.DependencyWarning
-	88,  // 70: nbsandbox.v1.RunRecord.usage:type_name -> nbsandbox.v1.RunUsage
-	89,  // 71: nbsandbox.v1.RunRecord.limits:type_name -> nbsandbox.v1.RunLimits
-	90,  // 72: nbsandbox.v1.RunRecord.image:type_name -> nbsandbox.v1.RunImage
-	189, // 73: nbsandbox.v1.RunRecord.created_at:type_name -> google.protobuf.Timestamp
-	189, // 74: nbsandbox.v1.RunRecord.started_at:type_name -> google.protobuf.Timestamp
-	189, // 75: nbsandbox.v1.RunRecord.finished_at:type_name -> google.protobuf.Timestamp
-	176, // 76: nbsandbox.v1.RunUsage.phases_seconds:type_name -> nbsandbox.v1.RunUsage.PhasesSecondsEntry
-	190, // 77: nbsandbox.v1.Result.output:type_name -> google.protobuf.Value
-	92,  // 78: nbsandbox.v1.Result.error:type_name -> nbsandbox.v1.ResultError
-	91,  // 79: nbsandbox.v1.RunOrResult.result:type_name -> nbsandbox.v1.Result
-	82,  // 80: nbsandbox.v1.RunOrResult.run:type_name -> nbsandbox.v1.Run
-	95,  // 81: nbsandbox.v1.Runtime.image:type_name -> nbsandbox.v1.RuntimeImage
-	177, // 82: nbsandbox.v1.Runtime.packages:type_name -> nbsandbox.v1.Runtime.PackagesEntry
-	96,  // 83: nbsandbox.v1.Runtime.limits:type_name -> nbsandbox.v1.RuntimeLimits
-	97,  // 84: nbsandbox.v1.Runtime.docker:type_name -> nbsandbox.v1.RuntimeDocker
-	110, // 85: nbsandbox.v1.Runtime.completions:type_name -> nbsandbox.v1.RuntimeCompletions
-	101, // 86: nbsandbox.v1.ListWorkersResponse.items:type_name -> nbsandbox.v1.Worker
-	189, // 87: nbsandbox.v1.Worker.started_at:type_name -> google.protobuf.Timestamp
-	189, // 88: nbsandbox.v1.Worker.seen_at:type_name -> google.protobuf.Timestamp
-	102, // 89: nbsandbox.v1.Worker.run_limits:type_name -> nbsandbox.v1.WorkerRunLimits
-	107, // 90: nbsandbox.v1.Worker.runs:type_name -> nbsandbox.v1.WorkerSlots
-	107, // 91: nbsandbox.v1.Worker.sessions:type_name -> nbsandbox.v1.WorkerSlots
-	106, // 92: nbsandbox.v1.Worker.usage:type_name -> nbsandbox.v1.WorkerUsage
-	104, // 93: nbsandbox.v1.RunSamples.limits:type_name -> nbsandbox.v1.RunUsageLimits
-	105, // 94: nbsandbox.v1.RunSamples.samples:type_name -> nbsandbox.v1.RunUsageSample
-	189, // 95: nbsandbox.v1.RunUsageSample.at:type_name -> google.protobuf.Timestamp
-	189, // 96: nbsandbox.v1.WorkerUsage.sampled_at:type_name -> google.protobuf.Timestamp
-	190, // 97: nbsandbox.v1.CreateRunRequest.parameters:type_name -> google.protobuf.Value
-	178, // 98: nbsandbox.v1.CreateRunRequest.connection_credentials:type_name -> nbsandbox.v1.CreateRunRequest.ConnectionCredentialsEntry
-	189, // 99: nbsandbox.v1.ListRunsRequest.created_after:type_name -> google.protobuf.Timestamp
-	189, // 100: nbsandbox.v1.ListRunsRequest.created_before:type_name -> google.protobuf.Timestamp
-	82,  // 101: nbsandbox.v1.ListRunsResponse.items:type_name -> nbsandbox.v1.Run
-	17,  // 102: nbsandbox.v1.ListArtifactsResponse.items:type_name -> nbsandbox.v1.File
-	126, // 103: nbsandbox.v1.LogEvent.line:type_name -> nbsandbox.v1.LogLine
-	127, // 104: nbsandbox.v1.LogEvent.end:type_name -> nbsandbox.v1.LogEnd
-	132, // 105: nbsandbox.v1.ResultEvent.item:type_name -> nbsandbox.v1.ResultItem
-	133, // 106: nbsandbox.v1.ResultEvent.progress:type_name -> nbsandbox.v1.RunEvent
-	91,  // 107: nbsandbox.v1.ResultEvent.result:type_name -> nbsandbox.v1.Result
-	190, // 108: nbsandbox.v1.ResultItem.item:type_name -> google.protobuf.Value
-	91,  // 109: nbsandbox.v1.RunEvent.result:type_name -> nbsandbox.v1.Result
-	189, // 110: nbsandbox.v1.Session.created_at:type_name -> google.protobuf.Timestamp
-	189, // 111: nbsandbox.v1.Session.ended_at:type_name -> google.protobuf.Timestamp
-	135, // 112: nbsandbox.v1.Session.usage:type_name -> nbsandbox.v1.SessionUsageSummary
-	105, // 113: nbsandbox.v1.SessionUsage.samples:type_name -> nbsandbox.v1.RunUsageSample
-	179, // 114: nbsandbox.v1.OpenSessionRequest.connection_credentials:type_name -> nbsandbox.v1.OpenSessionRequest.ConnectionCredentialsEntry
-	66,  // 115: nbsandbox.v1.ReplaceSessionCredentialRequest.credential:type_name -> nbsandbox.v1.ConnectionCredential
-	134, // 116: nbsandbox.v1.ListSessionsResponse.items:type_name -> nbsandbox.v1.Session
-	143, // 117: nbsandbox.v1.SyncSessionResponse.conflicts:type_name -> nbsandbox.v1.SyncConflict
-	191, // 118: nbsandbox.v1.CreateConnectionRequest.settings:type_name -> google.protobuf.Struct
-	149, // 119: nbsandbox.v1.CreateConnectionRequest.secret:type_name -> nbsandbox.v1.ConnectionSecretInput
-	191, // 120: nbsandbox.v1.Connection.settings:type_name -> google.protobuf.Struct
-	151, // 121: nbsandbox.v1.Connection.secret:type_name -> nbsandbox.v1.ConnectionSecret
-	189, // 122: nbsandbox.v1.Connection.created_at:type_name -> google.protobuf.Timestamp
-	189, // 123: nbsandbox.v1.Connection.updated_at:type_name -> google.protobuf.Timestamp
-	152, // 124: nbsandbox.v1.Connection.used_by:type_name -> nbsandbox.v1.ConnectionUse
-	157, // 125: nbsandbox.v1.ListDefinedConnectionsResponse.items:type_name -> nbsandbox.v1.DefinedConnection
-	153, // 126: nbsandbox.v1.ListConnectionsResponse.items:type_name -> nbsandbox.v1.Connection
-	191, // 127: nbsandbox.v1.UpdateConnectionRequest.settings:type_name -> google.protobuf.Struct
-	149, // 128: nbsandbox.v1.UpdateConnectionRequest.secret:type_name -> nbsandbox.v1.ConnectionSecretInput
-	161, // 129: nbsandbox.v1.UpdateConnectionRequest.write_tables:type_name -> nbsandbox.v1.WriteTables
-	180, // 130: nbsandbox.v1.EnvironmentBindings.names:type_name -> nbsandbox.v1.EnvironmentBindings.NamesEntry
-	181, // 131: nbsandbox.v1.SetSpaceConnectionsRequest.environments:type_name -> nbsandbox.v1.SetSpaceConnectionsRequest.EnvironmentsEntry
-	182, // 132: nbsandbox.v1.BoundEnvironment.names:type_name -> nbsandbox.v1.BoundEnvironment.NamesEntry
-	183, // 133: nbsandbox.v1.SpaceConnections.environments:type_name -> nbsandbox.v1.SpaceConnections.EnvironmentsEntry
-	184, // 134: nbsandbox.v1.SpaceConnections.missing:type_name -> nbsandbox.v1.SpaceConnections.MissingEntry
-	185, // 135: nbsandbox.v1.SetSpaceNamesRequest.names:type_name -> nbsandbox.v1.SetSpaceNamesRequest.NamesEntry
-	186, // 136: nbsandbox.v1.SpaceNames.names:type_name -> nbsandbox.v1.SpaceNames.NamesEntry
-	187, // 137: nbsandbox.v1.SpaceNames.bound:type_name -> nbsandbox.v1.SpaceNames.BoundEntry
-	188, // 138: nbsandbox.v1.MemberBound.environments:type_name -> nbsandbox.v1.MemberBound.EnvironmentsEntry
-	66,  // 139: nbsandbox.v1.InvokeFunctionRequest.ConnectionCredentialsEntry.value:type_name -> nbsandbox.v1.ConnectionCredential
-	66,  // 140: nbsandbox.v1.CreateRunRequest.ConnectionCredentialsEntry.value:type_name -> nbsandbox.v1.ConnectionCredential
-	66,  // 141: nbsandbox.v1.OpenSessionRequest.ConnectionCredentialsEntry.value:type_name -> nbsandbox.v1.ConnectionCredential
-	164, // 142: nbsandbox.v1.SetSpaceConnectionsRequest.EnvironmentsEntry.value:type_name -> nbsandbox.v1.EnvironmentBindings
-	166, // 143: nbsandbox.v1.BoundEnvironment.NamesEntry.value:type_name -> nbsandbox.v1.BoundConnection
-	167, // 144: nbsandbox.v1.SpaceConnections.EnvironmentsEntry.value:type_name -> nbsandbox.v1.BoundEnvironment
-	169, // 145: nbsandbox.v1.SpaceConnections.MissingEntry.value:type_name -> nbsandbox.v1.NameList
-	173, // 146: nbsandbox.v1.SpaceNames.BoundEntry.value:type_name -> nbsandbox.v1.MemberBound
-	169, // 147: nbsandbox.v1.MemberBound.EnvironmentsEntry.value:type_name -> nbsandbox.v1.NameList
-	9,   // 148: nbsandbox.v1.SpaceService.CreateSpace:input_type -> nbsandbox.v1.CreateSpaceRequest
-	11,  // 149: nbsandbox.v1.SpaceService.ListSpaces:input_type -> nbsandbox.v1.ListSpacesRequest
-	13,  // 150: nbsandbox.v1.SpaceService.GetSpace:input_type -> nbsandbox.v1.GetSpaceRequest
-	14,  // 151: nbsandbox.v1.SpaceService.UpdateSpace:input_type -> nbsandbox.v1.UpdateSpaceRequest
-	15,  // 152: nbsandbox.v1.SpaceService.DeleteSpace:input_type -> nbsandbox.v1.DeleteSpaceRequest
-	2,   // 153: nbsandbox.v1.SpaceService.ListMembers:input_type -> nbsandbox.v1.ListMembersRequest
-	4,   // 154: nbsandbox.v1.SpaceService.PutMember:input_type -> nbsandbox.v1.PutMemberRequest
-	5,   // 155: nbsandbox.v1.SpaceService.DeleteMember:input_type -> nbsandbox.v1.DeleteMemberRequest
-	7,   // 156: nbsandbox.v1.SpaceService.TransferSpace:input_type -> nbsandbox.v1.TransferSpaceRequest
-	18,  // 157: nbsandbox.v1.SpaceService.UploadFiles:input_type -> nbsandbox.v1.UploadFilesRequest
-	21,  // 158: nbsandbox.v1.SpaceService.ListFiles:input_type -> nbsandbox.v1.ListFilesRequest
-	23,  // 159: nbsandbox.v1.SpaceService.GetFile:input_type -> nbsandbox.v1.GetFileRequest
-	25,  // 160: nbsandbox.v1.SpaceService.PutFile:input_type -> nbsandbox.v1.PutFileRequest
-	28,  // 161: nbsandbox.v1.SpaceService.MoveFile:input_type -> nbsandbox.v1.MoveFileRequest
-	29,  // 162: nbsandbox.v1.SpaceService.DeleteFile:input_type -> nbsandbox.v1.DeleteFileRequest
-	31,  // 163: nbsandbox.v1.SpaceService.CreateFolder:input_type -> nbsandbox.v1.CreateFolderRequest
-	38,  // 164: nbsandbox.v1.SpaceService.GetSpacePackages:input_type -> nbsandbox.v1.GetSpacePackagesRequest
-	39,  // 165: nbsandbox.v1.SpaceService.BuildSpacePackages:input_type -> nbsandbox.v1.BuildSpacePackagesRequest
-	33,  // 166: nbsandbox.v1.AdminService.AdminListSpaces:input_type -> nbsandbox.v1.AdminListSpacesRequest
-	35,  // 167: nbsandbox.v1.AdminService.AdminUpdateSpace:input_type -> nbsandbox.v1.AdminUpdateSpaceRequest
-	36,  // 168: nbsandbox.v1.AdminService.AdminDeleteSpace:input_type -> nbsandbox.v1.AdminDeleteSpaceRequest
-	43,  // 169: nbsandbox.v1.AdminService.AdminListRuns:input_type -> nbsandbox.v1.AdminListRunsRequest
-	45,  // 170: nbsandbox.v1.AdminService.AdminCancelRun:input_type -> nbsandbox.v1.AdminCancelRunRequest
-	48,  // 171: nbsandbox.v1.AdminService.AdminGetDrain:input_type -> nbsandbox.v1.AdminGetDrainRequest
-	49,  // 172: nbsandbox.v1.AdminService.AdminSetDrain:input_type -> nbsandbox.v1.AdminSetDrainRequest
-	51,  // 173: nbsandbox.v1.AdminService.AdminListAudit:input_type -> nbsandbox.v1.AdminListAuditRequest
-	147, // 174: nbsandbox.v1.AdminService.AdminListSessions:input_type -> nbsandbox.v1.AdminListSessionsRequest
-	148, // 175: nbsandbox.v1.AdminService.AdminEndSession:input_type -> nbsandbox.v1.AdminEndSessionRequest
-	46,  // 176: nbsandbox.v1.AdminService.AdminPauseSchedule:input_type -> nbsandbox.v1.AdminPauseScheduleRequest
-	57,  // 177: nbsandbox.v1.FunctionService.ListFunctions:input_type -> nbsandbox.v1.ListFunctionsRequest
-	59,  // 178: nbsandbox.v1.FunctionService.GetFunction:input_type -> nbsandbox.v1.GetFunctionRequest
-	60,  // 179: nbsandbox.v1.FunctionService.DeleteFunction:input_type -> nbsandbox.v1.DeleteFunctionRequest
-	62,  // 180: nbsandbox.v1.FunctionService.PublishFunction:input_type -> nbsandbox.v1.PublishFunctionRequest
-	63,  // 181: nbsandbox.v1.FunctionService.GetFunctionVersion:input_type -> nbsandbox.v1.GetFunctionVersionRequest
-	64,  // 182: nbsandbox.v1.FunctionService.GetFunctionContract:input_type -> nbsandbox.v1.GetFunctionContractRequest
-	65,  // 183: nbsandbox.v1.FunctionService.InvokeFunction:input_type -> nbsandbox.v1.InvokeFunctionRequest
-	65,  // 184: nbsandbox.v1.FunctionService.InvokeFunctionStream:input_type -> nbsandbox.v1.InvokeFunctionRequest
-	70,  // 185: nbsandbox.v1.ScheduleService.ListSchedules:input_type -> nbsandbox.v1.ListSchedulesRequest
-	72,  // 186: nbsandbox.v1.ScheduleService.CreateSchedule:input_type -> nbsandbox.v1.CreateScheduleRequest
-	73,  // 187: nbsandbox.v1.ScheduleService.GetSchedule:input_type -> nbsandbox.v1.GetScheduleRequest
-	74,  // 188: nbsandbox.v1.ScheduleService.UpdateSchedule:input_type -> nbsandbox.v1.UpdateScheduleRequest
-	75,  // 189: nbsandbox.v1.ScheduleService.DeleteSchedule:input_type -> nbsandbox.v1.DeleteScheduleRequest
-	77,  // 190: nbsandbox.v1.ScheduleService.PauseSchedule:input_type -> nbsandbox.v1.PauseScheduleRequest
-	78,  // 191: nbsandbox.v1.ScheduleService.ResumeSchedule:input_type -> nbsandbox.v1.ResumeScheduleRequest
-	79,  // 192: nbsandbox.v1.ScheduleService.FireSchedule:input_type -> nbsandbox.v1.FireScheduleRequest
-	80,  // 193: nbsandbox.v1.ScheduleService.ListScheduleFires:input_type -> nbsandbox.v1.ListScheduleFiresRequest
-	98,  // 194: nbsandbox.v1.RunService.GetRuntime:input_type -> nbsandbox.v1.GetRuntimeRequest
-	108, // 195: nbsandbox.v1.RunService.GetCompletions:input_type -> nbsandbox.v1.GetCompletionsRequest
-	99,  // 196: nbsandbox.v1.RunService.ListWorkers:input_type -> nbsandbox.v1.ListWorkersRequest
-	111, // 197: nbsandbox.v1.RunService.CreateRun:input_type -> nbsandbox.v1.CreateRunRequest
-	112, // 198: nbsandbox.v1.RunService.ListRuns:input_type -> nbsandbox.v1.ListRunsRequest
-	114, // 199: nbsandbox.v1.RunService.GetRun:input_type -> nbsandbox.v1.GetRunRequest
-	115, // 200: nbsandbox.v1.RunService.CancelRun:input_type -> nbsandbox.v1.CancelRunRequest
-	116, // 201: nbsandbox.v1.RunService.GetRunResult:input_type -> nbsandbox.v1.GetRunResultRequest
-	117, // 202: nbsandbox.v1.RunService.DeleteRun:input_type -> nbsandbox.v1.DeleteRunRequest
-	119, // 203: nbsandbox.v1.RunService.GetRunNotebook:input_type -> nbsandbox.v1.GetRunFileRequest
-	119, // 204: nbsandbox.v1.RunService.GetRunHTML:input_type -> nbsandbox.v1.GetRunFileRequest
-	119, // 205: nbsandbox.v1.RunService.GetRunLog:input_type -> nbsandbox.v1.GetRunFileRequest
-	114, // 206: nbsandbox.v1.RunService.GetRunUsage:input_type -> nbsandbox.v1.GetRunRequest
-	120, // 207: nbsandbox.v1.RunService.ListArtifacts:input_type -> nbsandbox.v1.ListArtifactsRequest
-	122, // 208: nbsandbox.v1.RunService.GetArtifact:input_type -> nbsandbox.v1.GetArtifactRequest
-	123, // 209: nbsandbox.v1.RunService.PromoteArtifact:input_type -> nbsandbox.v1.PromoteArtifactRequest
-	124, // 210: nbsandbox.v1.RunService.FollowRunLog:input_type -> nbsandbox.v1.FollowRunLogRequest
-	130, // 211: nbsandbox.v1.RunService.FollowRunResult:input_type -> nbsandbox.v1.FollowRunResultRequest
-	128, // 212: nbsandbox.v1.RunService.FollowRunEvents:input_type -> nbsandbox.v1.FollowRunEventsRequest
-	129, // 213: nbsandbox.v1.RunService.FollowSpaceEvents:input_type -> nbsandbox.v1.FollowSpaceEventsRequest
-	137, // 214: nbsandbox.v1.SessionService.OpenSession:input_type -> nbsandbox.v1.OpenSessionRequest
-	139, // 215: nbsandbox.v1.SessionService.ListSessions:input_type -> nbsandbox.v1.ListSessionsRequest
-	141, // 216: nbsandbox.v1.SessionService.GetSession:input_type -> nbsandbox.v1.GetSessionRequest
-	141, // 217: nbsandbox.v1.SessionService.GetSessionUsage:input_type -> nbsandbox.v1.GetSessionRequest
-	141, // 218: nbsandbox.v1.SessionService.EndSession:input_type -> nbsandbox.v1.GetSessionRequest
-	141, // 219: nbsandbox.v1.SessionService.InterruptSession:input_type -> nbsandbox.v1.GetSessionRequest
-	138, // 220: nbsandbox.v1.SessionService.ReplaceSessionCredential:input_type -> nbsandbox.v1.ReplaceSessionCredentialRequest
-	141, // 221: nbsandbox.v1.SessionService.RestartSession:input_type -> nbsandbox.v1.GetSessionRequest
-	141, // 222: nbsandbox.v1.SessionService.SyncSession:input_type -> nbsandbox.v1.GetSessionRequest
-	145, // 223: nbsandbox.v1.SessionService.SessionChannel:input_type -> nbsandbox.v1.SessionChannelRequest
-	150, // 224: nbsandbox.v1.ConnectionService.CreateConnection:input_type -> nbsandbox.v1.CreateConnectionRequest
-	154, // 225: nbsandbox.v1.ConnectionService.ListConnections:input_type -> nbsandbox.v1.ListConnectionsRequest
-	155, // 226: nbsandbox.v1.ConnectionService.ListDefinedConnections:input_type -> nbsandbox.v1.ListDefinedConnectionsRequest
-	159, // 227: nbsandbox.v1.ConnectionService.GetConnection:input_type -> nbsandbox.v1.GetConnectionRequest
-	160, // 228: nbsandbox.v1.ConnectionService.UpdateConnection:input_type -> nbsandbox.v1.UpdateConnectionRequest
-	159, // 229: nbsandbox.v1.ConnectionService.DeleteConnection:input_type -> nbsandbox.v1.GetConnectionRequest
-	163, // 230: nbsandbox.v1.ConnectionService.GetSpaceConnections:input_type -> nbsandbox.v1.GetSpaceConnectionsRequest
-	165, // 231: nbsandbox.v1.ConnectionService.SetSpaceConnections:input_type -> nbsandbox.v1.SetSpaceConnectionsRequest
-	170, // 232: nbsandbox.v1.ConnectionService.GetSpaceNames:input_type -> nbsandbox.v1.GetSpaceNamesRequest
-	171, // 233: nbsandbox.v1.ConnectionService.SetSpaceNames:input_type -> nbsandbox.v1.SetSpaceNamesRequest
-	0,   // 234: nbsandbox.v1.SpaceService.CreateSpace:output_type -> nbsandbox.v1.Space
-	12,  // 235: nbsandbox.v1.SpaceService.ListSpaces:output_type -> nbsandbox.v1.ListSpacesResponse
-	0,   // 236: nbsandbox.v1.SpaceService.GetSpace:output_type -> nbsandbox.v1.Space
-	0,   // 237: nbsandbox.v1.SpaceService.UpdateSpace:output_type -> nbsandbox.v1.Space
-	16,  // 238: nbsandbox.v1.SpaceService.DeleteSpace:output_type -> nbsandbox.v1.DeleteSpaceResponse
-	3,   // 239: nbsandbox.v1.SpaceService.ListMembers:output_type -> nbsandbox.v1.ListMembersResponse
-	1,   // 240: nbsandbox.v1.SpaceService.PutMember:output_type -> nbsandbox.v1.Member
-	6,   // 241: nbsandbox.v1.SpaceService.DeleteMember:output_type -> nbsandbox.v1.DeleteMemberResponse
-	0,   // 242: nbsandbox.v1.SpaceService.TransferSpace:output_type -> nbsandbox.v1.Space
-	20,  // 243: nbsandbox.v1.SpaceService.UploadFiles:output_type -> nbsandbox.v1.UploadFilesResponse
-	22,  // 244: nbsandbox.v1.SpaceService.ListFiles:output_type -> nbsandbox.v1.ListFilesResponse
-	24,  // 245: nbsandbox.v1.SpaceService.GetFile:output_type -> nbsandbox.v1.FileChunk
-	27,  // 246: nbsandbox.v1.SpaceService.PutFile:output_type -> nbsandbox.v1.PutFileResponse
-	17,  // 247: nbsandbox.v1.SpaceService.MoveFile:output_type -> nbsandbox.v1.File
-	30,  // 248: nbsandbox.v1.SpaceService.DeleteFile:output_type -> nbsandbox.v1.DeleteFileResponse
-	17,  // 249: nbsandbox.v1.SpaceService.CreateFolder:output_type -> nbsandbox.v1.File
-	40,  // 250: nbsandbox.v1.SpaceService.GetSpacePackages:output_type -> nbsandbox.v1.SpacePackages
-	40,  // 251: nbsandbox.v1.SpaceService.BuildSpacePackages:output_type -> nbsandbox.v1.SpacePackages
-	34,  // 252: nbsandbox.v1.AdminService.AdminListSpaces:output_type -> nbsandbox.v1.AdminListSpacesResponse
-	32,  // 253: nbsandbox.v1.AdminService.AdminUpdateSpace:output_type -> nbsandbox.v1.AdminSpace
-	37,  // 254: nbsandbox.v1.AdminService.AdminDeleteSpace:output_type -> nbsandbox.v1.AdminDeleteSpaceResponse
-	44,  // 255: nbsandbox.v1.AdminService.AdminListRuns:output_type -> nbsandbox.v1.AdminListRunsResponse
-	42,  // 256: nbsandbox.v1.AdminService.AdminCancelRun:output_type -> nbsandbox.v1.AdminRun
-	47,  // 257: nbsandbox.v1.AdminService.AdminGetDrain:output_type -> nbsandbox.v1.DrainState
-	47,  // 258: nbsandbox.v1.AdminService.AdminSetDrain:output_type -> nbsandbox.v1.DrainState
-	52,  // 259: nbsandbox.v1.AdminService.AdminListAudit:output_type -> nbsandbox.v1.AdminListAuditResponse
-	140, // 260: nbsandbox.v1.AdminService.AdminListSessions:output_type -> nbsandbox.v1.ListSessionsResponse
-	134, // 261: nbsandbox.v1.AdminService.AdminEndSession:output_type -> nbsandbox.v1.Session
-	67,  // 262: nbsandbox.v1.AdminService.AdminPauseSchedule:output_type -> nbsandbox.v1.Schedule
-	58,  // 263: nbsandbox.v1.FunctionService.ListFunctions:output_type -> nbsandbox.v1.ListFunctionsResponse
-	53,  // 264: nbsandbox.v1.FunctionService.GetFunction:output_type -> nbsandbox.v1.Function
-	61,  // 265: nbsandbox.v1.FunctionService.DeleteFunction:output_type -> nbsandbox.v1.DeleteFunctionResponse
-	54,  // 266: nbsandbox.v1.FunctionService.PublishFunction:output_type -> nbsandbox.v1.FunctionVersion
-	54,  // 267: nbsandbox.v1.FunctionService.GetFunctionVersion:output_type -> nbsandbox.v1.FunctionVersion
-	55,  // 268: nbsandbox.v1.FunctionService.GetFunctionContract:output_type -> nbsandbox.v1.Contract
-	93,  // 269: nbsandbox.v1.FunctionService.InvokeFunction:output_type -> nbsandbox.v1.RunOrResult
-	131, // 270: nbsandbox.v1.FunctionService.InvokeFunctionStream:output_type -> nbsandbox.v1.ResultEvent
-	71,  // 271: nbsandbox.v1.ScheduleService.ListSchedules:output_type -> nbsandbox.v1.ListSchedulesResponse
-	67,  // 272: nbsandbox.v1.ScheduleService.CreateSchedule:output_type -> nbsandbox.v1.Schedule
-	67,  // 273: nbsandbox.v1.ScheduleService.GetSchedule:output_type -> nbsandbox.v1.Schedule
-	67,  // 274: nbsandbox.v1.ScheduleService.UpdateSchedule:output_type -> nbsandbox.v1.Schedule
-	76,  // 275: nbsandbox.v1.ScheduleService.DeleteSchedule:output_type -> nbsandbox.v1.DeleteScheduleResponse
-	67,  // 276: nbsandbox.v1.ScheduleService.PauseSchedule:output_type -> nbsandbox.v1.Schedule
-	67,  // 277: nbsandbox.v1.ScheduleService.ResumeSchedule:output_type -> nbsandbox.v1.Schedule
-	69,  // 278: nbsandbox.v1.ScheduleService.FireSchedule:output_type -> nbsandbox.v1.ScheduleFire
-	81,  // 279: nbsandbox.v1.ScheduleService.ListScheduleFires:output_type -> nbsandbox.v1.ListScheduleFiresResponse
-	94,  // 280: nbsandbox.v1.RunService.GetRuntime:output_type -> nbsandbox.v1.Runtime
-	109, // 281: nbsandbox.v1.RunService.GetCompletions:output_type -> nbsandbox.v1.Completions
-	100, // 282: nbsandbox.v1.RunService.ListWorkers:output_type -> nbsandbox.v1.ListWorkersResponse
-	82,  // 283: nbsandbox.v1.RunService.CreateRun:output_type -> nbsandbox.v1.Run
-	113, // 284: nbsandbox.v1.RunService.ListRuns:output_type -> nbsandbox.v1.ListRunsResponse
-	82,  // 285: nbsandbox.v1.RunService.GetRun:output_type -> nbsandbox.v1.Run
-	82,  // 286: nbsandbox.v1.RunService.CancelRun:output_type -> nbsandbox.v1.Run
-	93,  // 287: nbsandbox.v1.RunService.GetRunResult:output_type -> nbsandbox.v1.RunOrResult
-	118, // 288: nbsandbox.v1.RunService.DeleteRun:output_type -> nbsandbox.v1.DeleteRunResponse
-	24,  // 289: nbsandbox.v1.RunService.GetRunNotebook:output_type -> nbsandbox.v1.FileChunk
-	24,  // 290: nbsandbox.v1.RunService.GetRunHTML:output_type -> nbsandbox.v1.FileChunk
-	24,  // 291: nbsandbox.v1.RunService.GetRunLog:output_type -> nbsandbox.v1.FileChunk
-	103, // 292: nbsandbox.v1.RunService.GetRunUsage:output_type -> nbsandbox.v1.RunSamples
-	121, // 293: nbsandbox.v1.RunService.ListArtifacts:output_type -> nbsandbox.v1.ListArtifactsResponse
-	24,  // 294: nbsandbox.v1.RunService.GetArtifact:output_type -> nbsandbox.v1.FileChunk
-	17,  // 295: nbsandbox.v1.RunService.PromoteArtifact:output_type -> nbsandbox.v1.File
-	125, // 296: nbsandbox.v1.RunService.FollowRunLog:output_type -> nbsandbox.v1.LogEvent
-	131, // 297: nbsandbox.v1.RunService.FollowRunResult:output_type -> nbsandbox.v1.ResultEvent
-	133, // 298: nbsandbox.v1.RunService.FollowRunEvents:output_type -> nbsandbox.v1.RunEvent
-	133, // 299: nbsandbox.v1.RunService.FollowSpaceEvents:output_type -> nbsandbox.v1.RunEvent
-	134, // 300: nbsandbox.v1.SessionService.OpenSession:output_type -> nbsandbox.v1.Session
-	140, // 301: nbsandbox.v1.SessionService.ListSessions:output_type -> nbsandbox.v1.ListSessionsResponse
-	134, // 302: nbsandbox.v1.SessionService.GetSession:output_type -> nbsandbox.v1.Session
-	136, // 303: nbsandbox.v1.SessionService.GetSessionUsage:output_type -> nbsandbox.v1.SessionUsage
-	134, // 304: nbsandbox.v1.SessionService.EndSession:output_type -> nbsandbox.v1.Session
-	142, // 305: nbsandbox.v1.SessionService.InterruptSession:output_type -> nbsandbox.v1.SessionActionResponse
-	142, // 306: nbsandbox.v1.SessionService.ReplaceSessionCredential:output_type -> nbsandbox.v1.SessionActionResponse
-	142, // 307: nbsandbox.v1.SessionService.RestartSession:output_type -> nbsandbox.v1.SessionActionResponse
-	144, // 308: nbsandbox.v1.SessionService.SyncSession:output_type -> nbsandbox.v1.SyncSessionResponse
-	146, // 309: nbsandbox.v1.SessionService.SessionChannel:output_type -> nbsandbox.v1.SessionMessage
-	153, // 310: nbsandbox.v1.ConnectionService.CreateConnection:output_type -> nbsandbox.v1.Connection
-	158, // 311: nbsandbox.v1.ConnectionService.ListConnections:output_type -> nbsandbox.v1.ListConnectionsResponse
-	156, // 312: nbsandbox.v1.ConnectionService.ListDefinedConnections:output_type -> nbsandbox.v1.ListDefinedConnectionsResponse
-	153, // 313: nbsandbox.v1.ConnectionService.GetConnection:output_type -> nbsandbox.v1.Connection
-	153, // 314: nbsandbox.v1.ConnectionService.UpdateConnection:output_type -> nbsandbox.v1.Connection
-	162, // 315: nbsandbox.v1.ConnectionService.DeleteConnection:output_type -> nbsandbox.v1.DeleteConnectionResponse
-	168, // 316: nbsandbox.v1.ConnectionService.GetSpaceConnections:output_type -> nbsandbox.v1.SpaceConnections
-	168, // 317: nbsandbox.v1.ConnectionService.SetSpaceConnections:output_type -> nbsandbox.v1.SpaceConnections
-	172, // 318: nbsandbox.v1.ConnectionService.GetSpaceNames:output_type -> nbsandbox.v1.SpaceNames
-	172, // 319: nbsandbox.v1.ConnectionService.SetSpaceNames:output_type -> nbsandbox.v1.SpaceNames
-	234, // [234:320] is the sub-list for method output_type
-	148, // [148:234] is the sub-list for method input_type
-	148, // [148:148] is the sub-list for extension type_name
-	148, // [148:148] is the sub-list for extension extendee
-	0,   // [0:148] is the sub-list for field type_name
+	189, // 3: nbsandbox.v1.Space.expires_at:type_name -> google.protobuf.Timestamp
+	189, // 4: nbsandbox.v1.Member.granted_at:type_name -> google.protobuf.Timestamp
+	1,   // 5: nbsandbox.v1.ListMembersResponse.items:type_name -> nbsandbox.v1.Member
+	10,  // 6: nbsandbox.v1.CreateSpaceRequest.members:type_name -> nbsandbox.v1.Grant
+	0,   // 7: nbsandbox.v1.ListSpacesResponse.items:type_name -> nbsandbox.v1.Space
+	189, // 8: nbsandbox.v1.File.modified:type_name -> google.protobuf.Timestamp
+	19,  // 9: nbsandbox.v1.UploadFilesRequest.target:type_name -> nbsandbox.v1.UploadTarget
+	17,  // 10: nbsandbox.v1.UploadFilesResponse.files:type_name -> nbsandbox.v1.File
+	17,  // 11: nbsandbox.v1.ListFilesResponse.items:type_name -> nbsandbox.v1.File
+	17,  // 12: nbsandbox.v1.FileChunk.file:type_name -> nbsandbox.v1.File
+	26,  // 13: nbsandbox.v1.PutFileRequest.target:type_name -> nbsandbox.v1.PutTarget
+	17,  // 14: nbsandbox.v1.PutFileResponse.file:type_name -> nbsandbox.v1.File
+	189, // 15: nbsandbox.v1.AdminSpace.created_at:type_name -> google.protobuf.Timestamp
+	189, // 16: nbsandbox.v1.AdminSpace.updated_at:type_name -> google.protobuf.Timestamp
+	8,   // 17: nbsandbox.v1.AdminSpace.usage:type_name -> nbsandbox.v1.Usage
+	32,  // 18: nbsandbox.v1.AdminListSpacesResponse.items:type_name -> nbsandbox.v1.AdminSpace
+	41,  // 19: nbsandbox.v1.SpacePackages.installed:type_name -> nbsandbox.v1.InstalledPackage
+	189, // 20: nbsandbox.v1.SpacePackages.built_at:type_name -> google.protobuf.Timestamp
+	82,  // 21: nbsandbox.v1.AdminRun.run:type_name -> nbsandbox.v1.Run
+	42,  // 22: nbsandbox.v1.AdminListRunsResponse.items:type_name -> nbsandbox.v1.AdminRun
+	189, // 23: nbsandbox.v1.DrainState.since:type_name -> google.protobuf.Timestamp
+	189, // 24: nbsandbox.v1.AuditEvent.at:type_name -> google.protobuf.Timestamp
+	189, // 25: nbsandbox.v1.AdminListAuditRequest.since:type_name -> google.protobuf.Timestamp
+	189, // 26: nbsandbox.v1.AdminListAuditRequest.until:type_name -> google.protobuf.Timestamp
+	50,  // 27: nbsandbox.v1.AdminListAuditResponse.items:type_name -> nbsandbox.v1.AuditEvent
+	189, // 28: nbsandbox.v1.Function.created_at:type_name -> google.protobuf.Timestamp
+	189, // 29: nbsandbox.v1.Function.updated_at:type_name -> google.protobuf.Timestamp
+	54,  // 30: nbsandbox.v1.Function.versions:type_name -> nbsandbox.v1.FunctionVersion
+	189, // 31: nbsandbox.v1.FunctionVersion.created_at:type_name -> google.protobuf.Timestamp
+	55,  // 32: nbsandbox.v1.FunctionVersion.contract:type_name -> nbsandbox.v1.Contract
+	174, // 33: nbsandbox.v1.FunctionVersion.connections:type_name -> nbsandbox.v1.FunctionVersion.ConnectionsEntry
+	190, // 34: nbsandbox.v1.Contract.input:type_name -> google.protobuf.Value
+	190, // 35: nbsandbox.v1.Contract.output:type_name -> google.protobuf.Value
+	190, // 36: nbsandbox.v1.Contract.item:type_name -> google.protobuf.Value
+	190, // 37: nbsandbox.v1.ContractSpec.input:type_name -> google.protobuf.Value
+	190, // 38: nbsandbox.v1.ContractSpec.output:type_name -> google.protobuf.Value
+	53,  // 39: nbsandbox.v1.ListFunctionsResponse.items:type_name -> nbsandbox.v1.Function
+	56,  // 40: nbsandbox.v1.PublishFunctionRequest.contract:type_name -> nbsandbox.v1.ContractSpec
+	190, // 41: nbsandbox.v1.InvokeFunctionRequest.parameters:type_name -> google.protobuf.Value
+	175, // 42: nbsandbox.v1.InvokeFunctionRequest.connection_credentials:type_name -> nbsandbox.v1.InvokeFunctionRequest.ConnectionCredentialsEntry
+	189, // 43: nbsandbox.v1.ConnectionCredential.expires_at:type_name -> google.protobuf.Timestamp
+	190, // 44: nbsandbox.v1.Schedule.parameters:type_name -> google.protobuf.Value
+	68,  // 45: nbsandbox.v1.Schedule.paused:type_name -> nbsandbox.v1.SchedulePause
+	189, // 46: nbsandbox.v1.Schedule.next_fires:type_name -> google.protobuf.Timestamp
+	69,  // 47: nbsandbox.v1.Schedule.last_fire:type_name -> nbsandbox.v1.ScheduleFire
+	189, // 48: nbsandbox.v1.Schedule.created_at:type_name -> google.protobuf.Timestamp
+	189, // 49: nbsandbox.v1.Schedule.updated_at:type_name -> google.protobuf.Timestamp
+	189, // 50: nbsandbox.v1.SchedulePause.at:type_name -> google.protobuf.Timestamp
+	189, // 51: nbsandbox.v1.ScheduleFire.fire_time:type_name -> google.protobuf.Timestamp
+	189, // 52: nbsandbox.v1.ScheduleFire.decided_at:type_name -> google.protobuf.Timestamp
+	67,  // 53: nbsandbox.v1.ListSchedulesResponse.items:type_name -> nbsandbox.v1.Schedule
+	190, // 54: nbsandbox.v1.CreateScheduleRequest.parameters:type_name -> google.protobuf.Value
+	190, // 55: nbsandbox.v1.UpdateScheduleRequest.parameters:type_name -> google.protobuf.Value
+	69,  // 56: nbsandbox.v1.ListScheduleFiresResponse.items:type_name -> nbsandbox.v1.ScheduleFire
+	190, // 57: nbsandbox.v1.Run.parameters:type_name -> google.protobuf.Value
+	85,  // 58: nbsandbox.v1.Run.dependency_warnings:type_name -> nbsandbox.v1.DependencyWarning
+	189, // 59: nbsandbox.v1.Run.created_at:type_name -> google.protobuf.Timestamp
+	189, // 60: nbsandbox.v1.Run.started_at:type_name -> google.protobuf.Timestamp
+	189, // 61: nbsandbox.v1.Run.finished_at:type_name -> google.protobuf.Timestamp
+	86,  // 62: nbsandbox.v1.Run.result:type_name -> nbsandbox.v1.RunRecord
+	84,  // 63: nbsandbox.v1.Run.schedule:type_name -> nbsandbox.v1.ScheduleRef
+	189, // 64: nbsandbox.v1.Run.fire_time:type_name -> google.protobuf.Timestamp
+	83,  // 65: nbsandbox.v1.Run.writes:type_name -> nbsandbox.v1.RunWrite
+	189, // 66: nbsandbox.v1.RunWrite.at:type_name -> google.protobuf.Timestamp
+	190, // 67: nbsandbox.v1.RunRecord.parameters:type_name -> google.protobuf.Value
+	87,  // 68: nbsandbox.v1.RunRecord.error:type_name -> nbsandbox.v1.CellError
+	190, // 69: nbsandbox.v1.RunRecord.output:type_name -> google.protobuf.Value
+	85,  // 70: nbsandbox.v1.RunRecord.dependency_warnings:type_name -> nbsandbox.v1.DependencyWarning
+	88,  // 71: nbsandbox.v1.RunRecord.usage:type_name -> nbsandbox.v1.RunUsage
+	89,  // 72: nbsandbox.v1.RunRecord.limits:type_name -> nbsandbox.v1.RunLimits
+	90,  // 73: nbsandbox.v1.RunRecord.image:type_name -> nbsandbox.v1.RunImage
+	189, // 74: nbsandbox.v1.RunRecord.created_at:type_name -> google.protobuf.Timestamp
+	189, // 75: nbsandbox.v1.RunRecord.started_at:type_name -> google.protobuf.Timestamp
+	189, // 76: nbsandbox.v1.RunRecord.finished_at:type_name -> google.protobuf.Timestamp
+	176, // 77: nbsandbox.v1.RunUsage.phases_seconds:type_name -> nbsandbox.v1.RunUsage.PhasesSecondsEntry
+	190, // 78: nbsandbox.v1.Result.output:type_name -> google.protobuf.Value
+	92,  // 79: nbsandbox.v1.Result.error:type_name -> nbsandbox.v1.ResultError
+	91,  // 80: nbsandbox.v1.RunOrResult.result:type_name -> nbsandbox.v1.Result
+	82,  // 81: nbsandbox.v1.RunOrResult.run:type_name -> nbsandbox.v1.Run
+	95,  // 82: nbsandbox.v1.Runtime.image:type_name -> nbsandbox.v1.RuntimeImage
+	177, // 83: nbsandbox.v1.Runtime.packages:type_name -> nbsandbox.v1.Runtime.PackagesEntry
+	96,  // 84: nbsandbox.v1.Runtime.limits:type_name -> nbsandbox.v1.RuntimeLimits
+	97,  // 85: nbsandbox.v1.Runtime.docker:type_name -> nbsandbox.v1.RuntimeDocker
+	110, // 86: nbsandbox.v1.Runtime.completions:type_name -> nbsandbox.v1.RuntimeCompletions
+	101, // 87: nbsandbox.v1.ListWorkersResponse.items:type_name -> nbsandbox.v1.Worker
+	189, // 88: nbsandbox.v1.Worker.started_at:type_name -> google.protobuf.Timestamp
+	189, // 89: nbsandbox.v1.Worker.seen_at:type_name -> google.protobuf.Timestamp
+	102, // 90: nbsandbox.v1.Worker.run_limits:type_name -> nbsandbox.v1.WorkerRunLimits
+	107, // 91: nbsandbox.v1.Worker.runs:type_name -> nbsandbox.v1.WorkerSlots
+	107, // 92: nbsandbox.v1.Worker.sessions:type_name -> nbsandbox.v1.WorkerSlots
+	106, // 93: nbsandbox.v1.Worker.usage:type_name -> nbsandbox.v1.WorkerUsage
+	104, // 94: nbsandbox.v1.RunSamples.limits:type_name -> nbsandbox.v1.RunUsageLimits
+	105, // 95: nbsandbox.v1.RunSamples.samples:type_name -> nbsandbox.v1.RunUsageSample
+	189, // 96: nbsandbox.v1.RunUsageSample.at:type_name -> google.protobuf.Timestamp
+	189, // 97: nbsandbox.v1.WorkerUsage.sampled_at:type_name -> google.protobuf.Timestamp
+	190, // 98: nbsandbox.v1.CreateRunRequest.parameters:type_name -> google.protobuf.Value
+	178, // 99: nbsandbox.v1.CreateRunRequest.connection_credentials:type_name -> nbsandbox.v1.CreateRunRequest.ConnectionCredentialsEntry
+	189, // 100: nbsandbox.v1.ListRunsRequest.created_after:type_name -> google.protobuf.Timestamp
+	189, // 101: nbsandbox.v1.ListRunsRequest.created_before:type_name -> google.protobuf.Timestamp
+	82,  // 102: nbsandbox.v1.ListRunsResponse.items:type_name -> nbsandbox.v1.Run
+	17,  // 103: nbsandbox.v1.ListArtifactsResponse.items:type_name -> nbsandbox.v1.File
+	126, // 104: nbsandbox.v1.LogEvent.line:type_name -> nbsandbox.v1.LogLine
+	127, // 105: nbsandbox.v1.LogEvent.end:type_name -> nbsandbox.v1.LogEnd
+	132, // 106: nbsandbox.v1.ResultEvent.item:type_name -> nbsandbox.v1.ResultItem
+	133, // 107: nbsandbox.v1.ResultEvent.progress:type_name -> nbsandbox.v1.RunEvent
+	91,  // 108: nbsandbox.v1.ResultEvent.result:type_name -> nbsandbox.v1.Result
+	190, // 109: nbsandbox.v1.ResultItem.item:type_name -> google.protobuf.Value
+	91,  // 110: nbsandbox.v1.RunEvent.result:type_name -> nbsandbox.v1.Result
+	189, // 111: nbsandbox.v1.Session.created_at:type_name -> google.protobuf.Timestamp
+	189, // 112: nbsandbox.v1.Session.ended_at:type_name -> google.protobuf.Timestamp
+	135, // 113: nbsandbox.v1.Session.usage:type_name -> nbsandbox.v1.SessionUsageSummary
+	105, // 114: nbsandbox.v1.SessionUsage.samples:type_name -> nbsandbox.v1.RunUsageSample
+	179, // 115: nbsandbox.v1.OpenSessionRequest.connection_credentials:type_name -> nbsandbox.v1.OpenSessionRequest.ConnectionCredentialsEntry
+	66,  // 116: nbsandbox.v1.ReplaceSessionCredentialRequest.credential:type_name -> nbsandbox.v1.ConnectionCredential
+	134, // 117: nbsandbox.v1.ListSessionsResponse.items:type_name -> nbsandbox.v1.Session
+	143, // 118: nbsandbox.v1.SyncSessionResponse.conflicts:type_name -> nbsandbox.v1.SyncConflict
+	191, // 119: nbsandbox.v1.CreateConnectionRequest.settings:type_name -> google.protobuf.Struct
+	149, // 120: nbsandbox.v1.CreateConnectionRequest.secret:type_name -> nbsandbox.v1.ConnectionSecretInput
+	191, // 121: nbsandbox.v1.Connection.settings:type_name -> google.protobuf.Struct
+	151, // 122: nbsandbox.v1.Connection.secret:type_name -> nbsandbox.v1.ConnectionSecret
+	189, // 123: nbsandbox.v1.Connection.created_at:type_name -> google.protobuf.Timestamp
+	189, // 124: nbsandbox.v1.Connection.updated_at:type_name -> google.protobuf.Timestamp
+	152, // 125: nbsandbox.v1.Connection.used_by:type_name -> nbsandbox.v1.ConnectionUse
+	157, // 126: nbsandbox.v1.ListDefinedConnectionsResponse.items:type_name -> nbsandbox.v1.DefinedConnection
+	153, // 127: nbsandbox.v1.ListConnectionsResponse.items:type_name -> nbsandbox.v1.Connection
+	191, // 128: nbsandbox.v1.UpdateConnectionRequest.settings:type_name -> google.protobuf.Struct
+	149, // 129: nbsandbox.v1.UpdateConnectionRequest.secret:type_name -> nbsandbox.v1.ConnectionSecretInput
+	161, // 130: nbsandbox.v1.UpdateConnectionRequest.write_tables:type_name -> nbsandbox.v1.WriteTables
+	180, // 131: nbsandbox.v1.EnvironmentBindings.names:type_name -> nbsandbox.v1.EnvironmentBindings.NamesEntry
+	181, // 132: nbsandbox.v1.SetSpaceConnectionsRequest.environments:type_name -> nbsandbox.v1.SetSpaceConnectionsRequest.EnvironmentsEntry
+	182, // 133: nbsandbox.v1.BoundEnvironment.names:type_name -> nbsandbox.v1.BoundEnvironment.NamesEntry
+	183, // 134: nbsandbox.v1.SpaceConnections.environments:type_name -> nbsandbox.v1.SpaceConnections.EnvironmentsEntry
+	184, // 135: nbsandbox.v1.SpaceConnections.missing:type_name -> nbsandbox.v1.SpaceConnections.MissingEntry
+	185, // 136: nbsandbox.v1.SetSpaceNamesRequest.names:type_name -> nbsandbox.v1.SetSpaceNamesRequest.NamesEntry
+	186, // 137: nbsandbox.v1.SpaceNames.names:type_name -> nbsandbox.v1.SpaceNames.NamesEntry
+	187, // 138: nbsandbox.v1.SpaceNames.bound:type_name -> nbsandbox.v1.SpaceNames.BoundEntry
+	188, // 139: nbsandbox.v1.MemberBound.environments:type_name -> nbsandbox.v1.MemberBound.EnvironmentsEntry
+	66,  // 140: nbsandbox.v1.InvokeFunctionRequest.ConnectionCredentialsEntry.value:type_name -> nbsandbox.v1.ConnectionCredential
+	66,  // 141: nbsandbox.v1.CreateRunRequest.ConnectionCredentialsEntry.value:type_name -> nbsandbox.v1.ConnectionCredential
+	66,  // 142: nbsandbox.v1.OpenSessionRequest.ConnectionCredentialsEntry.value:type_name -> nbsandbox.v1.ConnectionCredential
+	164, // 143: nbsandbox.v1.SetSpaceConnectionsRequest.EnvironmentsEntry.value:type_name -> nbsandbox.v1.EnvironmentBindings
+	166, // 144: nbsandbox.v1.BoundEnvironment.NamesEntry.value:type_name -> nbsandbox.v1.BoundConnection
+	167, // 145: nbsandbox.v1.SpaceConnections.EnvironmentsEntry.value:type_name -> nbsandbox.v1.BoundEnvironment
+	169, // 146: nbsandbox.v1.SpaceConnections.MissingEntry.value:type_name -> nbsandbox.v1.NameList
+	173, // 147: nbsandbox.v1.SpaceNames.BoundEntry.value:type_name -> nbsandbox.v1.MemberBound
+	169, // 148: nbsandbox.v1.MemberBound.EnvironmentsEntry.value:type_name -> nbsandbox.v1.NameList
+	9,   // 149: nbsandbox.v1.SpaceService.CreateSpace:input_type -> nbsandbox.v1.CreateSpaceRequest
+	11,  // 150: nbsandbox.v1.SpaceService.ListSpaces:input_type -> nbsandbox.v1.ListSpacesRequest
+	13,  // 151: nbsandbox.v1.SpaceService.GetSpace:input_type -> nbsandbox.v1.GetSpaceRequest
+	14,  // 152: nbsandbox.v1.SpaceService.UpdateSpace:input_type -> nbsandbox.v1.UpdateSpaceRequest
+	15,  // 153: nbsandbox.v1.SpaceService.DeleteSpace:input_type -> nbsandbox.v1.DeleteSpaceRequest
+	2,   // 154: nbsandbox.v1.SpaceService.ListMembers:input_type -> nbsandbox.v1.ListMembersRequest
+	4,   // 155: nbsandbox.v1.SpaceService.PutMember:input_type -> nbsandbox.v1.PutMemberRequest
+	5,   // 156: nbsandbox.v1.SpaceService.DeleteMember:input_type -> nbsandbox.v1.DeleteMemberRequest
+	7,   // 157: nbsandbox.v1.SpaceService.TransferSpace:input_type -> nbsandbox.v1.TransferSpaceRequest
+	18,  // 158: nbsandbox.v1.SpaceService.UploadFiles:input_type -> nbsandbox.v1.UploadFilesRequest
+	21,  // 159: nbsandbox.v1.SpaceService.ListFiles:input_type -> nbsandbox.v1.ListFilesRequest
+	23,  // 160: nbsandbox.v1.SpaceService.GetFile:input_type -> nbsandbox.v1.GetFileRequest
+	25,  // 161: nbsandbox.v1.SpaceService.PutFile:input_type -> nbsandbox.v1.PutFileRequest
+	28,  // 162: nbsandbox.v1.SpaceService.MoveFile:input_type -> nbsandbox.v1.MoveFileRequest
+	29,  // 163: nbsandbox.v1.SpaceService.DeleteFile:input_type -> nbsandbox.v1.DeleteFileRequest
+	31,  // 164: nbsandbox.v1.SpaceService.CreateFolder:input_type -> nbsandbox.v1.CreateFolderRequest
+	38,  // 165: nbsandbox.v1.SpaceService.GetSpacePackages:input_type -> nbsandbox.v1.GetSpacePackagesRequest
+	39,  // 166: nbsandbox.v1.SpaceService.BuildSpacePackages:input_type -> nbsandbox.v1.BuildSpacePackagesRequest
+	33,  // 167: nbsandbox.v1.AdminService.AdminListSpaces:input_type -> nbsandbox.v1.AdminListSpacesRequest
+	35,  // 168: nbsandbox.v1.AdminService.AdminUpdateSpace:input_type -> nbsandbox.v1.AdminUpdateSpaceRequest
+	36,  // 169: nbsandbox.v1.AdminService.AdminDeleteSpace:input_type -> nbsandbox.v1.AdminDeleteSpaceRequest
+	43,  // 170: nbsandbox.v1.AdminService.AdminListRuns:input_type -> nbsandbox.v1.AdminListRunsRequest
+	45,  // 171: nbsandbox.v1.AdminService.AdminCancelRun:input_type -> nbsandbox.v1.AdminCancelRunRequest
+	48,  // 172: nbsandbox.v1.AdminService.AdminGetDrain:input_type -> nbsandbox.v1.AdminGetDrainRequest
+	49,  // 173: nbsandbox.v1.AdminService.AdminSetDrain:input_type -> nbsandbox.v1.AdminSetDrainRequest
+	51,  // 174: nbsandbox.v1.AdminService.AdminListAudit:input_type -> nbsandbox.v1.AdminListAuditRequest
+	147, // 175: nbsandbox.v1.AdminService.AdminListSessions:input_type -> nbsandbox.v1.AdminListSessionsRequest
+	148, // 176: nbsandbox.v1.AdminService.AdminEndSession:input_type -> nbsandbox.v1.AdminEndSessionRequest
+	46,  // 177: nbsandbox.v1.AdminService.AdminPauseSchedule:input_type -> nbsandbox.v1.AdminPauseScheduleRequest
+	57,  // 178: nbsandbox.v1.FunctionService.ListFunctions:input_type -> nbsandbox.v1.ListFunctionsRequest
+	59,  // 179: nbsandbox.v1.FunctionService.GetFunction:input_type -> nbsandbox.v1.GetFunctionRequest
+	60,  // 180: nbsandbox.v1.FunctionService.DeleteFunction:input_type -> nbsandbox.v1.DeleteFunctionRequest
+	62,  // 181: nbsandbox.v1.FunctionService.PublishFunction:input_type -> nbsandbox.v1.PublishFunctionRequest
+	63,  // 182: nbsandbox.v1.FunctionService.GetFunctionVersion:input_type -> nbsandbox.v1.GetFunctionVersionRequest
+	64,  // 183: nbsandbox.v1.FunctionService.GetFunctionContract:input_type -> nbsandbox.v1.GetFunctionContractRequest
+	65,  // 184: nbsandbox.v1.FunctionService.InvokeFunction:input_type -> nbsandbox.v1.InvokeFunctionRequest
+	65,  // 185: nbsandbox.v1.FunctionService.InvokeFunctionStream:input_type -> nbsandbox.v1.InvokeFunctionRequest
+	70,  // 186: nbsandbox.v1.ScheduleService.ListSchedules:input_type -> nbsandbox.v1.ListSchedulesRequest
+	72,  // 187: nbsandbox.v1.ScheduleService.CreateSchedule:input_type -> nbsandbox.v1.CreateScheduleRequest
+	73,  // 188: nbsandbox.v1.ScheduleService.GetSchedule:input_type -> nbsandbox.v1.GetScheduleRequest
+	74,  // 189: nbsandbox.v1.ScheduleService.UpdateSchedule:input_type -> nbsandbox.v1.UpdateScheduleRequest
+	75,  // 190: nbsandbox.v1.ScheduleService.DeleteSchedule:input_type -> nbsandbox.v1.DeleteScheduleRequest
+	77,  // 191: nbsandbox.v1.ScheduleService.PauseSchedule:input_type -> nbsandbox.v1.PauseScheduleRequest
+	78,  // 192: nbsandbox.v1.ScheduleService.ResumeSchedule:input_type -> nbsandbox.v1.ResumeScheduleRequest
+	79,  // 193: nbsandbox.v1.ScheduleService.FireSchedule:input_type -> nbsandbox.v1.FireScheduleRequest
+	80,  // 194: nbsandbox.v1.ScheduleService.ListScheduleFires:input_type -> nbsandbox.v1.ListScheduleFiresRequest
+	98,  // 195: nbsandbox.v1.RunService.GetRuntime:input_type -> nbsandbox.v1.GetRuntimeRequest
+	108, // 196: nbsandbox.v1.RunService.GetCompletions:input_type -> nbsandbox.v1.GetCompletionsRequest
+	99,  // 197: nbsandbox.v1.RunService.ListWorkers:input_type -> nbsandbox.v1.ListWorkersRequest
+	111, // 198: nbsandbox.v1.RunService.CreateRun:input_type -> nbsandbox.v1.CreateRunRequest
+	112, // 199: nbsandbox.v1.RunService.ListRuns:input_type -> nbsandbox.v1.ListRunsRequest
+	114, // 200: nbsandbox.v1.RunService.GetRun:input_type -> nbsandbox.v1.GetRunRequest
+	115, // 201: nbsandbox.v1.RunService.CancelRun:input_type -> nbsandbox.v1.CancelRunRequest
+	116, // 202: nbsandbox.v1.RunService.GetRunResult:input_type -> nbsandbox.v1.GetRunResultRequest
+	117, // 203: nbsandbox.v1.RunService.DeleteRun:input_type -> nbsandbox.v1.DeleteRunRequest
+	119, // 204: nbsandbox.v1.RunService.GetRunNotebook:input_type -> nbsandbox.v1.GetRunFileRequest
+	119, // 205: nbsandbox.v1.RunService.GetRunHTML:input_type -> nbsandbox.v1.GetRunFileRequest
+	119, // 206: nbsandbox.v1.RunService.GetRunLog:input_type -> nbsandbox.v1.GetRunFileRequest
+	114, // 207: nbsandbox.v1.RunService.GetRunUsage:input_type -> nbsandbox.v1.GetRunRequest
+	120, // 208: nbsandbox.v1.RunService.ListArtifacts:input_type -> nbsandbox.v1.ListArtifactsRequest
+	122, // 209: nbsandbox.v1.RunService.GetArtifact:input_type -> nbsandbox.v1.GetArtifactRequest
+	123, // 210: nbsandbox.v1.RunService.PromoteArtifact:input_type -> nbsandbox.v1.PromoteArtifactRequest
+	124, // 211: nbsandbox.v1.RunService.FollowRunLog:input_type -> nbsandbox.v1.FollowRunLogRequest
+	130, // 212: nbsandbox.v1.RunService.FollowRunResult:input_type -> nbsandbox.v1.FollowRunResultRequest
+	128, // 213: nbsandbox.v1.RunService.FollowRunEvents:input_type -> nbsandbox.v1.FollowRunEventsRequest
+	129, // 214: nbsandbox.v1.RunService.FollowSpaceEvents:input_type -> nbsandbox.v1.FollowSpaceEventsRequest
+	137, // 215: nbsandbox.v1.SessionService.OpenSession:input_type -> nbsandbox.v1.OpenSessionRequest
+	139, // 216: nbsandbox.v1.SessionService.ListSessions:input_type -> nbsandbox.v1.ListSessionsRequest
+	141, // 217: nbsandbox.v1.SessionService.GetSession:input_type -> nbsandbox.v1.GetSessionRequest
+	141, // 218: nbsandbox.v1.SessionService.GetSessionUsage:input_type -> nbsandbox.v1.GetSessionRequest
+	141, // 219: nbsandbox.v1.SessionService.EndSession:input_type -> nbsandbox.v1.GetSessionRequest
+	141, // 220: nbsandbox.v1.SessionService.InterruptSession:input_type -> nbsandbox.v1.GetSessionRequest
+	138, // 221: nbsandbox.v1.SessionService.ReplaceSessionCredential:input_type -> nbsandbox.v1.ReplaceSessionCredentialRequest
+	141, // 222: nbsandbox.v1.SessionService.RestartSession:input_type -> nbsandbox.v1.GetSessionRequest
+	141, // 223: nbsandbox.v1.SessionService.SyncSession:input_type -> nbsandbox.v1.GetSessionRequest
+	145, // 224: nbsandbox.v1.SessionService.SessionChannel:input_type -> nbsandbox.v1.SessionChannelRequest
+	150, // 225: nbsandbox.v1.ConnectionService.CreateConnection:input_type -> nbsandbox.v1.CreateConnectionRequest
+	154, // 226: nbsandbox.v1.ConnectionService.ListConnections:input_type -> nbsandbox.v1.ListConnectionsRequest
+	155, // 227: nbsandbox.v1.ConnectionService.ListDefinedConnections:input_type -> nbsandbox.v1.ListDefinedConnectionsRequest
+	159, // 228: nbsandbox.v1.ConnectionService.GetConnection:input_type -> nbsandbox.v1.GetConnectionRequest
+	160, // 229: nbsandbox.v1.ConnectionService.UpdateConnection:input_type -> nbsandbox.v1.UpdateConnectionRequest
+	159, // 230: nbsandbox.v1.ConnectionService.DeleteConnection:input_type -> nbsandbox.v1.GetConnectionRequest
+	163, // 231: nbsandbox.v1.ConnectionService.GetSpaceConnections:input_type -> nbsandbox.v1.GetSpaceConnectionsRequest
+	165, // 232: nbsandbox.v1.ConnectionService.SetSpaceConnections:input_type -> nbsandbox.v1.SetSpaceConnectionsRequest
+	170, // 233: nbsandbox.v1.ConnectionService.GetSpaceNames:input_type -> nbsandbox.v1.GetSpaceNamesRequest
+	171, // 234: nbsandbox.v1.ConnectionService.SetSpaceNames:input_type -> nbsandbox.v1.SetSpaceNamesRequest
+	0,   // 235: nbsandbox.v1.SpaceService.CreateSpace:output_type -> nbsandbox.v1.Space
+	12,  // 236: nbsandbox.v1.SpaceService.ListSpaces:output_type -> nbsandbox.v1.ListSpacesResponse
+	0,   // 237: nbsandbox.v1.SpaceService.GetSpace:output_type -> nbsandbox.v1.Space
+	0,   // 238: nbsandbox.v1.SpaceService.UpdateSpace:output_type -> nbsandbox.v1.Space
+	16,  // 239: nbsandbox.v1.SpaceService.DeleteSpace:output_type -> nbsandbox.v1.DeleteSpaceResponse
+	3,   // 240: nbsandbox.v1.SpaceService.ListMembers:output_type -> nbsandbox.v1.ListMembersResponse
+	1,   // 241: nbsandbox.v1.SpaceService.PutMember:output_type -> nbsandbox.v1.Member
+	6,   // 242: nbsandbox.v1.SpaceService.DeleteMember:output_type -> nbsandbox.v1.DeleteMemberResponse
+	0,   // 243: nbsandbox.v1.SpaceService.TransferSpace:output_type -> nbsandbox.v1.Space
+	20,  // 244: nbsandbox.v1.SpaceService.UploadFiles:output_type -> nbsandbox.v1.UploadFilesResponse
+	22,  // 245: nbsandbox.v1.SpaceService.ListFiles:output_type -> nbsandbox.v1.ListFilesResponse
+	24,  // 246: nbsandbox.v1.SpaceService.GetFile:output_type -> nbsandbox.v1.FileChunk
+	27,  // 247: nbsandbox.v1.SpaceService.PutFile:output_type -> nbsandbox.v1.PutFileResponse
+	17,  // 248: nbsandbox.v1.SpaceService.MoveFile:output_type -> nbsandbox.v1.File
+	30,  // 249: nbsandbox.v1.SpaceService.DeleteFile:output_type -> nbsandbox.v1.DeleteFileResponse
+	17,  // 250: nbsandbox.v1.SpaceService.CreateFolder:output_type -> nbsandbox.v1.File
+	40,  // 251: nbsandbox.v1.SpaceService.GetSpacePackages:output_type -> nbsandbox.v1.SpacePackages
+	40,  // 252: nbsandbox.v1.SpaceService.BuildSpacePackages:output_type -> nbsandbox.v1.SpacePackages
+	34,  // 253: nbsandbox.v1.AdminService.AdminListSpaces:output_type -> nbsandbox.v1.AdminListSpacesResponse
+	32,  // 254: nbsandbox.v1.AdminService.AdminUpdateSpace:output_type -> nbsandbox.v1.AdminSpace
+	37,  // 255: nbsandbox.v1.AdminService.AdminDeleteSpace:output_type -> nbsandbox.v1.AdminDeleteSpaceResponse
+	44,  // 256: nbsandbox.v1.AdminService.AdminListRuns:output_type -> nbsandbox.v1.AdminListRunsResponse
+	42,  // 257: nbsandbox.v1.AdminService.AdminCancelRun:output_type -> nbsandbox.v1.AdminRun
+	47,  // 258: nbsandbox.v1.AdminService.AdminGetDrain:output_type -> nbsandbox.v1.DrainState
+	47,  // 259: nbsandbox.v1.AdminService.AdminSetDrain:output_type -> nbsandbox.v1.DrainState
+	52,  // 260: nbsandbox.v1.AdminService.AdminListAudit:output_type -> nbsandbox.v1.AdminListAuditResponse
+	140, // 261: nbsandbox.v1.AdminService.AdminListSessions:output_type -> nbsandbox.v1.ListSessionsResponse
+	134, // 262: nbsandbox.v1.AdminService.AdminEndSession:output_type -> nbsandbox.v1.Session
+	67,  // 263: nbsandbox.v1.AdminService.AdminPauseSchedule:output_type -> nbsandbox.v1.Schedule
+	58,  // 264: nbsandbox.v1.FunctionService.ListFunctions:output_type -> nbsandbox.v1.ListFunctionsResponse
+	53,  // 265: nbsandbox.v1.FunctionService.GetFunction:output_type -> nbsandbox.v1.Function
+	61,  // 266: nbsandbox.v1.FunctionService.DeleteFunction:output_type -> nbsandbox.v1.DeleteFunctionResponse
+	54,  // 267: nbsandbox.v1.FunctionService.PublishFunction:output_type -> nbsandbox.v1.FunctionVersion
+	54,  // 268: nbsandbox.v1.FunctionService.GetFunctionVersion:output_type -> nbsandbox.v1.FunctionVersion
+	55,  // 269: nbsandbox.v1.FunctionService.GetFunctionContract:output_type -> nbsandbox.v1.Contract
+	93,  // 270: nbsandbox.v1.FunctionService.InvokeFunction:output_type -> nbsandbox.v1.RunOrResult
+	131, // 271: nbsandbox.v1.FunctionService.InvokeFunctionStream:output_type -> nbsandbox.v1.ResultEvent
+	71,  // 272: nbsandbox.v1.ScheduleService.ListSchedules:output_type -> nbsandbox.v1.ListSchedulesResponse
+	67,  // 273: nbsandbox.v1.ScheduleService.CreateSchedule:output_type -> nbsandbox.v1.Schedule
+	67,  // 274: nbsandbox.v1.ScheduleService.GetSchedule:output_type -> nbsandbox.v1.Schedule
+	67,  // 275: nbsandbox.v1.ScheduleService.UpdateSchedule:output_type -> nbsandbox.v1.Schedule
+	76,  // 276: nbsandbox.v1.ScheduleService.DeleteSchedule:output_type -> nbsandbox.v1.DeleteScheduleResponse
+	67,  // 277: nbsandbox.v1.ScheduleService.PauseSchedule:output_type -> nbsandbox.v1.Schedule
+	67,  // 278: nbsandbox.v1.ScheduleService.ResumeSchedule:output_type -> nbsandbox.v1.Schedule
+	69,  // 279: nbsandbox.v1.ScheduleService.FireSchedule:output_type -> nbsandbox.v1.ScheduleFire
+	81,  // 280: nbsandbox.v1.ScheduleService.ListScheduleFires:output_type -> nbsandbox.v1.ListScheduleFiresResponse
+	94,  // 281: nbsandbox.v1.RunService.GetRuntime:output_type -> nbsandbox.v1.Runtime
+	109, // 282: nbsandbox.v1.RunService.GetCompletions:output_type -> nbsandbox.v1.Completions
+	100, // 283: nbsandbox.v1.RunService.ListWorkers:output_type -> nbsandbox.v1.ListWorkersResponse
+	82,  // 284: nbsandbox.v1.RunService.CreateRun:output_type -> nbsandbox.v1.Run
+	113, // 285: nbsandbox.v1.RunService.ListRuns:output_type -> nbsandbox.v1.ListRunsResponse
+	82,  // 286: nbsandbox.v1.RunService.GetRun:output_type -> nbsandbox.v1.Run
+	82,  // 287: nbsandbox.v1.RunService.CancelRun:output_type -> nbsandbox.v1.Run
+	93,  // 288: nbsandbox.v1.RunService.GetRunResult:output_type -> nbsandbox.v1.RunOrResult
+	118, // 289: nbsandbox.v1.RunService.DeleteRun:output_type -> nbsandbox.v1.DeleteRunResponse
+	24,  // 290: nbsandbox.v1.RunService.GetRunNotebook:output_type -> nbsandbox.v1.FileChunk
+	24,  // 291: nbsandbox.v1.RunService.GetRunHTML:output_type -> nbsandbox.v1.FileChunk
+	24,  // 292: nbsandbox.v1.RunService.GetRunLog:output_type -> nbsandbox.v1.FileChunk
+	103, // 293: nbsandbox.v1.RunService.GetRunUsage:output_type -> nbsandbox.v1.RunSamples
+	121, // 294: nbsandbox.v1.RunService.ListArtifacts:output_type -> nbsandbox.v1.ListArtifactsResponse
+	24,  // 295: nbsandbox.v1.RunService.GetArtifact:output_type -> nbsandbox.v1.FileChunk
+	17,  // 296: nbsandbox.v1.RunService.PromoteArtifact:output_type -> nbsandbox.v1.File
+	125, // 297: nbsandbox.v1.RunService.FollowRunLog:output_type -> nbsandbox.v1.LogEvent
+	131, // 298: nbsandbox.v1.RunService.FollowRunResult:output_type -> nbsandbox.v1.ResultEvent
+	133, // 299: nbsandbox.v1.RunService.FollowRunEvents:output_type -> nbsandbox.v1.RunEvent
+	133, // 300: nbsandbox.v1.RunService.FollowSpaceEvents:output_type -> nbsandbox.v1.RunEvent
+	134, // 301: nbsandbox.v1.SessionService.OpenSession:output_type -> nbsandbox.v1.Session
+	140, // 302: nbsandbox.v1.SessionService.ListSessions:output_type -> nbsandbox.v1.ListSessionsResponse
+	134, // 303: nbsandbox.v1.SessionService.GetSession:output_type -> nbsandbox.v1.Session
+	136, // 304: nbsandbox.v1.SessionService.GetSessionUsage:output_type -> nbsandbox.v1.SessionUsage
+	134, // 305: nbsandbox.v1.SessionService.EndSession:output_type -> nbsandbox.v1.Session
+	142, // 306: nbsandbox.v1.SessionService.InterruptSession:output_type -> nbsandbox.v1.SessionActionResponse
+	142, // 307: nbsandbox.v1.SessionService.ReplaceSessionCredential:output_type -> nbsandbox.v1.SessionActionResponse
+	142, // 308: nbsandbox.v1.SessionService.RestartSession:output_type -> nbsandbox.v1.SessionActionResponse
+	144, // 309: nbsandbox.v1.SessionService.SyncSession:output_type -> nbsandbox.v1.SyncSessionResponse
+	146, // 310: nbsandbox.v1.SessionService.SessionChannel:output_type -> nbsandbox.v1.SessionMessage
+	153, // 311: nbsandbox.v1.ConnectionService.CreateConnection:output_type -> nbsandbox.v1.Connection
+	158, // 312: nbsandbox.v1.ConnectionService.ListConnections:output_type -> nbsandbox.v1.ListConnectionsResponse
+	156, // 313: nbsandbox.v1.ConnectionService.ListDefinedConnections:output_type -> nbsandbox.v1.ListDefinedConnectionsResponse
+	153, // 314: nbsandbox.v1.ConnectionService.GetConnection:output_type -> nbsandbox.v1.Connection
+	153, // 315: nbsandbox.v1.ConnectionService.UpdateConnection:output_type -> nbsandbox.v1.Connection
+	162, // 316: nbsandbox.v1.ConnectionService.DeleteConnection:output_type -> nbsandbox.v1.DeleteConnectionResponse
+	168, // 317: nbsandbox.v1.ConnectionService.GetSpaceConnections:output_type -> nbsandbox.v1.SpaceConnections
+	168, // 318: nbsandbox.v1.ConnectionService.SetSpaceConnections:output_type -> nbsandbox.v1.SpaceConnections
+	172, // 319: nbsandbox.v1.ConnectionService.GetSpaceNames:output_type -> nbsandbox.v1.SpaceNames
+	172, // 320: nbsandbox.v1.ConnectionService.SetSpaceNames:output_type -> nbsandbox.v1.SpaceNames
+	235, // [235:321] is the sub-list for method output_type
+	149, // [149:235] is the sub-list for method input_type
+	149, // [149:149] is the sub-list for extension type_name
+	149, // [149:149] is the sub-list for extension extendee
+	0,   // [0:149] is the sub-list for field type_name
 }
 
 func init() { file_nbsandbox_v1_nbsandbox_proto_init() }
@@ -13230,6 +13279,8 @@ func file_nbsandbox_v1_nbsandbox_proto_init() {
 	if File_nbsandbox_v1_nbsandbox_proto != nil {
 		return
 	}
+	file_nbsandbox_v1_nbsandbox_proto_msgTypes[9].OneofWrappers = []any{}
+	file_nbsandbox_v1_nbsandbox_proto_msgTypes[14].OneofWrappers = []any{}
 	file_nbsandbox_v1_nbsandbox_proto_msgTypes[18].OneofWrappers = []any{
 		(*UploadFilesRequest_Target)(nil),
 		(*UploadFilesRequest_FileName)(nil),

@@ -105,7 +105,9 @@ paths:
         Idempotency-Key, a retry with the same key and body returns the
         space the first request created (`200`) instead of making another,
         for `runs.idempotency_window`; the same key with another body is
-        refused (`422`).
+        refused (`422`). With `expires_after`, nbsandbox deletes the space
+        once it has gone unused that long (docs/use/spaces-and-files.md#expiry);
+        without it, the space gets `spaces.default_expiry` (none by default).
       parameters:
         - { name: Idempotency-Key, in: header, required: false, schema: { type: string, maxLength: 255 } }
       requestBody:
@@ -127,6 +129,7 @@ paths:
                     properties:
                       principal: { type: string, maxLength: 256, description: A caller ID }
                       role: { type: string, enum: [read, write, owner] }
+                expires_after: { $ref: "#/components/schemas/ExpiresAfter" }
       responses:
         "200": { description: "The space this Idempotency-Key created", content: { application/json: { schema: { $ref: "#/components/schemas/Space" } } } }
         "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Space" } } } }
@@ -175,7 +178,11 @@ paths:
     patch:
       security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.spaces.write] }]
       tags: [spaces]
-      summary: Rename
+      summary: Rename, or change the expiry (owners)
+      description: |
+        Give `name`, `expires_after` or both. A new expiry counts from now;
+        `null` or `0` removes it (refused while `spaces.default_expiry` is
+        set).
       requestBody:
         required: true
         content:
@@ -183,11 +190,12 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [name]
+              minProperties: 1
               properties:
                 name: { type: string, maxLength: 100 }
+                expires_after: { $ref: "#/components/schemas/ExpiresAfter" }
       responses:
-        "200": { description: Renamed, content: { application/json: { schema: { $ref: "#/components/schemas/Space" } } } }
+        "200": { description: Changed, content: { application/json: { schema: { $ref: "#/components/schemas/Space" } } } }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
@@ -2550,6 +2558,19 @@ components:
         usage: { $ref: "#/components/schemas/Usage" }
         owner: { type: string, description: "Its creator's caller ID: whose quotas its files count toward" }
         role: { type: string, enum: [read, write, owner], description: "The caller's role in it (not in administrators' lists)" }
+        expires_after: { type: [string, "null"], description: "How long it may go unused before nbsandbox deletes it (\"72h\"); null: never" }
+        expires_at: { type: [string, "null"], format: date-time, description: "When it is deleted unless it is used before then; null: never" }
+    ExpiresAfter:
+      description: |
+        Delete the space once it has gone unused this long: a duration
+        ("72h", "90m", from 1h to `spaces.max_expiry`) or a number of
+        seconds; `"0"`, `0` or (when changing a space) `null` for never,
+        only while `spaces.default_expiry` is off. Use: a run or function
+        call, a session opening or ending, a file change, a publish.
+      oneOf:
+        - { type: string, example: "72h" }
+        - { type: integer, minimum: 0 }
+        - { type: "null" }
     Member:
       type: object
       required: [principal, role]

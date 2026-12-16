@@ -59,6 +59,10 @@ message Space {
   Usage usage = 5;
   string owner = 6; // its creator and account
   string role = 7;  // the caller's role in it: read, write or owner
+  // How long it may go unused before it is deleted ("72h"), and when that
+  // is now: "" and unset when it never expires.
+  string expires_after = 8;
+  google.protobuf.Timestamp expires_at = 9;
 }
 
 message Member {
@@ -104,6 +108,10 @@ message CreateSpaceRequest {
   // A retried creation with the same key and request returns the space the
   // first one made (within runs.idempotency_window).
   string idempotency_key = 3;
+  // Delete the space once it has gone unused this long: a duration such as
+  // "72h" (1h to spaces.max_expiry), or "0" for never (only while
+  // spaces.default_expiry is off). Unset: spaces.default_expiry.
+  optional string expires_after = 4;
 }
 message Grant {
   string principal = 1; // a caller ID
@@ -119,9 +127,13 @@ message ListSpacesResponse {
   string next_cursor = 2;
 }
 message GetSpaceRequest { string space_id = 1; }
+// Changes the name, the expiry, or both (owners); unset fields stay.
 message UpdateSpaceRequest {
   string space_id = 1;
-  string name = 2;
+  optional string name = 2;
+  // A new expiry, counted from now; "0" removes it (only while
+  // spaces.default_expiry is off).
+  optional string expires_after = 3;
 }
 message DeleteSpaceRequest { string space_id = 1; }
 message DeleteSpaceResponse {}

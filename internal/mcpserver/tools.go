@@ -26,7 +26,8 @@ type spaceInput struct {
 }
 
 type createSpaceInput struct {
-	Name string `json:"name" jsonschema:"a name for the space"`
+	Name         string `json:"name" jsonschema:"a name for the space"`
+	ExpiresAfter string `json:"expires_after,omitempty" jsonschema:"delete the space once it has gone unused this long, e.g. 24h or 72h (1h at least); 0 for never; default: the server's (usually never)"`
 }
 
 type writeFileInput struct {
@@ -109,16 +110,31 @@ func (t *tools) register(s *mcp.Server) {
 		})
 
 	mcp.AddTool(s, &mcp.Tool{Name: "list_spaces", Annotations: readOnly("List spaces"),
-		Description: "The caller's spaces and those shared with them, each with the caller's role (read, write or owner) and its creator (owner): each holds files (notebooks, data) and the runs made from them."},
+		Description: "The caller's spaces and those shared with them, each with the caller's role (read, write or owner) and its creator (owner): each holds files (notebooks, data) and the runs made from them. " +
+			"A space with expires_after is deleted at expires_at unless it is used before then."},
 		func(ctx context.Context, req *mcp.CallToolRequest, _ noInput) (*mcp.CallToolResult, any, error) {
 			v, _, err := t.call(ctx, req, "GET", "/v1/spaces", nil, http.StatusOK)
 			return nil, v, err
 		})
 
 	mcp.AddTool(s, &mcp.Tool{Name: "create_space", Annotations: changes("Create a space", false),
-		Description: "Create a new, empty space and return it (its id is what the other tools take as space_id)."},
+		Description: "Create a new, empty space and return it (its id is what the other tools take as space_id). " +
+			"With expires_after, nbsandbox deletes the space once it has gone unused that long (runs, sessions and file changes are use): " +
+			"for a space that belongs to one conversation or task."},
 		func(ctx context.Context, req *mcp.CallToolRequest, in createSpaceInput) (*mcp.CallToolResult, any, error) {
-			v, _, err := t.call(ctx, req, "POST", "/v1/spaces", map[string]string{"name": in.Name}, http.StatusCreated)
+			body := map[string]string{"name": in.Name}
+			if in.ExpiresAfter != "" {
+				body["expires_after"] = in.ExpiresAfter
+			}
+			v, _, err := t.call(ctx, req, "POST", "/v1/spaces", body, http.StatusCreated)
+			return nil, v, err
+		})
+
+	mcp.AddTool(s, &mcp.Tool{Name: "delete_space", Annotations: changes("Delete a space", true),
+		Description: "Delete a space with all its files, runs, functions and schedules, for good (owners only). " +
+			"Refused while a run is queued or running in it; open sessions in it are ended."},
+		func(ctx context.Context, req *mcp.CallToolRequest, in spaceInput) (*mcp.CallToolResult, any, error) {
+			v, _, err := t.call(ctx, req, "DELETE", "/v1/spaces/"+seg(in.SpaceID), nil, http.StatusNoContent)
 			return nil, v, err
 		})
 

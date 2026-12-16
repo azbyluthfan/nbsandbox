@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -24,6 +25,9 @@ import (
 func toSpace(sp spaces.Space, withUsage bool) *pb.Space {
 	out := &pb.Space{Id: sp.ID, Name: sp.Name, Owner: sp.Owner, Role: string(sp.Role),
 		CreatedAt: timestamppb.New(sp.CreatedAt), UpdatedAt: timestamppb.New(sp.UpdatedAt)}
+	if sp.ExpiresAfter > 0 {
+		out.ExpiresAfter, out.ExpiresAt = spaces.FormatExpiry(sp.ExpiresAfter), timestamppb.New(sp.ExpiresAt)
+	}
 	if withUsage {
 		out.Usage = &pb.Usage{BytesUsed: sp.Usage.BytesUsed, QuotaBytes: sp.Usage.QuotaBytes, FileCount: sp.Usage.FileCount,
 			RunCount: int32(sp.Usage.RunCount)} //nolint:gosec // a count of runs
@@ -58,13 +62,17 @@ func (s *server) CreateSpace(ctx context.Context, req *connect.Request[pb.Create
 	for _, m := range req.Msg.Members {
 		grants = append(grants, spaces.Grant{Principal: m.Principal, Role: spaces.Role(m.Role)})
 	}
+	expiry, err := expiryOf(req.Msg.ExpiresAfter)
+	if err != nil {
+		return nil, s.toErr(err)
+	}
 	sp, replay, err := s.d.Spaces.CreateWith(ctx, owner(ctx), spaces.CreateRequest{
-		Name: req.Msg.Name, Members: grants, IdempotencyKey: req.Msg.IdempotencyKey})
+		Name: req.Msg.Name, Members: grants, IdempotencyKey: req.Msg.IdempotencyKey, ExpiresAfter: expiry})
 	if err != nil {
 		return nil, s.toErr(err)
 	}
 	audit.SetSpace(ctx, sp.ID)
-	audit.SetDetail(ctx, api.CreateDetail(sp.Name, grants, replay))
+	audit.SetDetail(ctx, api.CreateDetail(sp, grants, replay))
 	return connect.NewResponse(toSpace(sp, true)), nil
 }
 
@@ -99,11 +107,33 @@ func (s *server) UpdateSpace(ctx context.Context, req *connect.Request[pb.Update
 	if err := validIDs(req.Msg.SpaceId); err != nil {
 		return nil, err
 	}
-	sp, err := s.d.Spaces.Rename(ctx, owner(ctx), req.Msg.SpaceId, req.Msg.Name)
+	expiry, err := expiryOf(req.Msg.ExpiresAfter)
 	if err != nil {
 		return nil, s.toErr(err)
 	}
+	if req.Msg.Name == nil && expiry == nil {
+		return nil, invalid("give name, expires_after or both")
+	}
+	sp, err := s.d.Spaces.Update(ctx, owner(ctx), req.Msg.SpaceId, spaces.UpdateRequest{Name: req.Msg.Name, ExpiresAfter: expiry})
+	if err != nil {
+		return nil, s.toErr(err)
+	}
+	audit.SetDetail(ctx, api.UpdateDetail(req.Msg.Name, expiry))
 	return connect.NewResponse(toSpace(sp, true)), nil
+}
+
+// expiryOf reads an optional expires_after: nil when unset; "" or "0" is
+// none.
+func expiryOf(v *string) (*time.Duration, error) {
+	if v == nil {
+		return nil, nil
+	}
+	if *v == "" {
+		var none time.Duration
+		return &none, nil
+	}
+	d, err := spaces.ParseExpiry(*v)
+	return &d, err
 }
 
 func (s *server) DeleteSpace(ctx context.Context, req *connect.Request[pb.DeleteSpaceRequest]) (*connect.Response[pb.DeleteSpaceResponse], error) {
