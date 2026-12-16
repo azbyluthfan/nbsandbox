@@ -43,7 +43,7 @@ func (s *server) sessionErr(err error) error {
 	case errors.Is(err, sessions.ErrLimit), errors.Is(err, sessions.ErrEnded), errors.Is(err, sessions.ErrCredentialsFixed):
 		return connect.NewError(connect.CodeFailedPrecondition, err)
 	case errors.Is(err, sessions.ErrDraining), errors.Is(err, sessions.ErrUnavailable), errors.Is(err, sessions.ErrNotHere):
-		return connect.NewError(connect.CodeUnavailable, err)
+		return retryAfter(connect.NewError(connect.CodeUnavailable, err), 30) // as REST
 	}
 	return s.toErr(err)
 }

@@ -50,6 +50,7 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 - **A space's open sessions didn't say whose they were:** an owner's `GET …/sessions` listed every member's sessions without `owner`, which the list of ended sessions has. Both lists now carry it; gRPC `ListSessions` the same.
 - **The web editor could join another member's session:** opening a notebook in a shared space, an owner's editor joined the first open session of it, which could be another member's, and then failed (`404`). It joins only the caller's own ([use/sessions.md](docs/use/sessions.md)).
 - **Creating a space didn't return its `owner` and `role`,** which a retry with the same `Idempotency-Key` returned: the first answer now has them too (HTTP and gRPC `CreateSpace`).
+- **gRPC errors had no `retry-after` where REST sends `Retry-After`:** a run limit (`RESOURCE_EXHAUSTED`, 10 s), Docker unavailable (`UNAVAILABLE`, 10 s), sessions unavailable (`UNAVAILABLE`, 30 s) and a package set still building (`FAILED_PRECONDITION`, 30 s) now carry it in the metadata ([api/grpc.md](docs/api/grpc.md)).
 
 ### Not yet
 
