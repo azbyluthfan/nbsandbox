@@ -186,7 +186,7 @@ connections:
   fetcherImage: ghcr.io/azbyluthfan/nbsandbox-fetcher:0.6.0
   # Each reading run's fetcher Pod, beside its run Pod: reserved like a
   # run's (requests = limits). DuckDB spills past three quarters of it.
-  fetcherMemory: 1GiB
+  fetcherMemory: 512MiB
   fetcherCpus: 1
   # Where DuckDB spills past 3/4 of fetcherMemory: an emptyDir on the node's
   # disk, the fetcher Pod's own, with an ephemeral-storage request and limit

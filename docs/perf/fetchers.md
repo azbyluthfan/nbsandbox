@@ -45,7 +45,7 @@ Throughput follows the CPU limit (TLS and the copy are the fetcher's work); memo
 - **Before (2026-12-12),** the fetcher spilled into its `/tmp`, a tmpfs counted toward the same limit: the same query filled 512 MiB and took 2.4 times as long, and was killed at 384 and 256 MiB.
 - **A query that would spill more than `connections.fetcher_spill`** fails with DuckDB's error naming `max_temp_directory_size`, rather than filling the disk.
 
-The default stays 1 GiB. With the spill on disk, 512 MiB, or 384 MiB where queries are mostly streams, filters and joins, serve the same workloads, a little slower when a query spills.
+The default is 512 MiB (it was 1 GiB until 0.7.0): with the spill on disk every workload above completes there, and the large GROUP BY was no slower. 384 MiB serves streams, filters and joins too, a little slower when a query spills; raise it for joins or aggregations over more data than these.
 
 ---
 
