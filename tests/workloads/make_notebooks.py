@@ -141,6 +141,115 @@ NOTEBOOKS = {
         new_code_cell("print('about to crash', flush=True)"),
         new_code_cell("import ctypes\nctypes.string_at(0)"),
     ],
+    # The document libraries in the runner image: a deck, a Word document,
+    # two workbooks, a PDF and two charts as artifacts; the PDF read back.
+    "documents.ipynb": [
+        params_cell("title = 'Quarterly report'"),
+        new_code_cell("""\
+import os, pandas as pd
+import matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+out = os.environ['NBSANDBOX_OUTPUT_DIR']
+df = pd.DataFrame({'month': ['Jan', 'Feb', 'Mar', 'Apr'], 'revenue': [120, 135, 128, 160], 'units': [12, 14, 13, 17]})
+
+fig, ax = plt.subplots(figsize=(6, 3.5))
+ax.bar(df['month'], df['revenue'])
+ax.set_title('Revenue per month – café sales')
+chart = os.path.join(out, 'chart.png')
+fig.savefig(chart, dpi=120, bbox_inches='tight')
+plt.close(fig)
+
+sns.set_theme(style='whitegrid')
+ax = sns.barplot(data=df, x='month', y='units')
+ax.set_title('Units per month')
+ax.figure.savefig(os.path.join(out, 'seaborn.png'), dpi=120, bbox_inches='tight')
+plt.close(ax.figure)"""),
+        new_code_cell("""\
+from pptx import Presentation
+from pptx.util import Inches
+
+prs = Presentation()
+slide = prs.slides.add_slide(prs.slide_layouts[0])  # title slide
+slide.shapes.title.text = title
+slide.placeholders[1].text = 'Built in an nbsandbox run'
+slide = prs.slides.add_slide(prs.slide_layouts[5])  # title only
+slide.shapes.title.text = 'Revenue'
+slide.shapes.add_picture(chart, Inches(1), Inches(1.5), width=Inches(8))
+prs.save(os.path.join(out, 'deck.pptx'))"""),
+        new_code_cell("""\
+from docx import Document
+
+doc = Document()
+doc.add_heading(title, level=1)
+doc.add_paragraph('Revenue grew in April.')
+table = doc.add_table(rows=1, cols=len(df.columns))
+table.style = 'Table Grid'
+for cell, name in zip(table.rows[0].cells, df.columns):
+    cell.text = name
+for row in df.itertuples(index=False):
+    for cell, value in zip(table.add_row().cells, row):
+        cell.text = str(value)
+doc.save(os.path.join(out, 'report.docx'))"""),
+        new_code_cell("""\
+from openpyxl import Workbook
+import xlsxwriter
+
+wb = Workbook()
+ws = wb.active
+ws.title = 'Sales'
+ws.append(list(df.columns))
+for row in df.itertuples(index=False):
+    ws.append(list(row))
+ws['A6'], ws['B6'] = 'Total', '=SUM(B2:B5)'
+wb.save(os.path.join(out, 'workbook.xlsx'))
+
+wb = xlsxwriter.Workbook(os.path.join(out, 'chart.xlsx'))
+ws = wb.add_worksheet('Sales')
+ws.write_row(0, 0, list(df.columns))
+for i, row in enumerate(df.itertuples(index=False), start=1):
+    ws.write_row(i, 0, list(row))
+column = wb.add_chart({'type': 'column'})
+column.add_series({'name': 'revenue', 'categories': ['Sales', 1, 0, 4, 0], 'values': ['Sales', 1, 1, 4, 1]})
+ws.insert_chart('E2', column)
+wb.close()"""),
+        new_code_cell("""\
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.lib.units import cm
+from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer, Table
+
+styles = getSampleStyleSheet()
+pdf = os.path.join(out, 'report.pdf')
+SimpleDocTemplate(pdf, pagesize=A4).build([
+    Paragraph(title, styles['Title']),
+    Paragraph('Revenue grew in April – café sales, Rp 1.000.', styles['Normal']),
+    Spacer(1, 0.5 * cm),
+    Table([list(df.columns)] + df.astype(str).values.tolist()),
+    Image(chart, width=15 * cm, height=8.75 * cm),
+])"""),
+        new_code_cell("""\
+import nbsandbox
+from docx import Document
+from openpyxl import load_workbook
+from pptx import Presentation
+from pypdf import PdfReader
+
+text = PdfReader(pdf).pages[0].extract_text()
+assert title in text and 'café' in text, text
+files = sorted(os.listdir(out))
+print('artifacts:', files)
+nbsandbox.output({
+    'files': files,
+    'slides': len(Presentation(os.path.join(out, 'deck.pptx')).slides),
+    'docx_tables': len(Document(os.path.join(out, 'report.docx')).tables),
+    'xlsx_total': load_workbook(os.path.join(out, 'workbook.xlsx'))['Sales']['B6'].value,
+    'pdf_pages': len(PdfReader(pdf).pages),
+    'pdf_title': title in text,
+})"""),
+    ],
 }
 
 

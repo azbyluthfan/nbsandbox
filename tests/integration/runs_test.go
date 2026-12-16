@@ -44,6 +44,47 @@ func TestParametersCSVArtifact(t *testing.T) {
 	}
 }
 
+// The runner image's document libraries: a run builds a deck, a Word
+// document, two workbooks, a PDF and two charts as artifacts.
+func TestDocumentArtifacts(t *testing.T) {
+	sp := space(t, "alice")
+	upload(t, "alice", sp, "", map[string]string{"documents.ipynb": ""})
+	run := startRun(t, "alice", sp, "documents.ipynb", map[string]any{"title": "Board pack"})
+	res := runResult(t, "alice", sp, run.ID)
+	var out struct {
+		Files      []string `json:"files"`
+		Slides     int      `json:"slides"`
+		DocxTables int      `json:"docx_tables"`
+		PDFPages   int      `json:"pdf_pages"`
+		PDFTitle   bool     `json:"pdf_title"`
+	}
+	_ = json.Unmarshal(res.Output, &out)
+	var arts struct{ Items []struct{ Path string } }
+	call(t, "GET", "/v1/spaces/"+sp+"/runs/"+run.ID+"/artifacts", "alice", nil, nil).json(t, &arts)
+	listed := map[string]bool{}
+	for _, a := range arts.Items {
+		listed[a.Path] = true
+	}
+	want := []string{"chart.png", "chart.xlsx", "deck.pptx", "report.docx", "report.pdf", "seaborn.png", "workbook.xlsx"}
+	missing := []string{}
+	for _, f := range want {
+		if !listed[f] {
+			missing = append(missing, f)
+		}
+	}
+	// Office files are zip archives; a PDF starts with its header.
+	base := "/v1/spaces/" + sp + "/runs/" + run.ID + "/artifacts/"
+	pptx := call(t, "GET", base+"deck.pptx", "alice", nil, nil)
+	pdf := call(t, "GET", base+"report.pdf", "alice", nil, nil)
+	ok := res.Status == "succeeded" && len(missing) == 0 && out.Slides == 2 && out.DocxTables == 1 && out.PDFPages == 1 && out.PDFTitle &&
+		pptx.Code == http.StatusOK && strings.HasPrefix(string(pptx.Body), "PK") && pdf.Code == http.StatusOK && strings.HasPrefix(string(pdf.Body), "%PDF-")
+	finding(t, "document-artifacts", "build a deck, a Word document, workbooks and a PDF in a run", "succeeded; every file an artifact, readable",
+		fmt.Sprintf("%s; missing %v; output %s", res.Status, missing, res.Output), ok)
+	if !ok {
+		t.Fatalf("run %+v\nlog:\n%s", res, call(t, "GET", "/v1/spaces/"+sp+"/runs/"+run.ID+"/log", "alice", nil, nil).Body)
+	}
+}
+
 // /v1/runtime matches the running image.
 func TestRuntime(t *testing.T) {
 	var info struct {
