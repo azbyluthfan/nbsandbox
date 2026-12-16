@@ -8,6 +8,7 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 
 - **Workers on Docker with sizes may start fewer large runs at once.** A worker now counts its runs' memory, by default `runs.concurrency` runs of the default size (and at least the largest size). If you sized hosts for `runs.concurrency` runs of the largest size, set `runs.worker_memory` to that to keep the old behaviour. Without sizes, and on Kubernetes, nothing changes.
 - **The fetcher image has DuckDB's `azure` extension.** Use this release's fetcher image; an older one skips Azure Blob connections, and queries of them fail.
+- **On Kubernetes, SQL fetcher Pods reserve ephemeral storage:** `connections.fetcherSpill` (4 GiB) plus an eighth and 64 MiB, about 4.6 GiB each. Nodes of the runs namespace need that much allocatable ephemeral storage per reading run, or fetchers stay pending; lower `fetcherSpill`, or set it to `"0"` for the old spill to memory. Use this release's fetcher image: an older one spills to `/tmp` (memory) as before. On Docker each fetcher's spill is a volume on the host's disk, bounded only by DuckDB: leave room for it.
 - **Azure Blob connections need a secret** now, unless their new `auth` is `none` (a public container), and their `account` and `container` must be Azure names. One made before that isn't is refused when a run reads it, saying why; change it to fix it.
 
 ### Added
@@ -17,6 +18,7 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 ### Changed
 
 - **A worker on Docker starts runs by their memory:** `runs.worker_memory` (`NBSANDBOX_RUN_WORKER_MEMORY`) is the memory a worker's runs have together, each counted at its size's limit; a run starts when its size fits, and `runs.concurrency` still bounds the number. Runs start in queue order, so a large run is never passed over by smaller ones behind it. Sessions and fetchers aren't counted ([operate/capacity.md](docs/operate/capacity.md#run-sizes)).
+- **A SQL fetcher spills to disk, not memory:** past three quarters of `connections.fetcher_memory`, DuckDB spills to a folder of the fetcher's own on disk (Docker: an anonymous volume, removed with the fetcher; Kubernetes: an emptyDir with a size limit and ephemeral storage to match), up to the new `connections.fetcher_spill` (4 GiB; `0` keeps the spill in `/tmp`, in memory). Before, it spilled into the fetcher's `/tmp`, a tmpfs counted toward the same limit, so a query needing more than the limit was killed; now it slows down, and one that would spill more than `fetcher_spill` fails saying so ([perf/fetchers.md](docs/perf/fetchers.md#a-fetcher-that-serves-sql)).
 
 ### Not yet
 
