@@ -21,6 +21,7 @@ import (
 	"github.com/azbyluthfan/nbsandbox/internal/connections"
 	"github.com/azbyluthfan/nbsandbox/internal/obs"
 	"github.com/azbyluthfan/nbsandbox/internal/runs"
+	"github.com/azbyluthfan/nbsandbox/internal/schedules"
 	"github.com/azbyluthfan/nbsandbox/internal/sessions"
 	"github.com/azbyluthfan/nbsandbox/internal/spaces"
 )
@@ -50,6 +51,8 @@ type Deps struct {
 	Sessions *sessions.Manager
 	// Connections are users' data sources (nil: turned off).
 	Connections *connections.Service
+	// Schedules start runs at set times (nil: none on this server).
+	Schedules *schedules.Service
 	// Runtime describes the runner image and limits (GET /v1/runtime).
 	Runtime func() (RuntimeInfo, error)
 	// Workers lists the workers (GET /v1/workers; nil: none).
@@ -108,6 +111,9 @@ func wrapRoute(rt Route, d Deps) http.Handler {
 	if rt.ConnectionScoped {
 		h = requireValidConnectionID(h)
 	}
+	if rt.ScheduleScoped {
+		h = requireValidScheduleID(h)
+	}
 	if rt.SpaceScoped || rt.AnySpace {
 		h = requireValidSpaceID(h)
 	}
@@ -141,6 +147,8 @@ func pathTarget(r *http.Request) string {
 		return r.PathValue("session_id")
 	case r.PathValue("connection_id") != "":
 		return r.PathValue("connection_id")
+	case r.PathValue("schedule_id") != "":
+		return r.PathValue("schedule_id")
 	case run != "" && p != "":
 		return run + "/" + p
 	case run != "":

@@ -136,6 +136,14 @@ func (s *server) ListRuns(ctx context.Context, req *connect.Request[pb.ListRunsR
 		return nil, err
 	}
 	f := runs.ListFilter{Status: m.Status, Owner: m.Owner}
+	if m.Schedule != "" {
+		if err := s.schedulesOn(); err != nil {
+			return nil, err
+		}
+		if f.ScheduleID, err = s.d.Schedules.ScheduleID(ctx, owner(ctx), m.SpaceId, m.Schedule); err != nil {
+			return nil, s.schedErr(err)
+		}
+	}
 	for _, t := range []struct {
 		ts  *timestamppb.Timestamp
 		dst **time.Time

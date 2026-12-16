@@ -101,6 +101,10 @@ func TestUIAuthorizationMatrix(t *testing.T) {
 	if rec := e.req("POST", "/v1/spaces/"+sp.ID+"/functions/fn/versions", "alice", strings.NewReader(`{"notebook":"nb.ipynb"}`), "application/json"); rec.Code != http.StatusCreated {
 		t.Fatalf("publish: %d %s", rec.Code, rec.Body)
 	}
+	if rec := e.req("POST", "/v1/spaces/"+sp.ID+"/schedules", "alice",
+		strings.NewReader(`{"name":"fn","notebook":"nb.ipynb","cron":"0 8 * * *"}`), "application/json"); rec.Code != http.StatusCreated {
+		t.Fatalf("schedule: %d %s", rec.Code, rec.Body)
+	}
 	session := e.openSession(t, sp.ID)
 	n := 0
 	for _, rt := range Routes(e.deps) {
