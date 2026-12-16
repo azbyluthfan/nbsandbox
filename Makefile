@@ -483,7 +483,8 @@ test-backend: ## Backend conformance suite against the local Docker daemon
 # baseline it is compared with.
 SOAK_DURATION ?= 45m
 SOAK_ENV := NBSANDBOX_SHUTDOWN_GRACE=5s NBSANDBOX_RUN_TIMEOUT=60s NBSANDBOX_RUN_CONCURRENCY=4 NBSANDBOX_SESSIONS_PER_USER=0 \
-	NBSANDBOX_RUN_RETENTION=10m NBSANDBOX_EVENT_RETENTION=10m NBSANDBOX_IDEMPOTENCY_WINDOW=10m NBSANDBOX_CLEANUP_EVERY=2m
+	NBSANDBOX_RUN_RETENTION=10m NBSANDBOX_EVENT_RETENTION=10m NBSANDBOX_IDEMPOTENCY_WINDOW=10m NBSANDBOX_CLEANUP_EVERY=2m \
+	NBSANDBOX_SCHEDULES_MIN_INTERVAL=1m
 
 .PHONY: soak
 soak: dev-data ## Soak test (default 45m): leaks judged on trends, cleanup timers shortened (restarts the stack)
@@ -518,19 +519,27 @@ test-integration: dev-data ## Integration tests against the dev stack (Docker ne
 	NBSANDBOX_SHUTDOWN_GRACE=5s NBSANDBOX_RUN_TIMEOUT=60s $(GO) test -tags integration -count=1 -timeout 30m $(TESTFLAGS) ./tests/integration/
 
 # Schedules end to end: every minute allowed (schedules.min_interval 1m) and
-# a 2 s poll, so a fire comes within seconds of its minute. Slow (each test
-# waits for minute boundaries): about 10 minutes. The stack goes back to its
-# defaults afterwards.
-SCHEDULES_ENV := NBSANDBOX_SCHEDULES_MIN_INTERVAL=1m NBSANDBOX_SCHEDULES_POLL=2s
+# a 2 s poll, so a fire comes within seconds of its minute; a run time limit
+# over the slow run's 100 s. Slow (each test waits for minute boundaries):
+# about 15 minutes. The stack goes back to its defaults afterwards.
+SCHEDULES_ENV := NBSANDBOX_SCHEDULES_MIN_INTERVAL=1m NBSANDBOX_SCHEDULES_POLL=2s NBSANDBOX_SHUTDOWN_GRACE=5s NBSANDBOX_RUN_TIMEOUT=150s
 
-.PHONY: test-schedules
-test-schedules: dev-data ## Scheduled runs end to end against the dev stack (about 10 minutes; restarts the stack)
+.PHONY: test-schedules test-cluster-schedules
+test-schedules: dev-data ## Scheduled runs end to end against the dev stack (about 15 minutes; restarts the stack)
 	@$(STOP_KIND)
 	-@$(CLUSTER) stop >/dev/null 2>&1
-	$(SCHEDULES_ENV) NBSANDBOX_SHUTDOWN_GRACE=5s NBSANDBOX_RUN_TIMEOUT=60s NBSANDBOX_SESSIONS_PER_USER=0 $(COMPOSE) up -d --build
-	$(SCHEDULES_ENV) NBSANDBOX_TEST_SCHEDULES=1 NBSANDBOX_SHUTDOWN_GRACE=5s NBSANDBOX_RUN_TIMEOUT=60s \
-		$(GO) test -tags integration -count=1 -timeout 30m -run '^TestSchedules' $(TESTFLAGS) ./tests/integration/; \
-		status=$$?; $(COMPOSE) up -d; exit $$status
+	$(SCHEDULES_ENV) NBSANDBOX_SESSIONS_PER_USER=0 $(COMPOSE) up -d --build --force-recreate nbsandboxd
+	$(SCHEDULES_ENV) NBSANDBOX_TEST_SCHEDULES=1 $(GO) test -tags integration -count=1 -timeout 40m -run '^TestSchedules' $(TESTFLAGS) ./tests/integration/; \
+		status=$$?; $(COMPOSE) up -d --force-recreate nbsandboxd; exit $$status
+
+# The same through the cluster stack: two API processes fire the schedules,
+# and each fire time must still have exactly one fire.
+test-cluster-schedules: cluster-data ## Scheduled runs through the cluster stack: two API nodes, one fire each time (stops the dev stack)
+	$(COMPOSE) stop
+	@$(STOP_KIND)
+	$(CLUSTER_TEST_ENV) $(SCHEDULES_ENV) $(CLUSTER) up -d --build --force-recreate
+	$(CLUSTER_TEST_ENV) $(SCHEDULES_ENV) NBSANDBOX_TEST_SCHEDULES=1 $(GO) test -tags integration -count=1 -timeout 40m \
+		-run '^TestSchedules' $(TESTFLAGS) ./tests/integration/
 
 .PHONY: test-connections
 test-connections: dev-data fetcher-image ## Reading external data, end to end: the dev stack with connections on, sources on the gateway's network
