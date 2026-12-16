@@ -81,7 +81,7 @@ nbsandbox.output({"n": n, "seconds": time.monotonic() - t0})`)})
 		run := startRun(t, "alice", sp, nb, nil)
 		name := "nbsandbox-fetch-" + run.ID
 		var mu sync.Mutex
-		peak, samples := 0.0, 0
+		peak, spill, samples := 0.0, 0.0, 0
 		stop := make(chan struct{})
 		done := make(chan struct{})
 		go func() {
@@ -103,6 +103,16 @@ nbsandbox.output({"n": n, "seconds": time.monotonic() - t0})`)})
 					peak, samples = max(peak, b/(1<<20)), samples+1
 					mu.Unlock()
 				}
+				// What DuckDB spilled to disk (connections.fetcher_spill).
+				if out, err := runDocker("exec", name, "du", "-sk", "/spill"); err == nil {
+					if f := strings.Fields(out); len(f) > 0 {
+						if kb, err := strconv.ParseFloat(f[0], 64); err == nil {
+							mu.Lock()
+							spill = max(spill, kb/1024)
+							mu.Unlock()
+						}
+					}
+				}
 			}
 		}()
 		res := runResult(t, "alice", sp, run.ID)
@@ -121,6 +131,6 @@ nbsandbox.output({"n": n, "seconds": time.monotonic() - t0})`)})
 			}
 			got = fmt.Sprintf("%s (n %d, want %d): %.300s", res.Status, out.N, want[i], msg)
 		}
-		t.Logf("FETCHER_SQL_PERF: %s → %s; fetcher peak %.0f MiB (%d samples)", w.name, got, peak, samples)
+		t.Logf("FETCHER_SQL_PERF: %s → %s; fetcher peak %.0f MiB, spill peak %.0f MiB (%d samples)", w.name, got, peak, spill, samples)
 	}
 }
