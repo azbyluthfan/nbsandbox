@@ -27,7 +27,7 @@ ui:
              nbsandbox.runs, nbsandbox.sessions, nbsandbox.functions.invoke, nbsandbox.functions.publish, nbsandbox.connections]
 ```
 
-- **The access token decides who the user is.** It is checked by the same rules as an API token (issuer, audience, caller ID, scopes, and introspection when it is on). A sign-in without `nbsandbox.read` is refused; other missing scopes give `403` on what they cover.
+- **The access token decides who the user is.** It is checked by the same rules as an API token (issuer, audience, caller ID, scopes, and introspection when it is on). A sign-in without `nbsandbox.read` is refused; other missing scopes give `403` on what they cover. `nbsandbox.schedules` isn't in the default list, so identity providers without it don't refuse the sign-in: add it to `ui.oidc.scopes` (and to the client at the provider) for users to create and manage schedules in the UI; without it they see them only.
 - **Sessions:** kept in PostgreSQL (any API replica serves them) and ended after `idle` or `max`. The access token is refreshed before it expires; when the provider refuses (the user signed out there, or was disabled), the session ends. With introspection on, a revoked token ends the session within its cache time.
 - **Sign out** ends the session and then the provider's own session (RP-initiated logout), if the provider has an `end_session_endpoint`.
 - **Changes need the UI's own pages:** requests that change something must carry the UI's header and, if they say, the UI's origin. A page on another site can do neither, so the cookie can't be used against the user (CSRF). `/v1` never accepts the cookie: it takes only bearer tokens and basic auth.

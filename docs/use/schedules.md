@@ -80,6 +80,14 @@ To create a schedule you need the role its target needs (`write` for a notebook,
 
 An owner who isn't the creator can stop a schedule but not make it run something else, because its runs act as someone else. To take a schedule over, delete it and create your own. When a member leaves the space, their schedules pause at their next fire. An administrator can pause any schedule, for example when someone leaves the organisation (`POST /v1/admin/schedules/{id}/pause`).
 
+## In the web UI
+
+A space's page has a **Schedules** section: each schedule with its target, whether it is on, its next fire in your local time, and how its last fire went. **New schedule** creates one: a name, a notebook or a function (a pinned version, or the latest), a cron expression (or one of the common ones), a time zone (yours by default), parameters as JSON, and an environment. The size isn't offered there yet: set it through the API.
+
+A schedule's page shows its next five fire times, in its time zone and in yours, and its recent fires with their outcome, reason and run (a fire's row opens its run). The buttons are the ones you may use: **Fire now**, **Change** and **Resume** for its creator; **Pause** and **Delete** for its creator or an owner of the space. A run a schedule started says so on its page, with the fire time.
+
+Signed in through an identity provider, creating and managing schedules needs `nbsandbox.schedules` in the UI's scopes ([web UI sign-in](../auth/web-ui-sign-in.md)).
+
 ## Examples
 
 ```bash
