@@ -2824,7 +2824,7 @@ components:
             fault: { type: string, enum: [notebook, caller, platform] }
             retryable: { type: boolean }
             message: { type: string }
-            cell_index: { type: integer, description: 0-based, in the user's notebook }
+            cell_index: { type: integer, description: "0-based, in the user's notebook; absent for a Python script (the message names its line)" }
             execution_count: { type: integer }
             exception_type: { type: string }
             exception_message: { type: string }
@@ -2902,8 +2902,8 @@ components:
         error:
           type: object
           properties:
-            cell_index: { type: integer, description: 0-based, in the user's notebook }
-            execution_count: { type: integer }
+            cell_index: { type: [integer, "null"], description: "0-based, in the user's notebook; null for a Python script (the run's message names its line)" }
+            execution_count: { type: [integer, "null"] }
             exception_type: { type: string }
             exception_message: { type: string }
         rendered: { type: boolean }
