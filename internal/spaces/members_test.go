@@ -18,6 +18,9 @@ func TestRoles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if sp.Owner != "alice" || sp.Role != RoleOwner { // as Get says, and an idempotent retry
+		t.Fatalf("created: owner %q, role %q", sp.Owner, sp.Role)
+	}
 	write := func(who, p string) error {
 		_, err := e.svc.WriteFile(ctx, who, sp.ID, WriteRequest{Path: p, Body: strings.NewReader("x"), IfNoneMatch: true})
 		return err

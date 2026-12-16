@@ -14,7 +14,8 @@ A **space** holds a notebook and the files it reads. Runs see the space's files 
 nb -H 'Content-Type: application/json' -d '{"name": "forecast"}' "$NBSANDBOX_URL/v1/spaces"
 ```
 ```json
-{"id": "6f1c…", "name": "forecast", "owner": "alice", "role": "owner", "created_at": "2026-11-07T08:00:00Z", "updated_at": "2026-11-07T08:00:00Z"}
+{"id": "6f1c…", "name": "forecast", "owner": "alice", "role": "owner", "created_at": "2026-11-07T08:00:00Z", "updated_at": "2026-11-07T08:00:00Z",
+ "usage": {"bytes_used": 0, "quota_bytes": 524288000, "file_count": 0, "run_count": 0}}
 ```
 
 Keep the `id`: every other call uses it (`SPACE=6f1c…` below).

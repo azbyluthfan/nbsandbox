@@ -25,9 +25,9 @@ The same API is served over gRPC, gRPC-Web and the Connect protocol, on the same
   | `INVALID_ARGUMENT` | 400 |
   | `NOT_FOUND` | 404 |
   | `ALREADY_EXISTS` | 409, the path exists |
-  | `FAILED_PRECONDITION` | other 409s, 412, 428, 422 (`packages_failed` included) |
+  | `FAILED_PRECONDITION` | other 409s, 412, 428, 422 (`packages_failed` included); a package set still building with `retry-after` |
   | `RESOURCE_EXHAUSTED` | 413; 429, with `retry-after` in the metadata |
-  | `UNAVAILABLE` | 503, or the server is shutting down |
+  | `UNAVAILABLE` | 503, with `retry-after`; or the server is shutting down |
 - **Waiting.** `GetRunResult` and `InvokeFunction` answer `RunOrResult`: the `result` once the run has finished, otherwise the `run` as it is now. `wait_seconds` (at most 60) waits for the result first.
 - **Streams resume** like their SSE twins: `after` takes the last line number or event `seq` you received.
 - **Plain gRPC needs HTTP/2.** nbsandboxd accepts it without TLS (h2c), for a proxy in front that terminates TLS. Caddy forwards it with `transport http { versions h2c }`.

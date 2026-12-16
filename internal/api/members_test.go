@@ -114,11 +114,23 @@ func TestSharedSpace(t *testing.T) {
 	var sessList struct{ Items []json.RawMessage }
 	_ = json.Unmarshal(e.req("GET", base+"/sessions", "bob", nil, "").Body.Bytes(), &sessList)
 	if len(sessList.Items) != 1 {
-		t.Errorf("bob lists %d sessions, want his own", len(sessList.Items))
+		t.Fatalf("bob lists %d sessions, want his own", len(sessList.Items))
+	}
+	if !strings.Contains(string(sessList.Items[0]), `"owner":"bob"`) {
+		t.Errorf("bob's list doesn't say whose: %s", sessList.Items[0])
 	}
 	_ = json.Unmarshal(e.req("GET", base+"/sessions", "alice", nil, "").Body.Bytes(), &sessList)
 	if len(sessList.Items) != 2 {
 		t.Errorf("alice (an owner) lists %d sessions, want both", len(sessList.Items))
+	}
+	owners := map[string]bool{}
+	for _, it := range sessList.Items {
+		var v struct{ Owner string }
+		_ = json.Unmarshal(it, &v)
+		owners[v.Owner] = true
+	}
+	if !owners["alice"] || !owners["bob"] {
+		t.Errorf("alice's list doesn't say whose each session is: %v", owners)
 	}
 	if c := status("DELETE", base+"/sessions/"+bobSess.ID, "alice", ""); c != http.StatusOK && c != http.StatusNoContent {
 		t.Errorf("alice (an owner) ends bob's session: %d", c)

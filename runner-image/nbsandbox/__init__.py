@@ -223,7 +223,9 @@ _last_emit = [0.0]
 def emit(item, total=None):
     """Send one item of the run's output: callers following the run get it now,
     and the result is the list of items. total, if given, is how many to expect."""
-    if _mode() != "stream":
+    # A session has no contract to fix the mode: emit() shows its items there,
+    # as output() shows its value.
+    if _mode() != "stream" and not _in_session():
         raise RuntimeError("nbsandbox.emit: this notebook returns one value (its contract says so); "
                            "return it with nbsandbox.output, or declare {\"mode\": \"stream\"} in its contract")
     if total is not None and (isinstance(total, bool) or not isinstance(total, int) or total < 1):

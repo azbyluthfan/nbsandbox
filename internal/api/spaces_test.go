@@ -427,6 +427,9 @@ func TestCreateSpaceWithMembersAndKey(t *testing.T) {
 	}
 	var sp spaceJSON
 	_ = json.Unmarshal(first.Body.Bytes(), &sp)
+	if sp.Owner != "alice" || sp.Role != "owner" || sp.Usage == nil {
+		t.Fatalf("created: %s", first.Body)
+	}
 
 	// bob has his role at once; alice's own entry changed nothing.
 	var bobs spaceJSON
@@ -444,7 +447,7 @@ func TestCreateSpaceWithMembersAndKey(t *testing.T) {
 	again := create("k1", body)
 	var same spaceJSON
 	_ = json.Unmarshal(again.Body.Bytes(), &same)
-	if again.Code != http.StatusOK || same.ID != sp.ID {
+	if again.Code != http.StatusOK || same.ID != sp.ID || same.Owner != sp.Owner || same.Role != sp.Role {
 		t.Fatalf("retry: %d %s, want 200 and %s", again.Code, again.Body, sp.ID)
 	}
 	if c := create("k1", `{"name": "other"}`).Code; c != http.StatusUnprocessableEntity {

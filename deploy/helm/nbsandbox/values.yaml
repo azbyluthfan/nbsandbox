@@ -67,6 +67,19 @@ uploads:
   maxFile: 100MiB
   maxSpace: 512MiB
 
+# Limits per owner (docs/auth/limits.md#quotas-per-owner); 0: no limit.
+quotas:
+  maxSpaces: 0              # spaces per owner
+  maxRuns: 0                # runs queued or running in the spaces one creator owns; over it: 429
+  maxCalls: 0               # function calls queued or running that one caller started
+  # Exceptions by caller ID, with settings.yaml's keys; a zero field keeps the default.
+  owners: []
+  # - owner: entra:<tid>:<oid>
+  #   max_spaces: 100
+  #   max_space: 5GiB         # this owner's space quota instead of uploads.maxSpace
+  #   max_runs: 8
+  #   max_calls: 20
+
 # Custom packages per space (docs/use/packages.md). On Kubernetes, builds reach
 # the index through the egress gateway: connections.enabled is required.
 # Sets are unpacked in the workers' scratch (worker.scratchSize: room for
@@ -242,6 +255,16 @@ podLabels: {}
 
 # More NBSANDBOX_* variables for both kinds of process.
 extraEnv: []
+
+# Any other setting of config/settings.yaml, with its keys, merged into the
+# settings file the chart writes. The chart's own keys win: a key this chart
+# sets from the values above (or fixes, like listen and backend) is set
+# there, not here. For example:
+#   extraSettings:
+#     limits: {pids: 512, shm_size: 256MiB}
+#     runs: {max_output: 2MiB}
+#     auth: {oidc: {leeway: 1m}}
+extraSettings: {}
 
 podDisruptionBudget:
   enabled: true

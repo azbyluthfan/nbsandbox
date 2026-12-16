@@ -47,6 +47,7 @@ func TestAllowed(t *testing.T) {
 		"10.1.2.3": true, "11.0.0.1": false,
 		// never, whatever the list says
 		"127.0.0.1": false, "169.254.169.254": false, "::1": false, "0.0.0.0": false, "localhost": false, "a.localhost": false, "fe80::1": false,
+		"fd00:ec2::254": false, "FD00:EC2::254": false, "fd00:ec2::253": true, // AWS's IPv6 metadata address, and its neighbour (::/0 listed)
 	} {
 		if got := a.Permits(host); got != want {
 			t.Errorf("Permits(%q) = %v", host, got)

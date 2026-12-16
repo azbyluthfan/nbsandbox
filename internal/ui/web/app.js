@@ -869,7 +869,7 @@ function openFile(path) {
   ])];
   // A notebook runs interactively in its session, or as a whole in a run;
   // a script only in a run.
-  const bar = notebook && file ? sessionBar({ api: state.api, space: state.space, path, notebook: () => page.notebook() }) : null;
+  const bar = notebook && file ? sessionBar({ api: state.api, space: state.space, path, user: state.user, notebook: () => page.notebook() }) : null;
   const extra = () => (runnable ? [bar ? bar.node : null, runForm(path)].filter(Boolean) : []);
   const page = openFilePage(newPage(), {
     api: state.api, space: state.space, path, file, modules: state.modules, headActions: head, extraActions: extra,

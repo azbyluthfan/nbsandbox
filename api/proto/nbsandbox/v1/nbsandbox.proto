@@ -1038,7 +1038,7 @@ message Session {
   google.protobuf.Timestamp ended_at = 7;
   string end_reason = 8;
   string ended_by = 9;
-  string owner = 10;  // administrators only
+  string owner = 10;  // who opened it: in ListSessions, and for administrators
   string worker = 11; // administrators only
   string environment = 12; // the space environment it reads its names in
   SessionUsageSummary usage = 13; // an ended session's, in ListSessions with status ended

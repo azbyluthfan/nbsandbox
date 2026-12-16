@@ -343,6 +343,13 @@ func (s *server) toErr(err error) error {
 	switch {
 	case errors.As(err, &ce):
 		return ce
+	// Retry-After as REST sends it (internal/api/runs.go).
+	case errors.As(err, &rl):
+		return retryAfter(connect.NewError(connect.CodeResourceExhausted, err), runs.LimitRetryAfter)
+	case errors.Is(err, runs.ErrDockerUnavailable):
+		return retryAfter(connect.NewError(connect.CodeUnavailable, err), 10)
+	case errors.Is(err, runs.ErrPackagesBuilding):
+		return retryAfter(connect.NewError(connect.CodeFailedPrecondition, err), 30)
 	case errors.Is(err, context.Canceled):
 		code = connect.CodeCanceled
 	case errors.Is(err, spaces.ErrNotFound), errors.Is(err, store.ErrNotFound):
@@ -354,19 +361,24 @@ func (s *server) toErr(err error) error {
 	case errors.Is(err, spaces.ErrActiveRun), errors.Is(err, spaces.ErrNotEmpty), errors.As(err, &ve), errors.As(err, &sa),
 		errors.Is(err, runs.ErrSpaceBusy), errors.Is(err, runs.ErrNotFinished), errors.Is(err, runs.ErrAlreadyFinished),
 		errors.Is(err, runs.ErrFunctionBusy), errors.Is(err, runs.ErrIdempotencyMismatch), errors.Is(err, spaces.ErrIdempotencyMismatch), errors.As(err, &de),
-		errors.As(err, &pf), errors.Is(err, runs.ErrPackagesBuilding):
+		errors.As(err, &pf):
 		code = connect.CodeFailedPrecondition
 	case errors.As(err, &pe), errors.As(err, &ie), errors.As(err, &cte):
 		code = connect.CodeInvalidArgument
-	case errors.As(err, &le), errors.As(err, &rl):
+	case errors.As(err, &le):
 		code = connect.CodeResourceExhausted
-	case errors.Is(err, runs.ErrDockerUnavailable):
-		code = connect.CodeUnavailable
 	default:
 		s.d.Logger.Error("grpc request failed", "error", err)
 		return connect.NewError(connect.CodeInternal, errors.New("internal error"))
 	}
 	return connect.NewError(code, err)
+}
+
+// retryAfter adds the seconds to wait before retrying to an error's
+// metadata, as the REST API's Retry-After header.
+func retryAfter(err *connect.Error, seconds int) *connect.Error {
+	err.Meta().Set("Retry-After", strconv.Itoa(seconds))
+	return err
 }
 
 // firstMessage keeps the first message a streaming call receives.

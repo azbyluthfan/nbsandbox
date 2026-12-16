@@ -36,7 +36,8 @@ type SessionView struct {
 	EndedBy   string     `json:"ended_by,omitempty"`
 	// Environment is the space environment the session reads its names in.
 	Environment string `json:"environment,omitempty"`
-	// Administrators also see who owns it and where it runs.
+	// Owner is who opened it: in a space's lists, and for administrators.
+	// Worker, where it runs, is for administrators only.
 	Owner  string `json:"owner,omitempty"`
 	Worker string `json:"worker,omitempty"`
 	// Usage is an ended session's resource use, in the list of ended
@@ -161,7 +162,9 @@ func (a *API) listSessions(w http.ResponseWriter, r *http.Request) {
 	}
 	items := make([]SessionView, 0, len(list))
 	for _, s := range list {
-		items = append(items, sessionView(s, false))
+		v := sessionView(s, false)
+		v.Owner = s.Owner // the owners of the space see everyone's
+		items = append(items, v)
 	}
 	WriteJSON(w, http.StatusOK, map[string]any{"items": items})
 }

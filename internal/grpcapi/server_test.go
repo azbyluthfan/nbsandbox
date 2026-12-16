@@ -543,3 +543,29 @@ func TestFailedSignInsAreLimited(t *testing.T) {
 		t.Fatalf("another user from the same address: %v (the address is limited too)", err)
 	}
 }
+
+// The errors REST answers with Retry-After carry it in their metadata too
+// (docs/api/grpc.md).
+func TestRetryAfterMetadata(t *testing.T) {
+	s := &server{d: Deps{Logger: slog.New(slog.DiscardHandler)}}
+	for _, tc := range []struct {
+		err  error
+		code connect.Code
+		wait string
+	}{
+		{&runs.LimitError{Msg: "too many runs"}, connect.CodeResourceExhausted, "10"},
+		{fmt.Errorf("start: %w", runs.ErrDockerUnavailable), connect.CodeUnavailable, "10"},
+		{runs.ErrPackagesBuilding, connect.CodeFailedPrecondition, "30"},
+		{sessions.ErrUnavailable, connect.CodeUnavailable, "30"},
+		{sessions.ErrDraining, connect.CodeUnavailable, "30"},
+	} {
+		var ce *connect.Error
+		if !errors.As(s.sessionErr(tc.err), &ce) || ce.Code() != tc.code || ce.Meta().Get("Retry-After") != tc.wait {
+			t.Errorf("%v: %v, retry-after %q; want %v, %s", tc.err, ce.Code(), ce.Meta().Get("Retry-After"), tc.code, tc.wait)
+		}
+	}
+	var ce *connect.Error
+	if !errors.As(s.toErr(&spaces.LimitError{Msg: "too big"}), &ce) || ce.Code() != connect.CodeResourceExhausted || ce.Meta().Get("Retry-After") != "" {
+		t.Errorf("a space limit (413 in REST) has no retry-after: %v %q", ce.Code(), ce.Meta().Get("Retry-After"))
+	}
+}

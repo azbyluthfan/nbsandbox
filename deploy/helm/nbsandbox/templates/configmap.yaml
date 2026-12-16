@@ -6,7 +6,16 @@ metadata:
   name: {{ include "nbsandbox.fullname" . }}
   labels: {{- include "nbsandbox.labels" . | nindent 4 }}
 data:
+  # The chart's settings, then values.extraSettings under them: the chart's
+  # keys win (values.yaml).
+  {{- $managed := include "nbsandbox.settings" . | fromYaml }}
+  {{- if hasKey $managed "Error" }}
+  {{- fail (printf "rendering settings.yaml: %s" (get $managed "Error")) }}
+  {{- end }}
+  {{- include "nbsandbox.addMissing" (dict "dst" $managed "src" (.Values.extraSettings | default dict)) }}
   settings.yaml: |
+    {{- toYaml $managed | nindent 4 }}
+{{- define "nbsandbox.settings" }}
     listen: ":8080"
     data_dir: /srv/nbsandbox
     users_file: /etc/nbsandbox/users.yaml
@@ -33,6 +42,13 @@ data:
     uploads:
       max_file: {{ .Values.uploads.maxFile | quote }}
       max_space: {{ .Values.uploads.maxSpace | quote }}
+    quotas:
+      max_spaces: {{ .Values.quotas.maxSpaces }}
+      max_runs: {{ .Values.quotas.maxRuns }}
+      max_calls: {{ .Values.quotas.maxCalls }}
+      {{- with .Values.quotas.owners }}
+      owners: {{ toJson . }}
+      {{- end }}
     runs:
       concurrency: {{ .Values.worker.concurrency }}
       retention: {{ .Values.runs.retention | quote }}
@@ -162,3 +178,17 @@ data:
         {{- end }}
         {{- end }}
       {{- end }}
+{{- end }}
+
+{{- /* addMissing sets in .dst each key of .src that .dst doesn't have,
+in nested maps too: a key .dst has keeps its value, even 0, false or "". */}}
+{{- define "nbsandbox.addMissing" }}
+{{- $dst := .dst }}
+{{- range $k, $v := .src }}
+{{- if not (hasKey $dst $k) }}
+{{- $_ := set $dst $k $v }}
+{{- else if and (kindIs "map" $v) (kindIs "map" (get $dst $k)) }}
+{{- include "nbsandbox.addMissing" (dict "dst" (get $dst $k) "src" $v) }}
+{{- end }}
+{{- end }}
+{{- end }}

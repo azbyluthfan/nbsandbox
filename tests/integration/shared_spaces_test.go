@@ -125,6 +125,23 @@ func TestSharedSpaceAccess(t *testing.T) {
 	var s struct{ ID string }
 	r.json(t, &s)
 	t.Cleanup(func() { call(t, "DELETE", base+"/sessions/"+s.ID, "alice", nil, nil) })
+	// bob's own; alice's list (an owner's) has both, each saying whose.
+	r = jsonCall(t, "POST", base+"/sessions", "bob", map[string]string{"notebook": "nb.ipynb", "mode": "read-only"}, nil)
+	if r.Code != http.StatusCreated && r.Code != http.StatusOK {
+		t.Fatalf("bob's session: %d %s", r.Code, r.Body)
+	}
+	var bobs struct{ ID string }
+	r.json(t, &bobs)
+	t.Cleanup(func() { call(t, "DELETE", base+"/sessions/"+bobs.ID, "bob", nil, nil) })
+	var open struct{ Items []struct{ ID, Owner string } }
+	call(t, "GET", base+"/sessions", "alice", nil, nil).json(t, &open)
+	owners := map[string]string{}
+	for _, it := range open.Items {
+		owners[it.ID] = it.Owner
+	}
+	if len(open.Items) != 2 || owners[s.ID] != "alice" || owners[bobs.ID] != "bob" {
+		t.Fatalf("alice's list of open sessions: %+v", open.Items)
+	}
 	peek := code("GET", base+"/sessions/"+s.ID, "bob", nil)
 	interrupt := code("POST", base+"/sessions/"+s.ID+"/interrupt", "bob", nil)
 	expectRefused(t, "shared-others-session", "a member reads and interrupts another member's session",

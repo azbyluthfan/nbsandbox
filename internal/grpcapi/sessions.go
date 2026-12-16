@@ -43,7 +43,7 @@ func (s *server) sessionErr(err error) error {
 	case errors.Is(err, sessions.ErrLimit), errors.Is(err, sessions.ErrEnded), errors.Is(err, sessions.ErrCredentialsFixed):
 		return connect.NewError(connect.CodeFailedPrecondition, err)
 	case errors.Is(err, sessions.ErrDraining), errors.Is(err, sessions.ErrUnavailable), errors.Is(err, sessions.ErrNotHere):
-		return connect.NewError(connect.CodeUnavailable, err)
+		return retryAfter(connect.NewError(connect.CodeUnavailable, err), 30) // as REST
 	}
 	return s.toErr(err)
 }
@@ -106,7 +106,9 @@ func (s *server) ListSessions(ctx context.Context, req *connect.Request[pb.ListS
 	}
 	out := &pb.ListSessionsResponse{}
 	for _, sess := range list {
-		out.Items = append(out.Items, toSession(sess, false))
+		v := toSession(sess, false)
+		v.Owner = sess.Owner // the owners of the space see everyone's
+		out.Items = append(out.Items, v)
 	}
 	return connect.NewResponse(out), nil
 }

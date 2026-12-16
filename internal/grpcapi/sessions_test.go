@@ -88,6 +88,9 @@ func TestSessionsOverGRPC(t *testing.T) {
 	if r, err := alice.sess.SyncSession(ctx, connect.NewRequest(&pb.GetSessionRequest{SpaceId: sid, SessionId: id})); err != nil || len(r.Msg.Conflicts) != 0 {
 		t.Fatalf("sync: %v %v", r, err)
 	}
+	if l, err := alice.sess.ListSessions(ctx, connect.NewRequest(&pb.ListSessionsRequest{SpaceId: sid})); err != nil || len(l.Msg.Items) != 1 || l.Msg.Items[0].Owner != "alice" || l.Msg.Items[0].Worker != "" {
+		t.Fatalf("list open: %v %v", l, err)
+	}
 	if l, err := root.admin.AdminListSessions(ctx, connect.NewRequest(&pb.AdminListSessionsRequest{})); err != nil || len(l.Msg.Items) != 1 || l.Msg.Items[0].Owner != "alice" {
 		t.Fatalf("admin list: %v %v", l, err)
 	}

@@ -10,6 +10,9 @@
 #   - Kubernetes (kind with Cilium) with the default runtime and with a
 #     gVisor RuntimeClass: the isolation report; the integration suite on
 #     kind with Calico;
+#   - scheduled runs and a space's own packages, end to end on the Docker
+#     dev stack (make test-schedules, test-packages; their cluster twins
+#     stay manual);
 #   - every fuzz target for a few minutes;
 #   - a security scan (govulncheck, Trivy on the four images, pip-audit on
 #     the runner's and the fetcher's packages), which reports
@@ -226,8 +229,35 @@ jobs:
         if: failure()
         run: docker compose -f deploy/docker-compose.dev.yml -f deploy/docker-compose.keycloak.yml logs --no-color | tail -300
 
+  schedules-packages:
+    name: Scheduled runs and packages (Docker)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      NBSANDBOX_DATA_DIR: ${{ github.workspace }}-data
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: go.mod
+      - name: Runner image
+        run: make runner-image
+      - name: Data directory owned by uid 1000
+        run: |
+          make dev-data
+          sudo chown -R 1000:1000 "$NBSANDBOX_DATA_DIR"
+          echo "DOCKER_GID=$(getent group docker | cut -d: -f3)" >> "$GITHUB_ENV"
+      - name: Scheduled runs end to end (about 15 minutes)
+        run: make test-schedules TESTFLAGS=-v
+      - name: A space's own packages end to end (builds reach PyPI)
+        if: success() || failure()
+        run: make test-packages TESTFLAGS=-v
+      - name: Stack logs on failure
+        if: failure()
+        run: docker compose -f deploy/docker-compose.dev.yml logs --no-color | tail -300
+
   report-failure:
-    needs: [docker, kubernetes, calico, keycloak, fuzz, security, published]
+    needs: [docker, kubernetes, calico, keycloak, schedules-packages, fuzz, security, published]
     if: failure()
     runs-on: ubuntu-24.04
     steps:

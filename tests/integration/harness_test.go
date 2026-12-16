@@ -247,8 +247,11 @@ func space(t *testing.T, user string) string {
 	if r.Code != http.StatusCreated {
 		t.Fatalf("create space: %d %s", r.Code, r.Body)
 	}
-	var sp struct{ ID string }
+	var sp struct{ ID, Owner, Role string }
 	r.json(t, &sp)
+	if sp.Owner != user || sp.Role != "owner" { // as a retry with its Idempotency-Key says
+		t.Fatalf("create space: owner %q, role %q: %s", sp.Owner, sp.Role, r.Body)
+	}
 	t.Cleanup(func() {
 		// Cancel anything still active, then delete.
 		var list struct{ Items []struct{ ID, Status string } }
