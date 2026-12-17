@@ -69,6 +69,21 @@ func kubectl(t *testing.T, args ...string) string {
 	return docker(t, append([]string{"exec", kindNode, "kubectl", "--kubeconfig=/etc/kubernetes/admin.conf"}, args...)...)
 }
 
+// serverLogs is nbsandboxd's log of the last ten minutes, without
+// prefixes: the Compose services' on Docker, every nbsandbox Pod's on
+// Kubernetes.
+func serverLogs(t *testing.T) string {
+	t.Helper()
+	if onKubernetes {
+		out, _ := exec.Command("docker", "exec", kindNode, "kubectl", "--kubeconfig=/etc/kubernetes/admin.conf",
+			"-n", "nbsandbox", "logs", "-l", "app.kubernetes.io/name=nbsandbox", "--all-containers", "--since=10m",
+			"--tail=-1", "--max-log-requests=50").CombinedOutput()
+		return string(out)
+	}
+	out, _ := runDocker("compose", "-f", composeFile, "logs", "--no-log-prefix", "--since", "10m")
+	return out
+}
+
 // needCompose skips a test that stops or kills Compose services.
 func needCompose(t *testing.T) {
 	t.Helper()
@@ -214,9 +229,14 @@ var (
 
 // checkSpec fails the test if a response doesn't match api/openapi.yaml.
 // Unclean paths (Go's router redirects them) and undocumented paths that
-// tests request on purpose are skipped.
+// tests request on purpose are skipped, and so is the upgrade test's
+// "before" phase: it talks to the earlier release, whose responses match
+// that release's spec, not this checkout's.
 func checkSpec(t *testing.T, method, p string, resp *http.Response, body []byte) {
 	t.Helper()
+	if os.Getenv("NBSANDBOX_UPGRADE") == "before" {
+		return
+	}
 	specOnce.Do(func() { apiSpec, specErr = apispec.Load(filepath.Join(repoRoot(), "api", "openapi.yaml")) })
 	if specErr != nil {
 		t.Fatal(specErr)

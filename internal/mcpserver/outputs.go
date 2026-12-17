@@ -32,10 +32,13 @@ import (
 // KiB), so files are read in chunks, a few requests at a time.
 
 // outChunk is how much of a file one request reads (as base64, a third
-// more); outWindow is how many reads are asked for at once.
+// more: about 33 KB a reply, well under 64 KiB); outWindow is how many
+// reads are asked for at once. Under gVisor, eight replies of 64 KiB asked
+// for at once never arrived while the session carried on (the weekly run of
+// 2026-12-17); smaller replies, fewer at a time, keep clear of it.
 var (
-	outChunk  = 48 << 10
-	outWindow = 8
+	outChunk  = 24 << 10
+	outWindow = 2
 )
 
 // maxOutFiles is the most files of one OUTPUT_DIR listed.

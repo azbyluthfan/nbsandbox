@@ -248,7 +248,7 @@ nbsandbox.output(found)`, id, file))})
 	}
 	// The audit log (each row also goes to nbsandboxd's log): every
 	// attempt the fetcher refused, too.
-	logs, _ := runDocker("compose", "-f", composeFile, "logs", "--no-log-prefix", "--since", "10m")
+	logs := serverLogs(t)
 	ok, refused := 0, 0
 	for _, l := range strings.Split(logs, "\n") {
 		if !strings.Contains(l, "connection.write") || !strings.Contains(l, run.ID) || !strings.Contains(l, "audit") {
