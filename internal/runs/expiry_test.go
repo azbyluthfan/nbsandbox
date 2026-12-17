@@ -27,11 +27,16 @@ func TestRetentionDeletesExpiredSpaces(t *testing.T) {
 	ctx := context.Background()
 	sid := e.space(t, "alice")
 	long := time.Now().Add(-3 * time.Hour)
+	// A run moves the expiry forward (when it starts and when it ends). The
+	// space expires only while its run is going: the manager's first
+	// retention pass, as it starts, would delete an expired idle space.
+	e.be.behave = succeed(time.Second)
+	first := e.submit(t, "alice", sid, "")
+	e.wait(t, "alice", sid, first.ID, false)
 	if err := e.db.SetSpaceExpiry(ctx, sid, time.Hour, long); err != nil { // expired two hours ago
 		t.Fatal(err)
 	}
-	// A run moves the expiry forward (when it starts and when it ends).
-	e.wait(t, "alice", sid, e.submit(t, "alice", sid, "").ID, true)
+	e.wait(t, "alice", sid, first.ID, true)
 	sp, err := e.sp.Get(ctx, "alice", sid)
 	if err != nil || sp.ExpiresAt.Before(time.Now().Add(50*time.Minute)) {
 		t.Fatalf("after a run: expires at %v, %v", sp.ExpiresAt, err)
