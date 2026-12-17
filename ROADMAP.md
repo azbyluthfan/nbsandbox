@@ -86,9 +86,9 @@ For a backend that runs notebooks on its users' behalf: it creates its users' sp
 - **Run sizes:** chosen per run from an operator's list, each allowed by a scope ([operate/capacity.md](docs/operate/capacity.md#run-sizes)).
 - **Custom packages on Kubernetes:** builds through the egress gateway, sets copied into each Pod ([use/packages.md](docs/use/packages.md#on-kubernetes)).
 
-## Built, not yet released
+## Released in v0.7.0
 
-On `main`, for the next release. The [CHANGELOG](CHANGELOG.md)'s Unreleased section has the details and upgrade notes:
+For agents and the jobs around them: notebooks and scripts on a schedule, tools shaped for agents, documents built in a run, results written back to the user's sources, and spaces that clean themselves up. The [CHANGELOG](CHANGELOG.md) has the details and upgrade notes:
 
 - **Scheduled runs:** a notebook or a published function runs on a cron schedule, as the user who made it, with each fire recorded ([use/schedules.md](docs/use/schedules.md)).
 - **Editing files in place, for agents:** MCP `edit_file` replaces one exact piece of text (refused unless it occurs once), or a notebook's cell by its index, and returns a small diff; `read_file` takes a line range ([api/mcp.md](docs/api/mcp.md#tools)).

@@ -2,7 +2,7 @@
 
 All notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [SemVer](https://semver.org/) (see [docs/project/releasing.md](docs/project/releasing.md)).
 
-## [Unreleased]
+## [0.7.0] - 2026-12-17
 
 ### Upgrading from 0.6.0
 
