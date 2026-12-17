@@ -2,7 +2,7 @@
 
 # Plan: writes to external sources
 
-**Status:** built (2026-12-16), unreleased ([connect/writes.md](../connect/writes.md)). Where the build differs from the plan below:
+**Status:** released in v0.7.0 (2026-12-17) ([connect/writes.md](../connect/writes.md)). Where the build differs from the plan below:
 
 - **HTTP connections take no access,** so the operator's connections (`connections.defined`) and per-run credentials, which are HTTP only today, are not made writable either: a notebook's requests through its fetcher may already use any method, and the API's credential decides.
 - **The caller's role is checked when the run's fetcher starts,** not when the run is submitted; a refused write says why.

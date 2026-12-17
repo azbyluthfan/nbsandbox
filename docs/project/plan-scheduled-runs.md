@@ -2,7 +2,7 @@
 
 # Plan: scheduled runs
 
-**Status (2026-12-16):** built (2026-12-16), the web UI of S5 included. Where the build settles what this plan left open, or differs from it:
+**Status (2026-12-17):** built (2026-12-16) and released in v0.7.0, the web UI of S5 included. Where the build settles what this plan left open, or differs from it:
 
 - **Fire-time rules:** the "quarter of the interval (at most an hour)" window (missed fires, waiting for the write slot) has a floor of two polls (30 s), so a schedule at the minimum interval can still wait and catch up a little. A waiting fire retries every 30 s (two polls).
 - **Daylight saving:** a time skipped by the clocks going forward fires once when the jump ends; a time repeated when they go back fires once, the first time.
