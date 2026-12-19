@@ -143,7 +143,9 @@ const WRITABLE = { postgresql: "tables", mysql: "tables", sqlserver: "tables", s
 
 function accessOf(c) {
   if (c.access !== "read_write") return "read-only";
-  return c.write_prefix ? `writes under ${c.write_prefix}` : `writes ${(c.write_tables || []).join(", ")}`;
+  if (c.write_prefix) return `writes under ${c.write_prefix}`;
+  const ups = c.upsert_tables || [];
+  return `writes ${(c.write_tables || []).join(", ")}${ups.length ? `; upserts ${ups.join(", ")}` : ""}`;
 }
 
 function secretOf(c) {
@@ -183,6 +185,9 @@ function editDialog(api, c, done) {
   const tables = el("textarea", { rows: "3", spellcheck: "false", "aria-label": "Tables runs may append to",
     placeholder: "schema.table, one per line (e.g. public.scores)" });
   tables.value = c && c.write_tables ? c.write_tables.join("\n") : "";
+  const upserts = el("textarea", { rows: "2", spellcheck: "false", "aria-label": "Tables runs may also upsert into",
+    placeholder: "some of the tables above, one per line: runs may update their rows too" });
+  upserts.value = c && c.upsert_tables ? c.upsert_tables.join("\n") : "";
   const prefix = el("input", { "aria-label": "Folder runs may write under", placeholder: "e.g. exports/", value: c && c.write_prefix ? c.write_prefix : "" });
   const writes = el("div", { class: "fields" });
   const drawAccess = () => {
@@ -191,7 +196,13 @@ function editDialog(api, c, done) {
     if (!kind) return;
     writes.append(el("label", { title: "Runs, sessions and calls whose caller has write in the space may write to these targets only" }, "Access", access));
     if (access.value !== "read_write") return;
-    writes.append(kind === "tables" ? el("label", {}, "Tables runs may append to", tables) : el("label", {}, "Folder runs may write under", prefix));
+    if (kind === "tables") {
+      writes.append(el("label", {}, "Tables runs may append to", tables),
+        el("label", { title: "nbsandbox.upsert updates rows on a key: give the database user UPDATE on these tables only" },
+          "Tables runs may also upsert into (optional)", upserts));
+    } else {
+      writes.append(el("label", {}, "Folder runs may write under", prefix));
+    }
   };
   access.addEventListener("change", drawAccess);
   const inputs = {};
@@ -234,7 +245,10 @@ function editDialog(api, c, done) {
     const kind = WRITABLE[type.value];
     if (kind) {
       acc.access = access.value;
-      if (access.value === "read_write" && kind === "tables") acc.write_tables = tables.value.split(/[\s,]+/).filter(Boolean);
+      if (access.value === "read_write" && kind === "tables") {
+        acc.write_tables = tables.value.split(/[\s,]+/).filter(Boolean);
+        acc.upsert_tables = upserts.value.split(/[\s,]+/).filter(Boolean);
+      }
       if (access.value === "read_write" && kind === "prefix") acc.write_prefix = prefix.value.trim();
     }
     save.disabled = true;

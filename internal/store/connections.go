@@ -38,10 +38,12 @@ type Connection struct {
 	CreatedAt, UpdatedAt  time.Time
 	// Access is AccessRead or AccessReadWrite; with writes, WriteTables
 	// (JSON: a list of schema.table, databases) or WritePrefix (object
-	// storage) say what may be written (docs/project/plan-writes.md).
-	Access      string
-	WriteTables string
-	WritePrefix string
+	// storage) say what may be written (docs/project/plan-writes.md), and
+	// UpsertTables (JSON, some of WriteTables) what may be upserted into.
+	Access       string
+	WriteTables  string
+	WritePrefix  string
+	UpsertTables string
 }
 
 // Access: what runs may do through a connection.
@@ -51,38 +53,42 @@ const (
 )
 
 const connectionCols = "id, owner, name, type, settings, secret_mode, secret_provider, secret_ref, created_at, updated_at, " +
-	"access, write_tables, write_prefix"
+	"access, write_tables, write_prefix, upsert_tables"
 
 func scanConnection(sc interface{ Scan(...any) error }) (Connection, error) {
 	var c Connection
 	var created, updated int64
 	if err := sc.Scan(&c.ID, &c.Owner, &c.Name, &c.Type, &c.Settings, &c.SecretMode, &c.SecretProvider, &c.SecretRef, &created, &updated,
-		&c.Access, &c.WriteTables, &c.WritePrefix); err != nil {
+		&c.Access, &c.WriteTables, &c.WritePrefix, &c.UpsertTables); err != nil {
 		return Connection{}, err
 	}
 	c.CreatedAt, c.UpdatedAt = time.UnixMilli(created), time.UnixMilli(updated)
 	return c, nil
 }
 
-// accessCols are a connection's access and write_tables, defaulted.
-func (c Connection) accessCols() (access, tables string) {
-	access, tables = c.Access, c.WriteTables
+// accessCols are a connection's access, write_tables and upsert_tables,
+// defaulted.
+func (c Connection) accessCols() (access, tables, upserts string) {
+	access, tables, upserts = c.Access, c.WriteTables, c.UpsertTables
 	if access == "" {
 		access = AccessRead
 	}
 	if tables == "" {
 		tables = "[]"
 	}
-	return access, tables
+	if upserts == "" {
+		upserts = "[]"
+	}
+	return access, tables, upserts
 }
 
 // InsertConnection records a new connection; ErrConnectionName if the owner
 // already has one by that name.
 func (db *DB) InsertConnection(ctx context.Context, c Connection) error {
-	access, tables := c.accessCols()
-	_, err := db.w.ExecContext(ctx, "INSERT INTO connections ("+connectionCols+") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+	access, tables, upserts := c.accessCols()
+	_, err := db.w.ExecContext(ctx, "INSERT INTO connections ("+connectionCols+") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 		c.ID, c.Owner, c.Name, c.Type, c.Settings, c.SecretMode, c.SecretProvider, c.SecretRef, c.CreatedAt.UnixMilli(), c.UpdatedAt.UnixMilli(),
-		access, tables, c.WritePrefix)
+		access, tables, c.WritePrefix, upserts)
 	if uniqueViolation(err, "connections_owner_name") {
 		return ErrConnectionName
 	}
@@ -93,10 +99,10 @@ func (db *DB) InsertConnection(ctx context.Context, c Connection) error {
 // ErrNotFound if the owner has no such connection, ErrConnectionName if the
 // new name is taken.
 func (db *DB) UpdateConnection(ctx context.Context, c Connection) error {
-	access, tables := c.accessCols()
+	access, tables, upserts := c.accessCols()
 	res, err := db.w.ExecContext(ctx, `UPDATE connections SET name = ?, settings = ?, secret_mode = ?, secret_provider = ?, secret_ref = ?, updated_at = ?,
-		access = ?, write_tables = ?, write_prefix = ? WHERE id = ? AND owner = ?`, c.Name, c.Settings, c.SecretMode, c.SecretProvider, c.SecretRef,
-		c.UpdatedAt.UnixMilli(), access, tables, c.WritePrefix, c.ID, c.Owner)
+		access = ?, write_tables = ?, write_prefix = ?, upsert_tables = ? WHERE id = ? AND owner = ?`, c.Name, c.Settings, c.SecretMode, c.SecretProvider, c.SecretRef,
+		c.UpdatedAt.UnixMilli(), access, tables, c.WritePrefix, upserts, c.ID, c.Owner)
 	if uniqueViolation(err, "connections_owner_name") {
 		return ErrConnectionName
 	}

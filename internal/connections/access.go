@@ -18,7 +18,7 @@ const (
 	AccessReadWrite = store.AccessReadWrite // also writes, to the targets it names
 )
 
-// MaxWriteTables bounds a connection's write_tables.
+// MaxWriteTables bounds a connection's write_tables (and its upsert_tables).
 const MaxWriteTables = 100
 
 // Names a writable connection may list: the fetcher checks a write against
@@ -29,11 +29,13 @@ var (
 )
 
 // Writes is a connection's access and what it may write: tables
-// (databases) or one prefix (object storage).
+// (databases) or one prefix (object storage). Upserts are the tables (some
+// of Tables) runs may also upsert into: update rows, not only add them.
 type Writes struct {
-	Access string   `json:"access"`
-	Tables []string `json:"write_tables,omitempty"`
-	Prefix string   `json:"write_prefix,omitempty"`
+	Access  string   `json:"access"`
+	Tables  []string `json:"write_tables,omitempty"`
+	Prefix  string   `json:"write_prefix,omitempty"`
+	Upserts []string `json:"upsert_tables,omitempty"`
 }
 
 // writable says whether runs can write to this connection type at all.
@@ -51,16 +53,17 @@ func isDatabase(typ string) bool {
 
 // checkWrites checks and normalises a connection's access and targets: a
 // read-only connection names none; a writable database lists tables as
-// schema.table (exact names, no patterns); writable object storage names
-// one path prefix (ending in /, no ..).
+// schema.table (exact names, no patterns), and may list some of them as
+// upsert_tables; writable object storage names one path prefix (ending in
+// /, no ..).
 func checkWrites(typ string, w Writes) (Writes, error) {
 	if w.Access == "" {
 		w.Access = AccessRead
 	}
 	switch w.Access {
 	case AccessRead:
-		if len(w.Tables) > 0 || w.Prefix != "" {
-			return Writes{}, invalid("write_tables and write_prefix are for access read_write")
+		if len(w.Tables) > 0 || w.Prefix != "" || len(w.Upserts) > 0 {
+			return Writes{}, invalid("write_tables, upsert_tables and write_prefix are for access read_write")
 		}
 		return Writes{Access: AccessRead}, nil
 	case AccessReadWrite:
@@ -80,26 +83,26 @@ func checkWrites(typ string, w Writes) (Writes, error) {
 		if len(w.Tables) == 0 {
 			return Writes{}, invalid("access read_write needs write_tables: the tables runs may append to, as schema.table")
 		}
-		if len(w.Tables) > MaxWriteTables {
-			return Writes{}, invalid("at most %d write_tables", MaxWriteTables)
+		tables, err := tableList("write_tables", w.Tables)
+		if err != nil {
+			return Writes{}, err
 		}
-		out := make([]string, 0, len(w.Tables))
-		for _, t := range w.Tables {
-			t = strings.TrimSpace(t)
-			schema, table, ok := strings.Cut(t, ".")
-			if !ok || !tablePart.MatchString(schema) || !tablePart.MatchString(table) {
-				return Writes{}, invalid("write_tables: %q isn't schema.table (letters, digits, _ and $; exact names, no patterns)", t)
-			}
-			if slices.Contains(out, t) {
-				return Writes{}, invalid("write_tables: %q is listed twice", t)
-			}
-			out = append(out, t)
+		upserts, err := tableList("upsert_tables", w.Upserts)
+		if err != nil {
+			return Writes{}, err
 		}
-		slices.Sort(out)
-		return Writes{Access: AccessReadWrite, Tables: out}, nil
+		for _, t := range upserts {
+			if !slices.Contains(tables, t) {
+				return Writes{}, invalid("upsert_tables: %q isn't in write_tables (an upsert inserts rows too): list it in both", t)
+			}
+		}
+		return Writes{Access: AccessReadWrite, Tables: tables, Upserts: upserts}, nil
 	}
 	if len(w.Tables) > 0 {
 		return Writes{}, invalid("write_tables is for databases: object storage names one write_prefix")
+	}
+	if len(w.Upserts) > 0 {
+		return Writes{}, invalid("upsert_tables is for databases: object storage names one write_prefix")
 	}
 	p := strings.TrimSpace(w.Prefix)
 	if p == "" {
@@ -120,6 +123,30 @@ func checkWrites(typ string, w Writes) (Writes, error) {
 	return Writes{Access: AccessReadWrite, Prefix: p}, nil
 }
 
+// tableList checks and sorts a list of schema.table (field names it).
+func tableList(field string, in []string) ([]string, error) {
+	if len(in) > MaxWriteTables {
+		return nil, invalid("at most %d %s", MaxWriteTables, field)
+	}
+	out := make([]string, 0, len(in))
+	for _, t := range in {
+		t = strings.TrimSpace(t)
+		schema, table, ok := strings.Cut(t, ".")
+		if !ok || !tablePart.MatchString(schema) || !tablePart.MatchString(table) {
+			return nil, invalid("%s: %q isn't schema.table (letters, digits, _ and $; exact names, no patterns)", field, t)
+		}
+		if slices.Contains(out, t) {
+			return nil, invalid("%s: %q is listed twice", field, t)
+		}
+		out = append(out, t)
+	}
+	if len(out) == 0 {
+		return nil, nil
+	}
+	slices.Sort(out)
+	return out, nil
+}
+
 // writesOf is a stored connection's access and targets.
 func writesOf(c store.Connection) Writes {
 	w := Writes{Access: c.Access, Prefix: c.WritePrefix}
@@ -127,6 +154,10 @@ func writesOf(c store.Connection) Writes {
 		w.Access = AccessRead
 	}
 	_ = json.Unmarshal([]byte(c.WriteTables), &w.Tables)
+	_ = json.Unmarshal([]byte(c.UpsertTables), &w.Upserts)
+	if len(w.Upserts) == 0 {
+		w.Upserts = nil
+	}
 	return w
 }
 
@@ -139,4 +170,10 @@ func setWrites(c *store.Connection, w Writes) {
 	}
 	b, _ := json.Marshal(tables)
 	c.WriteTables = string(b)
+	upserts := w.Upserts
+	if upserts == nil {
+		upserts = []string{}
+	}
+	b, _ = json.Marshal(upserts)
+	c.UpsertTables = string(b)
 }

@@ -79,6 +79,7 @@ func (s *Service) writeDenied(ctx context.Context, owner string, scope Scope) (s
 // configuration, or why this run may not write through it.
 type fetcherWrite struct {
 	Tables  []string `json:"tables,omitempty"`
+	Upserts []string `json:"upsert,omitempty"`
 	Prefix  string   `json:"prefix,omitempty"`
 	Refused string   `json:"refused,omitempty"`
 }
@@ -91,14 +92,53 @@ type fetcherWrites struct {
 
 // record is one write as the fetcher prints it.
 type record struct {
-	Name    string `json:"name"`
-	Type    string `json:"type"`
-	Op      string `json:"op"`
-	Target  string `json:"target"`
-	Rows    int64  `json:"rows"`
-	Bytes   int64  `json:"bytes"`
-	Outcome string `json:"outcome"` // ok, refused or failed
-	Reason  string `json:"reason"`
+	Name   string   `json:"name"`
+	Type   string   `json:"type"`
+	Op     string   `json:"op"` // append, upsert or write_file
+	Target string   `json:"target"`
+	Key    []string `json:"key"` // a keyed append's or an upsert's
+	Rows   int64    `json:"rows"`
+	// Rows into a table: nil where the database doesn't tell them apart.
+	Inserted *int64 `json:"inserted"`
+	Updated  *int64 `json:"updated"`
+	Skipped  *int64 `json:"skipped"`
+	Bytes    int64  `json:"bytes"`
+	Outcome  string `json:"outcome"` // ok, refused or failed
+	Reason   string `json:"reason"`
+}
+
+// what is how a record names its write: the op, with its key.
+func (r record) what() string {
+	if len(r.Key) == 0 {
+		return r.Op
+	}
+	return fmt.Sprintf("%s (key %s)", r.Op, strings.Join(r.Key, ", "))
+}
+
+// optional is n for a log line: its value, or nil.
+func optional(n *int64) any {
+	if n == nil {
+		return nil
+	}
+	return *n
+}
+
+// counts are a table's rows inserted, updated and skipped, those the
+// database told.
+func (r record) counts() string {
+	var parts []string
+	for _, c := range []struct {
+		n    *int64
+		what string
+	}{{r.Inserted, "inserted"}, {r.Updated, "updated"}, {r.Skipped, "skipped"}} {
+		if c.n != nil && (*c.n != 0 || len(r.Key) > 0) {
+			parts = append(parts, fmt.Sprintf("%d %s", *c.n, c.what))
+		}
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return " (" + strings.Join(parts, ", ") + ")"
 }
 
 // parseRecord checks a record line's signature with key and reads it.
@@ -135,22 +175,30 @@ func (s *Service) recorder(id, owner string, scope Scope, key []byte) func(strin
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		if r.Outcome == "ok" && !scope.Session && (r.Op == "append" || r.Op == "write_file") {
-			if err := s.d.DB.InsertRunWrite(ctx, store.RunWrite{RunID: id, Name: r.Name, Type: r.Type, Op: r.Op, Target: r.Target,
-				Rows: r.Rows, Bytes: r.Bytes, WrittenAt: s.d.Now()}); err != nil {
+		if r.Op != "upsert" && r.Op != "append" {
+			r.Key = nil
+		}
+		if r.Outcome == "ok" && !scope.Session && (r.Op == "append" || r.Op == "upsert" || r.Op == "write_file") {
+			w := store.RunWrite{RunID: id, Name: r.Name, Type: r.Type, Op: r.Op, Target: r.Target, Key: r.Key,
+				Rows: r.Rows, Bytes: r.Bytes, WrittenAt: s.d.Now()}
+			if r.Op != "write_file" {
+				w.Inserted, w.Updated, w.Skipped = r.Inserted, r.Updated, r.Skipped
+			}
+			if err := s.d.DB.InsertRunWrite(ctx, w); err != nil {
 				s.d.Log.Error("record a run's write", "run_id", id, "error", err)
 			}
 		}
-		status, detail := http.StatusOK, fmt.Sprintf("%s %s %s: %d rows, %d bytes", r.Op, r.Name, r.Target, r.Rows, r.Bytes)
+		status, detail := http.StatusOK, fmt.Sprintf("%s %s %s: %d rows%s, %d bytes", r.what(), r.Name, r.Target, r.Rows, r.counts(), r.Bytes)
 		switch r.Outcome {
 		case "ok":
 		case "refused":
-			status, detail = http.StatusForbidden, fmt.Sprintf("%s %s %s refused: %s", r.Op, r.Name, r.Target, r.Reason)
+			status, detail = http.StatusForbidden, fmt.Sprintf("%s %s %s refused: %s", r.what(), r.Name, r.Target, r.Reason)
 		default:
-			status, detail = http.StatusBadGateway, fmt.Sprintf("%s %s %s failed: %s", r.Op, r.Name, r.Target, r.Reason)
+			status, detail = http.StatusBadGateway, fmt.Sprintf("%s %s %s failed: %s", r.what(), r.Name, r.Target, r.Reason)
 		}
 		s.d.Log.Info("connection write", "id", id, "space_id", scope.SpaceID, "owner", owner, "name", r.Name, "op", r.Op,
-			"target", r.Target, "rows", r.Rows, "bytes", r.Bytes, "outcome", r.Outcome)
+			"key", strings.Join(r.Key, ","), "target", r.Target, "rows", r.Rows, "inserted", optional(r.Inserted), "updated", optional(r.Updated),
+			"skipped", optional(r.Skipped), "bytes", r.Bytes, "outcome", r.Outcome)
 		if s.audit == nil {
 			return
 		}
