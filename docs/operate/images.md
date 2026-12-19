@@ -39,7 +39,6 @@ Start `FROM` the runner image of the release you run, pinned by digest, keep `/o
 FROM ghcr.io/azbyluthfan/nbsandbox-runner:<release>@sha256:<digest>
 USER root
 RUN apt-get update && apt-get install -y --no-install-recommends libreoffice-writer-nogui && rm -rf /var/lib/apt/lists/*
-RUN pip install --no-cache-dir weasyprint
 USER 1000:1000
 ```
 
@@ -48,6 +47,43 @@ USER 1000:1000
 - **The contract:** the runner's manifest (`python /opt/nbsandbox/export_manifest.py`) says which contract the image speaks (`contract`) and which release it was built from (`runner_version`). nbsandboxd accepts this release's contract and the one before; an image built from an older runner isn't ready, with a message saying to rebuild it from this release's runner image. Rebuild your images when you upgrade nbsandbox across a contract change (the changelog says so).
 - **Check it:** run [`nbsandbox-report check -image <name>`](../deploy/check-deployment.md) against the deployment once the image is in the catalog: the isolation, resource and failure checks in spaces using it.
 - **Hardening doesn't depend on the image:** nbsandboxd sets the user (1000:1000), the command (`python /opt/nbsandbox/nbsandbox_runner.py`), the working directory, drops every capability, sets no-new-privileges and a read-only root file system, whatever the image's `USER`, `ENTRYPOINT` or file capabilities say. Its setuid binaries can't gain privileges.
+
+## Example: a documents image
+
+[examples/images/documents/](../../examples/images/documents/Dockerfile) is a complete image to copy: the runner image plus **LibreOffice** (Writer, Impress and Calc without their GUI), to turn PowerPoint, Word and Excel files into PDFs, and **WeasyPrint**, to render HTML and CSS to PDF. Both are system software pip can't install, too large for the default image. It is an example, not an image nbsandbox maintains: build it from the runner image of the release you run, push it to your registry, and patch it as you patch your other images.
+
+```bash
+docker build -t ghcr.io/acme/nbsandbox-documents:1 \
+  --build-arg RUNNER=ghcr.io/azbyluthfan/nbsandbox-runner:<release>@sha256:<digest> \
+  --build-arg BUILDER=ghcr.io/azbyluthfan/nbsandbox-runner-builder:<release>@sha256:<digest> \
+  examples/images/documents
+docker push ghcr.io/acme/nbsandbox-documents:1     # prints the digest for the catalog
+```
+
+```yaml
+images:
+  allowed_registries: [ghcr.io/acme/]
+  catalog:
+    documents:
+      ref: ghcr.io/acme/nbsandbox-documents@sha256:<digest>
+      description: LibreOffice and WeasyPrint, for PDFs from Office files and HTML
+```
+
+- **WeasyPrint** is installed in the builder image and only what it adds is copied in; the build fails if it would change a package the runner has.
+- **LibreOffice needs a writable profile,** and a run's root file system is read-only. The image's `/usr/local/bin/to-pdf FILE [OUTDIR]` keeps it in `/tmp/lo-profile` (a run's `/tmp` is writable), converts the file and prints the PDF's path; it fails when LibreOffice made no PDF (`soffice` itself exits 0 then). The first conversion in a run creates the profile, about a second more.
+- **Size:** LibreOffice is most of it. Built from this release's runner image it is 1.93 GB on disk, 670 MB more than the runner image (473 MB compressed, 177 MB more), and a worker stores only what it adds.
+- **Check it** with `nbsandbox-report check -image documents` once it is in the catalog. In this repository, `make test-documents-image` builds it (`make documents-image`, tagged `nbsandbox-documents:dev`), puts it in the dev stack's catalog as `documents` and runs a notebook that converts a deck with LibreOffice and an HTML page with WeasyPrint.
+
+In a notebook:
+
+```python
+import os, subprocess
+from weasyprint import HTML
+
+out = os.environ["NBSANDBOX_OUTPUT_DIR"]
+pdf = subprocess.run(["to-pdf", "report.pptx", out], capture_output=True, text=True, check=True).stdout.strip()
+HTML(string="<h1>Report</h1><p>Sales by region</p>").write_pdf(os.path.join(out, "page.pdf"))
+```
 
 ## Runtimes and trust
 

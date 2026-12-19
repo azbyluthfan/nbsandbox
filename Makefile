@@ -582,6 +582,24 @@ test-image: ## Build the derived test image FROM the runner image (tests/images/
 	docker build -q --build-arg RUNNER=$(RUNNER_IMAGE) --build-arg BUILDER=$(BUILDER_IMAGE) --build-arg EDITION=2 -t $(TEST_IMAGE)2 tests/images/derived >/dev/null
 	@echo "built $(TEST_IMAGE)2 ($$(docker image inspect $(TEST_IMAGE)2 --format '{{index .RepoDigests 0}}'): the same, another digest"
 
+DOCUMENTS_IMAGE ?= nbsandbox-documents:dev
+
+.PHONY: documents-image
+documents-image: ## Build the example documents image FROM the runner image (examples/images/documents: LibreOffice, WeasyPrint; Docker needed)
+	docker build -q --build-arg RUNNER=$(RUNNER_IMAGE) --build-arg BUILDER=$(BUILDER_IMAGE) -t $(DOCUMENTS_IMAGE) examples/images/documents >/dev/null
+	@echo "built $(DOCUMENTS_IMAGE) ($$(docker image inspect $(DOCUMENTS_IMAGE) --format '{{index .RepoDigests 0}}'))"
+	$(TIDY_CACHE)
+
+.PHONY: test-documents-image
+test-documents-image: dev-data runner-image documents-image ## The example documents image end to end: the dev stack with it in its catalog as "documents" (restarts the stack)
+	@$(STOP_KIND)
+	-@$(CLUSTER) stop >/dev/null 2>&1
+	@mkdir -p bin/test-images
+	scripts/images-settings.sh $(DOCUMENTS_IMAGE) "$(NBSANDBOX_DOCKER_RUNTIME)" documents "LibreOffice and WeasyPrint, for PDFs from Office files and HTML" > bin/test-images/settings-documents.yaml
+	NBSANDBOX_SETTINGS=$(CURDIR)/bin/test-images/settings-documents.yaml NBSANDBOX_SESSIONS_PER_USER=0 $(COMPOSE) up -d --build --force-recreate nbsandboxd
+	NBSANDBOX_TEST_DOCUMENTS_IMAGE=1 $(GO) test -tags integration -count=1 -timeout 15m -run '^TestDocumentsImage' $(TESTFLAGS) ./tests/integration/; \
+		status=$$?; NBSANDBOX_SETTINGS= $(COMPOSE) up -d --force-recreate nbsandboxd; exit $$status
+
 .PHONY: test-images
 test-images: dev-data runner-image test-image ## Bring your own image end to end: the dev stack with the derived test image in its catalog (restarts the stack)
 	@$(STOP_KIND)

@@ -65,7 +65,7 @@ var Sections = []Section{
 	{"Isolation", []string{"space-paths", "canary-search", "proc-list", "memory-secret", "shared-memory", "socket-env-network", "privileges", "cross-user-api", "neighbour-unaffected"}},
 	{"Resources", []string{"memory-limit", "cpu-fairness", "process-limit", "time-limit", "tmp-limit", "endless-output"}},
 	{"Cancellation and errors", []string{"cancel-running", "cancel-queued", "cancel-at-completion", "caller-disconnect", "kernel-crash", "cell-exception", "docker-lost-mid-run", "render-failure"}},
-	{"Functional and lifecycle", []string{"parameters-and-artifacts", "document-artifacts", "runtime-info", "queue-concurrency", "restart-mid-run", "graceful-shutdown", "delete-space"}},
+	{"Functional and lifecycle", []string{"parameters-and-artifacts", "document-artifacts", "chart-artifacts", "runtime-info", "queue-concurrency", "restart-mid-run", "graceful-shutdown", "delete-space"}},
 	{"Log and event streaming", []string{"live-lines", "resume", "join-mid-run", "replay-after-finish", "slow-viewer", "through-proxy", "streamed-output"}},
 	{"Interactive sessions", []string{"session-network", "session-isolation", "session-memory-limit", "session-read-only", "session-reattach"}},
 	{"Shared spaces", []string{"shared-no-role", "shared-read-writes", "shared-others-run", "shared-others-session", "shared-revoked",

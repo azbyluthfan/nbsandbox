@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -87,6 +89,41 @@ func TestDocumentArtifacts(t *testing.T) {
 		pptx.Code == http.StatusOK && strings.HasPrefix(string(pptx.Body), "PK") && pdf.Code == http.StatusOK && strings.HasPrefix(string(pdf.Body), "%PDF-")
 	finding(t, "document-artifacts", "build a deck, a Word document, workbooks and a PDF in a run, and a chart and a PDF in many scripts", "succeeded; every file an artifact, readable; no missing glyphs",
 		fmt.Sprintf("%s; missing %v; output %s", res.Status, missing, res.Output), ok)
+	if !ok {
+		t.Fatalf("run %+v\nlog:\n%s", res, call(t, "GET", "/v1/spaces/"+sp+"/runs/"+run.ID+"/log", "alice", nil, nil).Body)
+	}
+}
+
+// The runner image's interactive charts (examples/notebooks/charts.ipynb):
+// an Altair chart saved as one HTML page with the Vega libraries inlined
+// (no script from a CDN: runs have no network, and a preview shouldn't
+// need one), as a PNG drawn by vl-convert, and as its spec.
+func TestChartArtifacts(t *testing.T) {
+	examples := filepath.Join(repoRoot(), "examples", "notebooks")
+	nb, err := os.ReadFile(filepath.Join(examples, "charts.ipynb"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	csv, err := os.ReadFile(filepath.Join(examples, "data", "sales.csv"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sp := space(t, "alice")
+	upload(t, "alice", sp, "", map[string]string{"charts.ipynb": string(nb)})
+	upload(t, "alice", sp, "data", map[string]string{"sales.csv": string(csv)})
+	run := startRun(t, "alice", sp, "charts.ipynb", map[string]any{"title": "Sales"})
+	res := runResult(t, "alice", sp, run.ID)
+	base := "/v1/spaces/" + sp + "/runs/" + run.ID + "/artifacts/"
+	html := call(t, "GET", base+"chart.html", "alice", nil, nil)
+	png := call(t, "GET", base+"chart.png", "alice", nil, nil)
+	spec := call(t, "GET", base+"chart.vl.json", "alice", nil, nil)
+	page := string(html.Body)
+	ok := res.Status == "succeeded" && html.Code == http.StatusOK && png.Code == http.StatusOK && spec.Code == http.StatusOK &&
+		strings.Contains(page, "vegaEmbed") && !strings.Contains(page, `<script src="http`) && !strings.Contains(page, "cdn.jsdelivr") &&
+		strings.HasPrefix(string(png.Body), "\x89PNG") && strings.Contains(string(spec.Body), `"$schema"`)
+	finding(t, "chart-artifacts", "save an Altair chart as inline HTML, a PNG and its spec in a run", "succeeded; the HTML loads no script from the network; a PNG",
+		fmt.Sprintf("%s; html %d (%d bytes, script from http %v); png %d; spec %d; output %s", res.Status, html.Code, len(page),
+			strings.Contains(page, `<script src="http`), png.Code, spec.Code, res.Output), ok)
 	if !ok {
 		t.Fatalf("run %+v\nlog:\n%s", res, call(t, "GET", "/v1/spaces/"+sp+"/runs/"+run.ID+"/log", "alice", nil, nil).Body)
 	}

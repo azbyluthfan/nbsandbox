@@ -33,6 +33,14 @@ check "documents notebook runs"     'out=$(docker run --rm --network none --read
   -v "$(cd "$(dirname "$0")/../../tests/workloads" && pwd)":/w:ro --entrypoint sh "$IMAGE" -c \
   "mkdir -p /tmp/run/artifacts && papermill -k python3 --cwd /tmp /w/documents.ipynb /tmp/run/out.ipynb >/tmp/pm.log 2>&1 || { tail -n 40 /tmp/pm.log; exit 1; }; cat /tmp/run/output.json" 2>&1) &&
   printf "%s" "$out" | python3 -c "import json,sys; o=json.load(sys.stdin); assert o[\"files\"]==[\"chart.png\",\"chart.xlsx\",\"deck.pptx\",\"report.docx\",\"report.pdf\",\"scripts.pdf\",\"scripts.png\",\"seaborn.png\",\"workbook.xlsx\"] and o[\"slides\"]==2 and o[\"docx_tables\"]==1 and o[\"xlsx_total\"]==\"=SUM(B2:B5)\" and o[\"pdf_pages\"]==1 and o[\"pdf_title\"] and o[\"glyph_warnings\"]==[] and o[\"pdf_glyphs_missing\"]==[] and o[\"pdf_words_missing\"]==[], o" || { printf "%s\n" "$out" | tail -n 40; false; }'
+check "chart packages import"       'inside "python -c \"import altair, vl_convert\""'
+# The charts example saves an Altair chart as one HTML page with the Vega
+# libraries inlined (no <script src=http...>), a PNG and its spec, with no
+# network, on a read-only root.
+check "charts notebook runs"        'out=$(docker run --rm --network none --read-only --tmpfs /tmp -e NBSANDBOX_RUN_DIR=/tmp/run -e NBSANDBOX_OUTPUT_DIR=/tmp/run/artifacts \
+  -v "$(cd "$(dirname "$0")/../../examples/notebooks" && pwd)":/w:ro --entrypoint sh "$IMAGE" -c \
+  "mkdir -p /tmp/run/artifacts && papermill -k python3 --cwd /w /w/charts.ipynb /tmp/run/out.ipynb >/tmp/pm.log 2>&1 || { tail -n 40 /tmp/pm.log; exit 1; }; cat /tmp/run/output.json; ! grep -q \"<script src=.http\" /tmp/run/artifacts/chart.html && head -c 8 /tmp/run/artifacts/chart.png | grep -q PNG && echo inline-ok" 2>&1) &&
+  printf "%s" "$out" | grep -q "\"files\": *\[\"chart.html\", *\"chart.png\", *\"chart.vl.json\"\]" && printf "%s" "$out" | grep -q inline-ok || { printf "%s\n" "$out" | tail -n 40; false; }'
 # Fonts: matplotlib falls back across Noto, and its font list comes with the
 # image (a run's MPLCONFIGDIR starts empty; the runner copies it in).
 check "Noto fonts installed"        'inside "ls /usr/share/fonts/truetype/noto/NotoSans-Regular.ttf /usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc" >/dev/null'

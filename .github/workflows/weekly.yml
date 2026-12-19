@@ -91,6 +91,8 @@ jobs:
           # make expands $$ to $.
           IMAGES_TESTS: ${{ matrix.runtime == 'runsc' && '^(TestImages.*|TestIsolationSuite)$$' || '^TestImages' }}
         run: make test-images TESTFLAGS=-v
+      - name: The example documents image (LibreOffice and WeasyPrint)
+        run: make test-documents-image TESTFLAGS=-v
       - name: Reading external data under gVisor (the fetcher and its forwarders in runsc)
         if: matrix.runtime == 'runsc'
         run: make fetcher-test test-connections TESTFLAGS=-v

@@ -6,6 +6,8 @@ Every run and session runs in a **runner image**: Python 3.13 and a fixed set of
 
 You never give an image reference yourself: only the names the operator lists.
 
+For example, an image with LibreOffice and WeasyPrint lets a notebook turn a deck or a Word document into a PDF (`to-pdf report.pptx`) and HTML into a PDF; the default image builds the documents and charts themselves ([results.md](results.md#building-documents)). Operators: [an example documents image](../operate/images.md#example-a-documents-image).
+
 ## Which images there are
 
 ```bash

@@ -100,7 +100,7 @@ func changes(title string, destructive bool) *mcp.ToolAnnotations {
 
 func (t *tools) register(s *mcp.Server) {
 	mcp.AddTool(s, &mcp.Tool{Name: "nbsandbox_runtime", Annotations: readOnly("Runtime and packages"),
-		Description: "The Python version, installed packages and per-run limits (memory, CPUs, time, disk) of the runner every notebook runs in. Runs have no network: a package not listed here can't be installed. Among them, for building files to return as artifacts: python-pptx (decks), python-docx (Word), openpyxl and xlsxwriter (Excel), reportlab (PDF), pypdf, matplotlib and seaborn (charts)."},
+		Description: "The Python version, installed packages and per-run limits (memory, CPUs, time, disk) of the runner every notebook runs in. Runs have no network: a package not listed here can't be installed. Among them, for building files to return as artifacts: python-pptx (decks), python-docx (Word), openpyxl and xlsxwriter (Excel), reportlab (PDF), pypdf, matplotlib and seaborn (charts), altair (interactive charts: chart.save(\"chart.html\", inline=True) for one self-contained page, .png, .svg or .pdf for documents)."},
 		func(ctx context.Context, req *mcp.CallToolRequest, _ noInput) (*mcp.CallToolResult, any, error) {
 			v, _, err := t.call(ctx, req, "GET", "/v1/runtime", nil, http.StatusOK)
 			if m, ok := v.(map[string]any); ok {
