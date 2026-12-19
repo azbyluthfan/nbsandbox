@@ -20,7 +20,7 @@ Run Jupyter notebooks headless, each in its own isolated sandbox, with live logs
 
 Every run executes in a **fresh, locked-down container or Pod**. Code in one space can't see another space's files, processes or memory, can't reach the network, and can't use up another run's resources. An automated test suite checks each of these and writes a report: Docker ([report](docs/isolation/isolation-report.md)), Linux with Docker Engine with `runc` and gVisor side by side ([report](docs/isolation/isolation-report-linux.md)), and Kubernetes ([report](docs/isolation/isolation-report-kubernetes.md)).
 
-> **Status:** v0.6, pre-1.0: the API is versioned (`/v1`) and follows the compatibility policy in [docs/reference/http-api.md](docs/reference/http-api.md#compatibility-policy), but expect changes between minor versions. See [Limitations](#limitations).
+> **Status:** v0.7, pre-1.0: the API is versioned (`/v1`) and follows the compatibility policy in [docs/reference/http-api.md](docs/reference/http-api.md#compatibility-policy), but expect changes between minor versions. See [Limitations](#limitations).
 
 **See it working:** [docs/start/tour.md](docs/start/tour.md) walks through the web editor and the API step by step, with a screenshot or the real output of each step.
 
@@ -109,16 +109,18 @@ Read [docs/security/threat-model.md](docs/security/threat-model.md) before deplo
 
 | Folder | For |
 |---|---|
-| [docs/start/](docs/start/README.md) | A guided tour, screen by screen, of the web editor and the API |
-| [docs/use/](docs/use/README.md) | People running notebooks: spaces, files, runs, results, the editor, sessions, sharing, packages |
-| [docs/api/](docs/api/README.md) | Calling nbsandbox from code: the HTTP API and [api/openapi.yaml](api/openapi.yaml), gRPC, functions, MCP for AI agents |
-| [docs/connect/](docs/connect/README.md) | Reading databases, object storage and HTTP APIs where the data lives |
-| [docs/auth/](docs/auth/README.md) | Tokens, scopes, identity providers, quotas, administration, web UI sign-in |
+| [docs/start/](docs/start/README.md) | Concepts, and a guided tour, screen by screen, of the web editor and the API |
+| [docs/architecture/](docs/architecture/README.md) | How it is built: the parts, runs and workers, sessions, storage, isolation, and the design decisions |
+| [docs/use/](docs/use/README.md) | One page per task (spaces and files, runs, results, functions, sessions, schedules, sharing, packages, images), each in the web UI and with the API |
+| [docs/reference/](docs/reference/README.md) | The HTTP API and [api/openapi.yaml](api/openapi.yaml), gRPC, MCP for AI agents, the notebook library, errors, scopes, settings |
+| [docs/connect/](docs/connect/README.md) | Reading databases, object storage and HTTP APIs where the data lives, and writing results back |
+| [docs/auth/](docs/auth/README.md) | Tokens, identity providers, groups, quotas, administration, web UI sign-in |
 | [docs/deploy/](docs/deploy/README.md) | Installing it: one server, Kubernetes, several machines, checking a deployment |
-| [docs/operate/](docs/operate/README.md) | Running it: monitoring, the audit log, backups, upgrades, capacity, runbooks |
+| [docs/operate/](docs/operate/README.md) | Running it: monitoring, the audit log, backups, upgrades, capacity, images, runbooks |
 | [docs/security/](docs/security/README.md), [docs/isolation/](docs/isolation/README.md) | What nbsandbox protects against, gVisor, and what the isolation tests found |
 | [docs/perf/](docs/perf/README.md) | Performance measurements and soak tests |
-| [docs/project/](docs/project/README.md), [CHANGELOG.md](CHANGELOG.md), [ROADMAP.md](ROADMAP.md) | Releasing, design histories, versions and what's next |
+| [docs/design/](docs/design/README.md) | The plans each feature was built from |
+| [docs/project/](docs/project/README.md), [CHANGELOG.md](CHANGELOG.md), [ROADMAP.md](ROADMAP.md) | Releasing, versions and what's next |
 | [examples/](examples/) | Complete clients (Python, Go) that run a notebook and call a function |
 
 ## Contributing

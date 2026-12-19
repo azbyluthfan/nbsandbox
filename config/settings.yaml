@@ -19,6 +19,7 @@
 #             NBSANDBOX_AZURE_PREFIX, NBSANDBOX_AZURE_CREATE_CONTAINER
 #   auth:     NBSANDBOX_AUTH_BASIC, NBSANDBOX_OIDC_ISSUER (turns tokens on), NBSANDBOX_OIDC_AUDIENCE,
 #             NBSANDBOX_OIDC_JWKS_URL, NBSANDBOX_OIDC_ID_PREFIX, NBSANDBOX_OIDC_ID_CLAIMS,
+#             NBSANDBOX_OIDC_GROUPS_CLAIM, NBSANDBOX_AUTH_GROUPS_MAX_AGE,
 #             NBSANDBOX_OIDC_INTROSPECTION_CLIENT_ID, NBSANDBOX_OIDC_INTROSPECTION_CLIENT_SECRET,
 #             NBSANDBOX_OIDC_INTROSPECTION_CACHE, NBSANDBOX_LOGIN_LIMIT_FAILURES,
 #             NBSANDBOX_TRUSTED_PROXIES
@@ -98,6 +99,7 @@ docker:
 #   tolerations: []                 # to let run Pods onto a tainted node pool
 #   kubeconfig: ""                  # "" = the Pod's service account
 #   probe_targets: []               # host:port pairs a run Pod must not reach, besides the API server and the internet
+#   image_pull_secrets: []          # Secrets in the runs namespace for pulling catalog images from private registries
 
 # Per-run limits. Set here only; requests can never change them.
 limits:

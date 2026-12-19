@@ -1,4 +1,4 @@
-[Docs](../README.md) › [Project](../project/README.md) › Design: bring your own image
+[Docs](../README.md) › [Design](README.md) › bring your own image
 
 # Plan: bring your own image
 

@@ -1,4 +1,4 @@
-[Docs](../README.md) › [Call it from code](../api/README.md) › MCP for AI agents
+[Docs](../README.md) › [Reference](README.md) › MCP for AI agents
 
 # MCP: nbsandbox for AI agents
 

@@ -13,7 +13,7 @@ scripts/nbsandbox.sh spaces create sales-forecast       # → {"id":"…","name"
 scripts/nbsandbox.sh spaces list
 ```
 
-A space can hold up to 500 MiB by default (`uploads.max_space`), **including run outputs and published function versions**. Deleting a space deletes everything in it.
+A space can hold up to 500 MiB by default (`uploads.max_space`; the Helm chart's default is 512 MiB, and 100 MiB per file), **including run outputs and published function versions**. Deleting a space deletes everything in it.
 
 A space can be **shared**: its creator grants others `read`, `write` or `owner`, and each reads data with their own connections ([sharing.md](sharing.md)).
 

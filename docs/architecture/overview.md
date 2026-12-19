@@ -1,4 +1,4 @@
-[Docs](../README.md) › [Get started](../start/README.md) › Architecture
+[Docs](../README.md) › [Architecture](README.md) › Overview
 
 # Architecture: runs, fetchers and credentials
 

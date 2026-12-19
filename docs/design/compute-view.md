@@ -1,4 +1,4 @@
-[Docs](../README.md) › [Project](../project/README.md) › Design: the compute view
+[Docs](../README.md) › [Design](README.md) › the compute view
 
 # Plan: the compute view
 

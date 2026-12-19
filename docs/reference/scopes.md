@@ -1,4 +1,4 @@
-[Docs](../README.md) › [Sign-in and access](../auth/README.md) › Scopes
+[Docs](../README.md) › [Reference](README.md) › Scopes
 
 # Scopes
 

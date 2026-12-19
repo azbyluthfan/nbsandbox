@@ -1,4 +1,4 @@
-[Docs](../README.md) › [Project](../project/README.md) › Design: custom packages per space
+[Docs](../README.md) › [Design](README.md) › custom packages per space
 
 # Plan: custom packages per space
 

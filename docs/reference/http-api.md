@@ -1,4 +1,4 @@
-[Docs](../README.md) › [Call it from code](../api/README.md) › The HTTP API
+[Docs](../README.md) › [Reference](README.md) › The HTTP API
 
 # nbsandbox API
 

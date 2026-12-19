@@ -1,4 +1,4 @@
-[Docs](../README.md) › [Project](../project/README.md) › Design: data outside nbsandbox
+[Docs](../README.md) › [Design](README.md) › data outside nbsandbox
 
 # Plan: data outside nbsandbox
 

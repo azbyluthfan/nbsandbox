@@ -1,4 +1,4 @@
-[Docs](../README.md) › [Project](../project/README.md) › Design: shared spaces
+[Docs](../README.md) › [Design](README.md) › shared spaces
 
 # Plan: shared spaces
 

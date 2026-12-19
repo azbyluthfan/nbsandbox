@@ -4,7 +4,7 @@
 
 gVisor is an optional runtime for the Docker backend that isolates runs more strongly. With the default runtime (`runc`), a notebook's system calls go to the host's Linux kernel, and Docker's controls (no network, no capabilities, seccomp, a read-only root, limits) restrict what they can do. With gVisor, they go to gVisor's own kernel, the Sentry, which runs as an ordinary process under a strict seccomp filter of its own. A bug in the host kernel is then much harder to reach from a notebook.
 
-**When to use it:** whenever the people running notebooks are less trusted than your own team, and before letting spaces bring their own runner images (see the roadmap). The cost is about a second more per run and slower small-file work (below); computation runs at the same speed.
+**When to use it:** whenever the people running notebooks are less trusted than your own team. Images from the operator's catalog need it (or a sandbox RuntimeClass) unless marked `trusted` ([operate/images.md](../operate/images.md)). The cost is about a second more per run and slower small-file work (below); computation runs at the same speed.
 
 **How to switch it on:** set `docker.runtime: runsc` in `settings.yaml` (or `NBSANDBOX_DOCKER_RUNTIME=runsc`). It applies to every run on that server: a request can't choose it, and there is never a fallback to `runc`. If `runsc` is missing, runs fail to start with a clear error. On Kubernetes, use a RuntimeClass instead (`runs.runtimeClass`, docs/deploy/kubernetes.md).
 

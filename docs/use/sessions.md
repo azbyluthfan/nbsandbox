@@ -6,7 +6,7 @@ A **session** is one notebook's live kernel. Run a cell, see its output, keep th
 
 A run executes a whole notebook once, in a fresh container, and returns its result to a caller. A session is for working on a notebook: the kernel stays until you end the session, or until nobody has used it for a while.
 
-What a deployment needs for them is in [Operating sessions](../operate/sessions.md).
+Opening a session, read-only included, needs `write` in the space; a member with `read` can't open one. What a deployment needs for them is in [Operating sessions](../operate/sessions.md).
 
 ## Files: read-write and read-only
 
@@ -53,7 +53,7 @@ A session has a run's resource limits (`limits:` in `settings.yaml`, the default
 
 ## Usage
 
-A session's worker samples it as it does a run: memory and CPU every 5 seconds (every minute after its first hour). Its opener, and the space's owners, can read it:
+A session's worker samples it as it does a run: memory and CPU every 5 seconds on Docker, every 15 on Kubernetes (every minute after its first hour). Its opener, and the space's owners, can read it:
 
 - **`GET /v1/spaces/{id}/sessions/{session_id}/usage`**: its samples and their sum, CPU seconds and peak memory (gRPC `GetSessionUsage`).
 - **`GET /v1/spaces/{id}/sessions?status=ended`**: the space's ended sessions, in the order they ended, each with its usage, and a `next_cursor` to pass as `ended_after` next time, so a backend that bills or meters sessions collects each once (gRPC `ListSessions` with `status: ended`). Ended sessions are kept for `sessions.retention` (7 days): collect well within it.

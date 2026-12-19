@@ -1,4 +1,4 @@
-[Docs](../README.md) › [Project](../project/README.md) › Design: audit log and admin operations
+[Docs](../README.md) › [Design](README.md) › audit log and admin operations
 
 # Plan: audit log and admin operations
 

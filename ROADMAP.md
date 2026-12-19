@@ -102,6 +102,16 @@ For agents and the jobs around them: notebooks and scripts on a schedule, tools 
 - **Writes to external sources:** a connection's owner makes a database or object storage connection writable, with its targets; a notebook appends rows to a listed table or writes a Parquet or CSV file under a listed folder, through its run's fetcher, recorded on the run and in the audit log ([connect/writes.md](docs/connect/writes.md)).
 - **Fonts and previews:** Noto fonts in the runner image, so text beyond Latin doesn't render as boxes; images, PDFs, workbooks and decks preview in the web UI ([use/web-ui.md](docs/use/web-ui.md)).
 
+## Built, not yet released (v0.8.0)
+
+For teams: the software and data a team needs, and access that follows the team.
+
+- **Bring your own image:** the operator lists more runner images, built `FROM` the runner image and pinned by digest; a space chooses one, and functions keep the digest they were published with ([use/images.md](docs/use/images.md), [operate/images.md](docs/operate/images.md)).
+- **Groups in shared spaces:** owners grant a role to an identity provider's group (or a users.yaml group), so a team's members get access as they join it ([auth/groups.md](docs/auth/groups.md)).
+- **Keyed appends and upserts:** a retried run writes its rows once, and runs can update rows on a key ([connect/writes.md](docs/connect/writes.md)).
+- **Creating tables:** a run creates a table from a DataFrame's columns in the schemas a connection allows, never dropping or altering one ([connect/writes.md](docs/connect/writes.md)).
+- **Docs as a tree:** architecture and design decisions, one page per task with the web UI and the API, and a reference section ([docs/README.md](docs/README.md)).
+
 ## Next
 - **Authentication against Entra ID, end to end.** Keycloak is tested end to end (tokens, scopes, audience, token exchange); Entra ID is unit-tested against a local issuer and documented, and needs the same end-to-end test with a real tenant.
 - **Sandboxes on real clusters.** Run the suite under GKE Sandbox (gVisor) and AKS Pod Sandboxing (Kata), and add a GKE Terraform example beside the AKS one. `nbsandbox-report check` makes each one a deploy, a check and a teardown.
@@ -110,9 +120,7 @@ For agents and the jobs around them: notebooks and scripts on a schedule, tools 
 
 | Item | What it adds | Where it lands |
 |---|---|---|
-| Bring your own image | Images an operator offers beside the runner image, built `FROM` it with what a team needs (system software, other packages, other kernels): listed by name and pinned by digest from allowed registries, chosen per space, kept by published functions; under gVisor or a sandbox RuntimeClass unless the operator marks an image trusted ([plan](docs/design/images.md)) | runner images, isolation, runs |
 | More writes to external sources | What writes still leave out: Iceberg writes ([plan](docs/design/writes.md)) | fetcher, runs |
-| Groups in shared spaces | Grant a role to an identity provider's group (a configured claim, such as `groups`), so a team's members get access as they join; the same grants table, another kind of principal ([plan](docs/design/shared-spaces.md)) | auth, spaces, web UI |
 | Other notebook languages | R first, then Julia if asked for. One runner image per language, chosen from the notebook's kernel against an allow-list (smaller and patched separately, rather than one image with every language): the language's kernel, parameter injection (papermill supports R and Julia), a `nbsandbox.output()` equivalent writing the same status file, its package list for the missing-import check, and editor highlighting. Until then, non-Python notebooks are refused | runner images, runs, web UI |
 | A documents image, as an example | Converting PowerPoint and Word files to PDF (LibreOffice) and rendering HTML and CSS to PDF (WeasyPrint): system software pip can't install, too large for the default image. Published as an example built `FROM` the runner image on top of bring your own image, not as a second image nbsandbox maintains to the default image's standard: a team that wants it builds and patches its own copy. Waits for bring your own image | examples, runner images |
 | Injected credentials | A connection's raw credential given to the notebook's own code, for clients that need it themselves (an SDK that signs requests or runs its own OAuth flow, a database driver in the notebook), redacted from logs, outputs and results, with the run's network open to that endpoint only, through the gateway ([plan](docs/design/data-access.md#two-modes-mediated-and-injected)). Waits for a client that needs it | runs, runner image, gateway |

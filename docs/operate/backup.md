@@ -4,7 +4,7 @@
 
 The commands use the `compose` function from [Operating nbsandbox](README.md).
 
-Everything worth keeping is in two places: the **database** (spaces, files and their versions, runs, functions) and the **object store** (the contents of every file, run output and published version, each stored once). The host data folder holds only the working copies of runs that are active right now, so it isn't backed up.
+Everything worth keeping is in two places: the **database** (spaces, each file's current version, runs, functions) and the **object store** (the contents of every file, run output and published version, each stored once). The host data folder holds only the working copies of runs that are active right now, so it isn't backed up.
 
 With the bundled PostgreSQL and RustFS:
 

@@ -15,7 +15,7 @@ scripts/nbsandbox.sh runs follow "$ID" "$RUN"
 
 **Returning a value:** call `nbsandbox.output(value)` in the notebook. When the run succeeds, `GET .../runs/{id}/result` returns it. For publishing a notebook as a function other services call, see [functions.md](functions.md).
 
-**Returning items as they're ready:** instead of one value, a notebook can stream its output with `nbsandbox.emit(item)`, one call per item. Callers following the result get each item at once (see [api.md §6](runs.md#follow-progress-which-stream-to-use)), and the result's `output` is the list of items. A notebook either returns one value or streams items, never both: a notebook that calls both is refused when the run is started (`400`), and a call the check can't see (made indirectly) raises in its cell. If it fails part-way, the items it sent are kept in the result, marked partial. Items convert like `nbsandbox.output`, at most 64 KiB each, 1,000 per run and 1 MiB in total (`runs.max_output`, also the limit for a value `nbsandbox.output` returns); `emit()` sends at most 10 a second, waiting briefly rather than going faster.
+**Returning items as they're ready:** instead of one value, a notebook can stream its output with `nbsandbox.emit(item)`, one call per item. Callers following the result get each item at once (see [following progress](#follow-progress-which-stream-to-use)), and the result's `output` is the list of items. A notebook either returns one value or streams items, never both: a notebook that calls both is refused when the run is started (`400`), and a call the check can't see (made indirectly) raises in its cell. If it fails part-way, the items it sent are kept in the result, marked partial. Items convert like `nbsandbox.output`, at most 64 KiB each, 1,000 per run and 1 MiB in total (`runs.max_output`, also the limit for a value `nbsandbox.output` returns); `emit()` sends at most 10 a second, waiting briefly rather than going faster.
 
 **Progress:** `nbsandbox.progress(0.4, "3 of 8 regions")` tells callers watching (`?include=progress`) how far along it is. It never changes the result.
 
@@ -203,7 +203,7 @@ event: result
 data: {"run_id":"a93e…","status":"succeeded","items":3,"output":[{"region":"jakarta",…},…]}
 ```
 
-The items are exactly the list in the result's `output` (item *i* is `output[i-1]`), so a client can follow the stream, reconnect with `Last-Event-ID`, or read the JSON result afterwards, and deduplicate by run ID and index. A run that fails after sending items still has them: the result carries the `error` and `output` = the items so far, `"partial": true`. A notebook that returns one value sends just the `result` event. See [functions-call.md](functions.md#streamed-output).
+The items are exactly the list in the result's `output` (item *i* is `output[i-1]`), so a client can follow the stream, reconnect with `Last-Event-ID`, or read the JSON result afterwards, and deduplicate by run ID and index. A run that fails after sending items still has them: the result carries the `error` and `output` = the items so far, `"partial": true`. A notebook that returns one value sends just the `result` event. See [functions.md](functions.md#streamed-output).
 
 **What a run reports while it works,** with `?include=` (data: `RunEvent` in the spec):
 - **`progress`:** `nbsandbox.progress(fraction, message)`: `{"kind":"progress","fraction":0.4,"message":"3 of 8 regions"}`.

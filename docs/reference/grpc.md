@@ -1,4 +1,4 @@
-[Docs](../README.md) › [Call it from code](../api/README.md) › gRPC
+[Docs](../README.md) › [Reference](README.md) › gRPC
 
 # gRPC
 

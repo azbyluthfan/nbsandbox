@@ -1,4 +1,4 @@
-[Docs](../README.md) › [Call it from code](../api/README.md) › Errors and retries
+[Docs](../README.md) › [Reference](README.md) › Errors and retries
 
 # Errors and retries
 
