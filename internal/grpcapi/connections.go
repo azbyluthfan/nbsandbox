@@ -68,7 +68,7 @@ func toConnection(v connections.View) *pb.Connection {
 	out := &pb.Connection{Id: v.ID, Name: v.Name, Type: v.Type, Settings: settings,
 		Secret:    &pb.ConnectionSecret{Mode: v.Secret.Mode, Provider: v.Secret.Provider, Ref: v.Secret.Ref},
 		CreatedAt: timestamppb.New(v.CreatedAt), UpdatedAt: timestamppb.New(v.UpdatedAt),
-		Access: v.Access, WriteTables: v.WriteTables, UpsertTables: v.UpsertTables, WritePrefix: v.WritePrefix}
+		Access: v.Access, WriteTables: v.WriteTables, UpsertTables: v.UpsertTables, CreateSchemas: v.CreateSchemas, WritePrefix: v.WritePrefix}
 	for _, u := range v.UsedBy {
 		out.UsedBy = append(out.UsedBy, &pb.ConnectionUse{SpaceId: u.SpaceID, SpaceName: u.SpaceName, Environment: u.Environment, Name: u.Name})
 	}
@@ -151,7 +151,8 @@ func (s *server) CreateConnection(ctx context.Context, req *connect.Request[pb.C
 	audit.SetDetail(ctx, detail)
 	v, err := s.d.Connections.Create(ctx, owner(ctx), connections.Input{Name: m.Name, Type: m.Type,
 		Settings: m.GetSettings().AsMap(), Secret: secretInput(m.Secret),
-		Writes: connections.Writes{Access: m.Access, Tables: m.WriteTables, Upserts: m.UpsertTables, Prefix: m.WritePrefix}})
+		Writes: connections.Writes{Access: m.Access, Tables: m.WriteTables, Upserts: m.UpsertTables, Creates: m.CreateSchemas,
+			Prefix: m.WritePrefix}})
 	if err != nil {
 		return nil, s.connectionErr(err)
 	}
@@ -225,7 +226,11 @@ func (s *server) UpdateConnection(ctx context.Context, req *connect.Request[pb.U
 		t := m.UpsertTables.Tables
 		p.UpsertTables = &t
 	}
-	if p.Access != nil || p.WriteTables != nil || p.UpsertTables != nil || p.WritePrefix != nil {
+	if m.CreateSchemas != nil {
+		t := m.CreateSchemas.Schemas
+		p.CreateSchemas = &t
+	}
+	if p.Access != nil || p.WriteTables != nil || p.UpsertTables != nil || p.CreateSchemas != nil || p.WritePrefix != nil {
 		details = append(details, "access changed")
 	}
 	if len(details) > 0 {

@@ -145,7 +145,12 @@ function accessOf(c) {
   if (c.access !== "read_write") return "read-only";
   if (c.write_prefix) return `writes under ${c.write_prefix}`;
   const ups = c.upsert_tables || [];
-  return `writes ${(c.write_tables || []).join(", ")}${ups.length ? `; upserts ${ups.join(", ")}` : ""}`;
+  const creates = c.create_schemas || [];
+  const parts = [];
+  if ((c.write_tables || []).length) parts.push(`writes ${c.write_tables.join(", ")}`);
+  if (creates.length) parts.push(`creates tables in ${creates.join(", ")}`);
+  if (ups.length) parts.push(`upserts ${ups.join(", ")}`);
+  return parts.join("; ");
 }
 
 function secretOf(c) {
@@ -188,6 +193,9 @@ function editDialog(api, c, done) {
   const upserts = el("textarea", { rows: "2", spellcheck: "false", "aria-label": "Tables runs may also upsert into",
     placeholder: "some of the tables above, one per line: runs may update their rows too" });
   upserts.value = c && c.upsert_tables ? c.upsert_tables.join("\n") : "";
+  const creates = el("textarea", { rows: "2", spellcheck: "false", "aria-label": "Schemas runs may create tables in",
+    placeholder: "schema, one per line (e.g. reports): runs may create tables there, and write them" });
+  creates.value = c && c.create_schemas ? c.create_schemas.join("\n") : "";
   const prefix = el("input", { "aria-label": "Folder runs may write under", placeholder: "e.g. exports/", value: c && c.write_prefix ? c.write_prefix : "" });
   const writes = el("div", { class: "fields" });
   const drawAccess = () => {
@@ -198,6 +206,8 @@ function editDialog(api, c, done) {
     if (access.value !== "read_write") return;
     if (kind === "tables") {
       writes.append(el("label", {}, "Tables runs may append to", tables),
+        el("label", { title: "nbsandbox.create_table creates a table in these schemas (never drops or alters one); runs may append to tables there too: give the database user CREATE on these schemas only" },
+          "Schemas runs may create tables in (optional)", creates),
         el("label", { title: "nbsandbox.upsert updates rows on a key: give the database user UPDATE on these tables only" },
           "Tables runs may also upsert into (optional)", upserts));
     } else {
@@ -248,6 +258,7 @@ function editDialog(api, c, done) {
       if (access.value === "read_write" && kind === "tables") {
         acc.write_tables = tables.value.split(/[\s,]+/).filter(Boolean);
         acc.upsert_tables = upserts.value.split(/[\s,]+/).filter(Boolean);
+        acc.create_schemas = creates.value.split(/[\s,]+/).filter(Boolean);
       }
       if (access.value === "read_write" && kind === "prefix") acc.write_prefix = prefix.value.trim();
     }

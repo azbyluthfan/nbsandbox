@@ -84,6 +84,7 @@ func (s *Service) writeDenied(ctx context.Context, owner string, scope Scope) (s
 type fetcherWrite struct {
 	Tables  []string `json:"tables,omitempty"`
 	Upserts []string `json:"upsert,omitempty"`
+	Creates []string `json:"create,omitempty"` // schemas it may create tables in
 	Prefix  string   `json:"prefix,omitempty"`
 	Refused string   `json:"refused,omitempty"`
 }
@@ -98,17 +99,19 @@ type fetcherWrites struct {
 type record struct {
 	Name   string   `json:"name"`
 	Type   string   `json:"type"`
-	Op     string   `json:"op"` // append, upsert or write_file
+	Op     string   `json:"op"` // append, upsert, write_file or create_table
 	Target string   `json:"target"`
-	Key    []string `json:"key"` // a keyed append's or an upsert's
+	Key    []string `json:"key"` // a keyed append's or an upsert's, a created table's primary key
 	Rows   int64    `json:"rows"`
 	// Rows into a table: nil where the database doesn't tell them apart.
 	Inserted *int64 `json:"inserted"`
 	Updated  *int64 `json:"updated"`
 	Skipped  *int64 `json:"skipped"`
-	Bytes    int64  `json:"bytes"`
-	Outcome  string `json:"outcome"` // ok, refused or failed
-	Reason   string `json:"reason"`
+	// Created: a create_table's, whether it created the table.
+	Created *bool  `json:"created"`
+	Bytes   int64  `json:"bytes"`
+	Outcome string `json:"outcome"` // ok, refused or failed
+	Reason  string `json:"reason"`
 }
 
 // what is how a record names its write: the op, with its key.
@@ -125,6 +128,14 @@ func optional(n *int64) any {
 		return nil
 	}
 	return *n
+}
+
+// optionalBool is b for a log line: its value, or nil.
+func optionalBool(b *bool) any {
+	if b == nil {
+		return nil
+	}
+	return *b
 }
 
 // counts are a table's rows inserted, updated and skipped, those the
@@ -179,13 +190,21 @@ func (s *Service) recorder(id, owner string, scope Scope, key []byte) func(strin
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		if r.Op != "upsert" && r.Op != "append" {
+		if r.Op != "upsert" && r.Op != "append" && r.Op != "create_table" {
 			r.Key = nil
 		}
-		if r.Outcome == "ok" && !scope.Session && (r.Op == "append" || r.Op == "upsert" || r.Op == "write_file") {
+		if r.Op != "create_table" {
+			r.Created = nil
+		} else {
+			r.Rows, r.Bytes, r.Inserted, r.Updated, r.Skipped = 0, 0, nil, nil, nil
+			if r.Created == nil {
+				r.Created = new(bool)
+			}
+		}
+		if r.Outcome == "ok" && !scope.Session && (r.Op == "append" || r.Op == "upsert" || r.Op == "write_file" || r.Op == "create_table") {
 			w := store.RunWrite{RunID: id, Name: r.Name, Type: r.Type, Op: r.Op, Target: r.Target, Key: r.Key,
-				Rows: r.Rows, Bytes: r.Bytes, WrittenAt: s.d.Now()}
-			if r.Op != "write_file" {
+				Rows: r.Rows, Bytes: r.Bytes, Created: r.Created, WrittenAt: s.d.Now()}
+			if r.Op == "append" || r.Op == "upsert" {
 				w.Inserted, w.Updated, w.Skipped = r.Inserted, r.Updated, r.Skipped
 			}
 			if err := s.d.DB.InsertRunWrite(ctx, w); err != nil {
@@ -193,6 +212,12 @@ func (s *Service) recorder(id, owner string, scope Scope, key []byte) func(strin
 			}
 		}
 		status, detail := http.StatusOK, fmt.Sprintf("%s %s %s: %d rows%s, %d bytes", r.what(), r.Name, r.Target, r.Rows, r.counts(), r.Bytes)
+		if r.Op == "create_table" {
+			detail = fmt.Sprintf("%s %s %s: created", r.what(), r.Name, r.Target)
+			if !*r.Created {
+				detail = fmt.Sprintf("%s %s %s: there already, as asked (nothing changed)", r.what(), r.Name, r.Target)
+			}
+		}
 		switch r.Outcome {
 		case "ok":
 		case "refused":
@@ -202,7 +227,7 @@ func (s *Service) recorder(id, owner string, scope Scope, key []byte) func(strin
 		}
 		s.d.Log.Info("connection write", "id", id, "space_id", scope.SpaceID, "owner", owner, "name", r.Name, "op", r.Op,
 			"key", strings.Join(r.Key, ","), "target", r.Target, "rows", r.Rows, "inserted", optional(r.Inserted), "updated", optional(r.Updated),
-			"skipped", optional(r.Skipped), "bytes", r.Bytes, "outcome", r.Outcome)
+			"skipped", optional(r.Skipped), "created", optionalBool(r.Created), "bytes", r.Bytes, "outcome", r.Outcome)
 		if s.audit == nil {
 			return
 		}

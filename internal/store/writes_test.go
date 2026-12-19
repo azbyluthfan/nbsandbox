@@ -27,6 +27,8 @@ func TestRunWrites(t *testing.T) {
 			Inserted: ptr(int64(1)), Updated: ptr(int64(2)), Skipped: ptr(int64(0)), Bytes: 100, WrittenAt: now},
 		{RunID: "r1", Name: "shop", Type: "mysql", Op: "upsert", Target: "crm.scores", Key: []string{"id"}, Rows: 3, Skipped: ptr(int64(0)),
 			Bytes: 100, WrittenAt: now},
+		{RunID: "r1", Name: "crm", Type: "postgresql", Op: "create_table", Target: "reports.daily", Key: []string{"id"}, Created: ptr(true), WrittenAt: now},
+		{RunID: "r1", Name: "crm", Type: "postgresql", Op: "create_table", Target: "reports.daily", Created: ptr(false), WrittenAt: now},
 	} {
 		if err := db.InsertRunWrite(ctx, w); err != nil {
 			t.Fatal(i, err)
@@ -36,7 +38,7 @@ func TestRunWrites(t *testing.T) {
 		t.Fatal("an unknown op recorded")
 	}
 	ws, err := db.RunWrites(ctx, "r1")
-	if err != nil || len(ws) != 4 || ws[0].Name != "crm" || ws[1].Target != "exports/a.parquet" || ws[1].Rows != 9 ||
+	if err != nil || len(ws) != 6 || ws[0].Name != "crm" || ws[1].Target != "exports/a.parquet" || ws[1].Rows != 9 ||
 		ws[0].WrittenAt.UnixMilli() != now.UnixMilli() {
 		t.Fatalf("writes: %+v %v", ws, err)
 	}
@@ -46,8 +48,14 @@ func TestRunWrites(t *testing.T) {
 	if up := ws[2]; up.Op != "upsert" || len(up.Key) != 2 || up.Key[1] != "day" || *up.Inserted != 1 || *up.Updated != 2 || *up.Skipped != 0 {
 		t.Errorf("an upsert: %+v", up)
 	}
-	if my := ws[3]; my.Inserted != nil || my.Updated != nil || my.Skipped == nil {
+	if my := ws[3]; my.Inserted != nil || my.Updated != nil || my.Skipped == nil || my.Created != nil {
 		t.Errorf("counts a database doesn't tell apart: %+v", my)
+	}
+	if c := ws[4]; c.Op != "create_table" || c.Created == nil || !*c.Created || len(c.Key) != 1 || c.Rows != 0 || c.Inserted != nil {
+		t.Errorf("a table created: %+v", c)
+	}
+	if c := ws[5]; c.Created == nil || *c.Created {
+		t.Errorf("a table already there: %+v", c)
 	}
 }
 

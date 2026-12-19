@@ -649,7 +649,7 @@ message Run {
 message RunWrite {
   string connection = 1; // the space's name for it
   string type = 2;
-  string op = 3;     // append, upsert or write_file
+  string op = 3;     // append, upsert, write_file or create_table
   string target = 4; // schema.table, or the object's path in its bucket or container
   int64 rows = 5;
   int64 bytes = 6;   // Arrow bytes the fetcher received
@@ -660,6 +660,9 @@ message RunWrite {
   optional int64 inserted = 9;
   optional int64 updated = 10;
   optional int64 skipped = 11;
+  // A create_table's: whether it created the table (false: it was there
+  // already, as asked); unset for the other ops.
+  optional bool created = 12;
 }
 
 // A run's schedule: its ID, and its name while it exists.
@@ -1172,11 +1175,13 @@ message CreateConnectionRequest {
   ConnectionSecretInput secret = 4;
   // Writes (docs/connect/writes.md): read (the default) or read_write, with
   // write_tables (databases, schema.table) or write_prefix (object storage).
-  // upsert_tables: some of write_tables, which runs may also upsert into.
+  // upsert_tables: tables runs may also upsert into, each in write_tables or
+  // in one of create_schemas: the schemas runs may create tables in.
   string access = 5;
   repeated string write_tables = 6;
   string write_prefix = 7;
   repeated string upsert_tables = 8;
+  repeated string create_schemas = 9;
 }
 // How a secret is kept; never its value.
 message ConnectionSecret {
@@ -1202,7 +1207,8 @@ message Connection {
   string access = 9; // read or read_write
   repeated string write_tables = 10;
   string write_prefix = 11;
-  repeated string upsert_tables = 12; // some of write_tables: runs may upsert into them
+  repeated string upsert_tables = 12; // runs may upsert into them: each in write_tables or in one of create_schemas
+  repeated string create_schemas = 13; // runs may create tables in them, and write those tables
 }
 message ListConnectionsRequest {}
 message ListDefinedConnectionsRequest {}
@@ -1228,11 +1234,16 @@ message UpdateConnectionRequest {
   optional string access = 5; // read drops the targets
   WriteTables write_tables = 6; // replaces them, when given
   optional string write_prefix = 7;
-  WriteTables upsert_tables = 8; // replaces them, when given: some of write_tables
+  WriteTables upsert_tables = 8; // replaces them, when given: each in write_tables or in one of create_schemas
+  CreateSchemas create_schemas = 9; // replaces them, when given
 }
 // A writable database connection's tables, schema.table.
 message WriteTables {
   repeated string tables = 1;
+}
+// The schemas runs may create tables in, through a writable database connection.
+message CreateSchemas {
+  repeated string schemas = 1;
 }
 message DeleteConnectionResponse {}
 message GetSpaceConnectionsRequest {

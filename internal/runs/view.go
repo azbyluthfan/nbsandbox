@@ -217,17 +217,20 @@ type View struct {
 type Write struct {
 	Connection string   `json:"connection"` // the space's name for it
 	Type       string   `json:"type"`
-	Op         string   `json:"op"`            // append, upsert or write_file
+	Op         string   `json:"op"`            // append, upsert, write_file or create_table
 	Target     string   `json:"target"`        // schema.table, or the object's path in its bucket or container
-	Key        []string `json:"key,omitempty"` // a keyed append's or an upsert's key columns
+	Key        []string `json:"key,omitempty"` // a keyed append's or an upsert's key columns, a created table's primary key
 	Rows       int64    `json:"rows"`
 	// Inserted, Updated and Skipped: rows into a table, null where the
 	// database doesn't tell them apart and for files.
-	Inserted *int64    `json:"inserted"`
-	Updated  *int64    `json:"updated"`
-	Skipped  *int64    `json:"skipped"`
-	Bytes    int64     `json:"bytes"` // Arrow bytes the fetcher received
-	At       time.Time `json:"at"`
+	Inserted *int64 `json:"inserted"`
+	Updated  *int64 `json:"updated"`
+	Skipped  *int64 `json:"skipped"`
+	// Created: a create_table's, whether it created the table (false: it
+	// was there already, as asked); absent for the other ops.
+	Created *bool     `json:"created,omitempty"`
+	Bytes   int64     `json:"bytes"` // Arrow bytes the fetcher received
+	At      time.Time `json:"at"`
 }
 
 // ScheduleRef names a run's schedule: its ID, and its name while it exists.
@@ -309,7 +312,7 @@ func (m *Manager) writes(ctx context.Context, runID string) []Write {
 	out := make([]Write, 0, len(ws))
 	for _, w := range ws {
 		out = append(out, Write{Connection: w.Name, Type: w.Type, Op: w.Op, Target: w.Target, Key: w.Key, Rows: w.Rows,
-			Inserted: w.Inserted, Updated: w.Updated, Skipped: w.Skipped, Bytes: w.Bytes, At: w.WrittenAt.UTC()})
+			Inserted: w.Inserted, Updated: w.Updated, Skipped: w.Skipped, Created: w.Created, Bytes: w.Bytes, At: w.WrittenAt.UTC()})
 	}
 	return out
 }

@@ -237,7 +237,7 @@ func (s *Service) Fetcher(ctx context.Context, runID, owner string, names map[st
 			if denied != "" {
 				src.Write = &fetcherWrite{Refused: denied}
 			} else {
-				src.Write = &fetcherWrite{Tables: w.Tables, Upserts: w.Upserts, Prefix: w.Prefix}
+				src.Write = &fetcherWrite{Tables: w.Tables, Upserts: w.Upserts, Creates: w.Creates, Prefix: w.Prefix}
 			}
 		}
 		if PerRun(c.Type, settings) {

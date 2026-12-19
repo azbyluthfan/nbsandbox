@@ -76,3 +76,30 @@ func TestConnectionRPCs(t *testing.T) {
 		}
 	}
 }
+
+// A writable connection's create_schemas: set on create, replaced on
+// update, checked like write_tables.
+func TestConnectionCreateSchemasRPC(t *testing.T) {
+	ctx := context.Background()
+	alice := newServer(t)("alice")
+	settings, _ := structpb.NewStruct(map[string]any{"host": "pg.internal", "database": "crm", "user": "writer"})
+	secret := &pb.ConnectionSecretInput{Kind: &pb.ConnectionSecretInput_Value{Value: "x"}}
+	created, err := alice.conns.CreateConnection(ctx, connect.NewRequest(&pb.CreateConnectionRequest{Name: "crm-w", Type: "postgresql",
+		Settings: settings, Secret: secret, Access: "read_write", CreateSchemas: []string{"reports"}, UpsertTables: []string{"reports.daily"}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := created.Msg
+	if strings.Join(c.CreateSchemas, ",") != "reports" || strings.Join(c.UpsertTables, ",") != "reports.daily" || len(c.WriteTables) != 0 {
+		t.Fatalf("created: %v", c)
+	}
+	up, err := alice.conns.UpdateConnection(ctx, connect.NewRequest(&pb.UpdateConnectionRequest{ConnectionId: c.Id,
+		CreateSchemas: &pb.CreateSchemas{Schemas: []string{"staging", "reports"}}}))
+	if err != nil || strings.Join(up.Msg.CreateSchemas, ",") != "reports,staging" {
+		t.Fatalf("update: %v %v", up, err)
+	}
+	if _, err := alice.conns.UpdateConnection(ctx, connect.NewRequest(&pb.UpdateConnectionRequest{ConnectionId: c.Id,
+		CreateSchemas: &pb.CreateSchemas{Schemas: []string{"reports.daily"}}})); code(err) != connect.CodeInvalidArgument {
+		t.Fatalf("a table as a schema: %v", err)
+	}
+}
