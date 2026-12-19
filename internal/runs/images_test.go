@@ -60,8 +60,8 @@ func TestRunsUseTheSpaceImage(t *testing.T) {
 	}
 	ctx := context.Background()
 	sid := e.space(t, "alice")
-	chooser.HasRequirements = func(_ context.Context, id string) bool {
-		return e.sp.SpaceEntryExists(id, images.RequirementsFile)
+	chooser.HasRequirements = func(ctx context.Context, id string) bool {
+		return e.sp.HasFile(ctx, id, images.RequirementsFile)
 	}
 	if err := e.db.SetSpaceImage(ctx, sid, "docs", e.m.d.Now()); err != nil {
 		t.Fatal(err)

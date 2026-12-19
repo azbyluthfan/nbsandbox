@@ -243,8 +243,8 @@ func run(ctx context.Context, args []string, opt serveOptions) error {
 	chooser := &images.Chooser{
 		Catalog:    catalog,
 		SpaceImage: db.SpaceImage,
-		HasRequirements: func(_ context.Context, spaceID string) bool {
-			return spaceSvc.SpaceEntryExists(spaceID, images.RequirementsFile)
+		HasRequirements: func(ctx context.Context, spaceID string) bool {
+			return spaceSvc.HasFile(ctx, spaceID, images.RequirementsFile)
 		},
 	}
 	if sup != nil {

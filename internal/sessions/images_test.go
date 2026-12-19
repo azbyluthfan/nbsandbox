@@ -26,7 +26,10 @@ func TestSessionUsesTheSpaceImage(t *testing.T) {
 			State: func(ref string) isolation.ImageState {
 				return isolation.ImageState{Image: isolation.Image{ID: "sha256:" + ref}}
 			},
-			SpaceImage:      func(context.Context, string) (string, error) { return spaceImage.Load().(string), nil },
+			SpaceImage: func(context.Context, string) (string, error) {
+				name, _ := spaceImage.Load().(string)
+				return name, nil
+			},
 			HasRequirements: func(context.Context, string) bool { return requirements.Load() },
 		}
 	})
