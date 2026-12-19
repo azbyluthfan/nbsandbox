@@ -120,7 +120,7 @@ code { font: 12.5px var(--mono); background: var(--surface-2); padding: 1px 5px;
 .i-table { --i: url(icons/table.svg); } .i-code { --i: url(icons/code.svg); } .i-upload { --i: url(icons/upload.svg); }
 .i-download { --i: url(icons/download.svg); } .i-plus { --i: url(icons/plus.svg); } .i-play { --i: url(icons/play.svg); }
 .i-stop { --i: url(icons/stop.svg); } .i-clock { --i: url(icons/clock.svg); } .i-pause { --i: url(icons/pause.svg); } .i-more { --i: url(icons/more.svg); } .i-trash { --i: url(icons/trash.svg); }
-.i-pencil { --i: url(icons/pencil.svg); } .i-activity { --i: url(icons/activity.svg); } .i-function { --i: url(icons/function.svg); }
+.i-pencil { --i: url(icons/pencil.svg); } .i-eye { --i: url(icons/eye.svg); } .i-activity { --i: url(icons/activity.svg); } .i-function { --i: url(icons/function.svg); }
 .i-chevron-right { --i: url(icons/chevron-right.svg); } .i-chevron-down { --i: url(icons/chevron-down.svg); }
 .i-x { --i: url(icons/x.svg); } .i-sidebar { --i: url(icons/sidebar.svg); } .i-copy { --i: url(icons/copy.svg); }
 .i-check { --i: url(icons/check.svg); } .i-box { --i: url(icons/box.svg); } .i-search { --i: url(icons/search.svg); }
@@ -714,3 +714,5 @@ ul.artifacts li button { margin-left: 8px; }
 .artifact-preview { margin: 12px 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 .preview-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; word-break: break-all; }
 .preview-head .spacer { flex: 1; }
+.preview-frame { display: block; width: 100%; border: 1px solid var(--border); border-radius: var(--radius-sm); background: #fff; }
+.preview-rendered > p { margin: 0 0 8px; font-size: 13px; }

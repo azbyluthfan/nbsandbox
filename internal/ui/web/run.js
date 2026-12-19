@@ -8,6 +8,7 @@ import { el, clear, toast, badge, timeAgo, formatBytes, icon } from "./dom.js";
 import { encodePath } from "./api.js";
 import { codeBlock, isScript, kindOf, decode, renderNotebook, renderTable, renderText, MAX_PREVIEW_BYTES } from "./viewers.js";
 import { renderPreview, MAX_BINARY_PREVIEW_BYTES } from "./previews.js";
+import { renderedKind, renderRendered } from "./rendered.js";
 import { renderUsage } from "./charts.js";
 
 const ACTIVE = new Set(["queued", "running"]);
@@ -203,6 +204,7 @@ export function showRun(main, api, space, runId, onChange) {
       const none = () => {};
       if (kind === "notebook") p = { node: renderNotebook(decode(bytes)), dispose: none };
       else if (kind === "table") p = { node: renderTable(decode(bytes), a.path), dispose: none };
+      else if (renderedKind(a.path)) p = renderRendered(decode(bytes), renderedKind(a.path));
       else if (kind === "text") p = { node: renderText(decode(bytes), a.path), dispose: none };
       else p = await renderPreview(bytes, a.path);
     } catch (e) {

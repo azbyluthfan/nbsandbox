@@ -54,7 +54,9 @@ func TestNoExternalOrInlineCode(t *testing.T) {
 		if err != nil || d.IsDir() {
 			return err
 		}
-		if strings.HasPrefix(p, "web/vendor/") {
+		// The vendored bundles, and the preview frame's own files, which
+		// run only under framePolicy (TestPreviewFrame).
+		if strings.HasPrefix(p, "web/vendor/") || strings.HasPrefix(p, "web/frame/") {
 			return nil
 		}
 		b, _ := fs.ReadFile(webFS, p)
@@ -102,4 +104,46 @@ func TestVendoredBundle(t *testing.T) {
 			t.Errorf("the editor bundle contains %q", bad)
 		}
 	}
+}
+
+// The preview frame is served sandboxed, with scripts but no network, and
+// only the UI may frame it; nothing else is framable. The UI's own page code
+// never loads the frame's libraries.
+func TestPreviewFrame(t *testing.T) {
+	h := Static()
+	for _, path := range []string{"/frame/preview.html", "/frame/preview.js"} {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req.Host = "nbsandbox.example.com:8090"
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		csp := rec.Header().Get("Content-Security-Policy")
+		if rec.Code != http.StatusOK || !strings.HasPrefix(csp, "sandbox allow-scripts;") ||
+			!strings.Contains(csp, "connect-src 'none'") || !strings.Contains(csp, "default-src 'none'") ||
+			!strings.Contains(csp, "form-action 'none'") || !strings.HasSuffix(csp, "frame-ancestors 'self' http://nbsandbox.example.com:8090") ||
+			!strings.Contains(csp, "script-src 'self' http://nbsandbox.example.com:8090 ") || strings.Contains(csp, "allow-same-origin") {
+			t.Fatalf("%s: %d %q", path, rec.Code, csp)
+		}
+	}
+	// A Host that could end a directive is left out.
+	if p := framePolicy("evil.com; script-src *"); strings.Contains(p, "evil") {
+		t.Fatalf("bad host in policy: %q", p)
+	}
+	// Every other file keeps frame-ancestors 'none'.
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/vendor/preview.js", nil))
+	if !strings.Contains(rec.Header().Get("Content-Security-Policy"), "frame-ancestors 'none'") {
+		t.Fatal("vendor files must not be framable")
+	}
+	_ = fs.WalkDir(webFS, "web", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || strings.HasPrefix(p, "web/frame/") || strings.HasPrefix(p, "web/vendor/") {
+			return err
+		}
+		b, _ := fs.ReadFile(webFS, p)
+		for _, lib := range []string{"vendor/preview.js", "vendor/mermaid.js"} {
+			if strings.Contains(string(b), lib) {
+				t.Errorf("%s loads %s, which may run only in the preview frame", p, lib)
+			}
+		}
+		return nil
+	})
 }

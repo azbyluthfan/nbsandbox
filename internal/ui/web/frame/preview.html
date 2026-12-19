@@ -1,0 +1,19 @@
+<!doctype html>
+<!-- Copyright 2026 The nbsandbox Authors. SPDX-License-Identifier: Apache-2.0 -->
+<!--
+  The frame that shows a Markdown or HTML file rendered. Served with a policy
+  of its own (ui.go, framePolicy): a sandbox with a unique origin, scripts
+  allowed (an HTML file's charts need them) but no network at all, so what it
+  shows can't reach the UI, its cookies, the API or anywhere else. The page
+  posts the text in; the frame posts its height back.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Preview</title>
+<link rel="stylesheet" href="preview.css">
+<script src="../vendor/preview.js"></script>
+<script src="preview.js"></script>
+</head>
+<body></body>
+</html>

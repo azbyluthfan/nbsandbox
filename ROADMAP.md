@@ -110,6 +110,7 @@ For teams: the software and data a team needs, and access that follows the team.
 - **Groups in shared spaces:** owners grant a role to an identity provider's group (or a users.yaml group), so a team's members get access as they join it ([auth/groups.md](docs/auth/groups.md)).
 - **Keyed appends and upserts:** a retried run writes its rows once, and runs can update rows on a key ([connect/writes.md](docs/connect/writes.md)).
 - **Creating tables:** a run creates a table from a DataFrame's columns in the schemas a connection allows, never dropping or altering one ([connect/writes.md](docs/connect/writes.md)).
+- **Markdown and HTML shown rendered in the web UI:** Mermaid diagrams included; HTML's scripts run in a sandbox with no network ([use/web-ui.md](docs/use/web-ui.md)).
 - **Docs as a tree:** architecture and design decisions, one page per task with the web UI and the API, and a reference section ([docs/README.md](docs/README.md)).
 
 ## Next
@@ -120,7 +121,6 @@ For teams: the software and data a team needs, and access that follows the team.
 
 | Item | What it adds | Where it lands |
 |---|---|---|
-| Rendered Markdown and HTML previews | The web UI renders a space's or a run's Markdown (with Mermaid diagrams) and HTML instead of showing their text: the common formats agents write reports in. HTML in an iframe sandboxed without same-origin access, as notebook outputs already are, so a file's scripts can't act as the viewer | web UI |
 | Interactive charts in the runner image | Plotly or Altair (Vega-Lite) beside matplotlib, with static export (kaleido or vl-convert), so the same chart is a live view in a preview and an image in a PDF or deck. A chart as a spec is small and easy for an agent to change | runner image, web UI |
 | Views in the agent's chat (MCP Apps) | `nbsandbox-mcp` returns a run's HTML artifact or chart as an MCP Apps view (a `ui://` resource, `text/html;profile=mcp-app`, stable since 2026-01-26), so hosts that support it (Claude, ChatGPT) show it live in the conversation rather than as a file. Needs a short design first: which outputs become views, what a view may call back, its content security policy | MCP |
 | More writes to external sources | What writes still leave out: Iceberg writes ([plan](docs/design/writes.md)) | fetcher, runs |
