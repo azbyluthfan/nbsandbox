@@ -2,7 +2,7 @@
 
 # A Tour of nbsandbox
 
-A walk through what nbsandbox does, screen by screen: first the web editor, then the same things through the API, the way another service uses it. Every screenshot and every output below is real, taken from the development stack (`make up`) with the example notebooks in [examples/notebooks](../../examples/notebooks). `make tour` retakes the screenshots (`TOUR_ONLY=sessions` only those of the live session, steps 13 to 15; `TOUR_ONLY=reports` steps 21 to 24). Step 21's image comes from a catalog with an image named `reports`: [scripts/tour/run.sh](../../scripts/tour/run.sh) says how the stack was started.
+A walk through what nbsandbox does, screen by screen: first the web editor, then the same things through the API, the way another service uses it. Every screenshot and every output below is real, taken from the development stack (`make up`) with the example notebooks in [examples/notebooks](../../examples/notebooks). `make tour` retakes the screenshots (`TOUR_ONLY=sessions` only those of the live session, steps 13 to 15; `TOUR_ONLY=reports` steps 21 to 24, `TOUR_ONLY=rendered` steps 25 and 26). Step 21's image comes from a catalog with an image named `reports`: [scripts/tour/run.sh](../../scripts/tour/run.sh) says how the stack was started.
 
 The example is a small sales analysis: [sales_report.ipynb](../../examples/notebooks/sales_report.ipynb) reads `data/sales.csv`, summarises one region's last few months, returns the totals as JSON and writes a CSV file; [sales_by_month.ipynb](../../examples/notebooks/sales_by_month.ipynb) sends the same numbers month by month as it computes them.
 
@@ -155,5 +155,17 @@ The runner image has the libraries for the documents people ask for (PowerPoint,
 ![Changing crm-prod: access Read and write, the tables runs may append to, the schemas they may create tables in, the tables they may upsert into](../images/tour/24-connection-writes.png)
 
 A connection can also be **writable**: its owner lists the only tables runs may append to, the schemas they may create tables in, and the tables they may upsert into. A notebook then writes results back with `nbsandbox.append`, `nbsandbox.create_table` or `nbsandbox.upsert`, through its fetcher, and each write is recorded on the run and in the audit log ([connect/writes.md](../connect/writes.md)).
+
+### 25. A Markdown file, rendered
+
+![The quarterly reports space's README.md rendered: a heading, a table of its notebooks, and a Mermaid diagram of how the reports are made](../images/tour/25-markdown.png)
+
+Markdown and HTML files open rendered: Markdown in GitHub's flavour, with tables, task lists and Mermaid diagrams (a ```` ```mermaid ```` block). **Edit** switches to the editor; **Preview** shows the text rendered again, unsaved changes included. Reports, READMEs and the notes an agent writes are readable as they are meant to be ([use/web-ui.md](../use/web-ui.md)).
+
+### 26. An interactive chart
+
+![A run of charts.ipynb: its artifacts chart.html, chart.png and chart.vl.json, with chart.html previewed as an interactive line chart of sales by region](../images/tour/26-chart-preview.png)
+
+The runner image has Altair (Vega-Lite): [charts.ipynb](../../examples/notebooks/charts.ipynb) saves one chart as a self-contained HTML page, a PNG and its spec. **Preview** on the HTML page shows the chart live, with its tooltips and legend. An HTML file runs its own scripts here, in a sandbox that can't load anything from the network or reach nbsandbox, so a chart works when its libraries are inside the page (`inline=True`) ([use/results.md](../use/results.md#building-documents)).
 
 Next: [part 2, the API](tour-api.md).

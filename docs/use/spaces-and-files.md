@@ -72,7 +72,7 @@ scripts/nbsandbox.sh files delete-folder "$ID" data/2026       # a folder and ev
 
 The first page lists your spaces and those shared with you ([tour, step 1](../start/tour.md#1-spaces)); **New space** makes one, and asks for its image when the operator offers more than one. A space's page ([step 2](../start/tour.md#2-a-space)) shows its notebooks with their last run, its files, its connections' names, schedules and members; its header says when it expires if unused and which image it runs in, with **Change** for owners ([step 21](../start/tour.md#21-a-space-on-its-own-image-deleted-when-unused)).
 
-The file tree on the left uploads files and folders (or drop them on it), makes folders, renames, moves and deletes. Notebooks open in the editor, other text files in a plain editor, and images, PDFs, workbooks and decks in a preview. Saving sends the version you opened, so the editor tells you when someone changed the file meanwhile instead of overwriting it. Everything else the web UI does is in [web-ui.md](web-ui.md).
+The file tree on the left uploads files and folders (or drop them on it), makes folders, renames, moves and deletes. Notebooks open in the editor, Markdown and HTML files rendered (**Edit** opens them in the editor), other text files in a plain editor, and images, PDFs, workbooks and decks in a preview. Saving sends the version you opened, so the editor tells you when someone changed the file meanwhile instead of overwriting it. Everything else the web UI does is in [web-ui.md](web-ui.md).
 
 ## With the API
 

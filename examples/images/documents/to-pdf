@@ -1,0 +1,26 @@
+#!/bin/sh
+# Copyright 2026 The nbsandbox Authors
+# SPDX-License-Identifier: Apache-2.0
+#
+# to-pdf FILE [OUTDIR]: converts a PowerPoint, Word or Excel file (or an
+# OpenDocument one) to FILE's name with .pdf, in OUTDIR (default: FILE's
+# folder), with LibreOffice. Prints the PDF's path.
+#
+# A run's root file system is read-only and /tmp is writable, so
+# LibreOffice keeps its profile in /tmp/lo-profile (made on the first call,
+# which takes a few seconds more). Two conversions at once in one run would
+# share that profile: run them one after the other, or give each its own
+# with LO_PROFILE.
+set -eu
+[ $# -ge 1 ] && [ $# -le 2 ] || { echo "usage: to-pdf FILE [OUTDIR]" >&2; exit 2; }
+in=$1
+outdir=${2:-$(dirname "$in")}
+profile=${LO_PROFILE:-/tmp/lo-profile}
+name=$(basename "$in")
+pdf="$outdir/${name%.*}.pdf"
+rm -f "$pdf"
+HOME=${HOME:-/tmp} soffice -env:UserInstallation="file://$profile" --headless --norestore --nolockcheck \
+	--convert-to pdf --outdir "$outdir" "$in" >&2
+# soffice exits 0 even when it couldn't convert: the PDF is the proof.
+[ -s "$pdf" ] || { echo "to-pdf: LibreOffice made no PDF from $in" >&2; exit 1; }
+echo "$pdf"

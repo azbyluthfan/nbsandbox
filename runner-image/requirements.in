@@ -13,6 +13,11 @@ ipykernel
 numpy
 pandas
 matplotlib
+# Interactive charts: Altair (Vega-Lite) saves a chart as one HTML file with
+# the Vega libraries inlined, and as PNG, SVG or PDF through vl-convert;
+# both work with no network
+altair
+vl-convert-python
 
 # External data: nbsandbox.sql and stream speak Arrow Flight to the run's fetcher
 pyarrow

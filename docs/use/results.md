@@ -55,6 +55,34 @@ SimpleDocTemplate(os.path.join(out, "report.pdf"), pagesize=A4).build(
 
 A chart goes into a deck, a Word document or a PDF as a PNG: save the matplotlib figure into `out` first, then `slide.shapes.add_picture(...)`, `doc.add_picture(...)` or reportlab's `Image(...)`. [tests/workloads/documents.ipynb](../../tests/workloads/documents.ipynb) builds one of each.
 
+**Interactive charts.** The image has **Altair** (Vega-Lite) and **vl-convert**. An Altair chart is a spec: a short JSON document that says what to draw, easy to read and change. Save it as one HTML page for an interactive view (tooltips, zoom, a legend that picks a series), and as PNG, SVG or PDF for a deck, a Word document or a PDF:
+
+```python
+import os
+import altair as alt
+import pandas as pd
+
+alt.renderers.enable("svg")  # the notebook shows a static SVG
+out = os.environ["NBSANDBOX_OUTPUT_DIR"]
+sales = pd.read_csv("data/sales.csv")
+chart = alt.Chart(sales).mark_line(point=True).encode(
+    x="month:O", y="amount:Q", color="region:N", tooltip=["region", "month", "amount"])
+
+chart.save(os.path.join(out, "chart.html"), inline=True)  # the page and the Vega libraries, about 900 KB
+chart.save(os.path.join(out, "chart.png"), scale_factor=2)  # or .svg, .pdf
+with open(os.path.join(out, "chart.vl.json"), "w") as f:
+    f.write(chart.to_json())  # the spec alone
+```
+
+- **Runs have no network.** Without `inline=True` the page loads the Vega libraries from a CDN, and draws nothing where the CDN can't be reached; with it, the libraries are in the page (vl-convert supplies them), so it opens anywhere, offline too.
+- **In the notebook**, Altair's default display also loads the libraries from a CDN, and `output.html` runs no scripts: `alt.renderers.enable("svg")` (or `"png"`) shows the chart as an image instead.
+- **vl-convert draws the images** itself, with no browser: saving a PNG takes a fraction of a second.
+- **In the web UI**, **Preview** on the HTML page shows the chart live (its scripts run in a sandbox with no network, so the libraries must be inside the page), and Markdown files a run writes are shown rendered ([tour, step 26](../start/tour.md#26-an-interactive-chart)).
+
+[examples/notebooks/charts.ipynb](../../examples/notebooks/charts.ipynb) saves one chart in all three forms.
+
+**Converting Office files and HTML to PDF** needs LibreOffice or WeasyPrint, which the runner image doesn't have. Your operator can offer an image with both ([images.md](images.md); for operators, [operate/images.md](../operate/images.md#example-a-documents-image)).
+
 **Fonts.** The image has the Noto fonts: every script but Chinese, Japanese and Korean in `/usr/share/fonts/truetype/noto/` (TrueType: `NotoSans-Regular.ttf`, `NotoSans-Bold.ttf`, `NotoSansArabic-Regular.ttf`, `NotoSansHebrew-Regular.ttf`, `NotoSansDevanagari-Regular.ttf`, `NotoSansThai-Regular.ttf`, `NotoSerif-Regular.ttf` and so on), and Noto Sans CJK (regular weight only) for those, in `/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc`. Decks, Word documents and workbooks name their fonts and the program that opens them draws the text, so they look as usual. In what the run draws itself:
 - **Charts** (matplotlib, seaborn) draw any of these scripts, mixed in one label: the default font is DejaVu Sans as before, and each character it lacks comes from a Noto font (`rcParams["font.family"]` lists them), shaped and right to left where the script needs it. Chinese, Japanese and Korean use Noto Sans CJK SC's forms; to prefer another region's, put its family first: `plt.rcParams["font.family"] = ["Noto Sans CJK JP", *plt.rcParams["font.family"]]` (or `KR`, `TC`, `HK`). seaborn's `set_theme()` replaces the list with its own fonts, so give it the image's: `sns.set_theme(font=matplotlib.rcParamsDefault["font.family"])`.
 - **reportlab's built-in fonts** (Helvetica, Times, Courier) cover Western European text only: `Łódź` or `東京` comes out as black boxes. Register a Noto font and name it, per paragraph or per run with `<font name="…">`:

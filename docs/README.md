@@ -11,7 +11,7 @@ Every page of the documentation is listed here once, under what you want to do, 
 New to nbsandbox: its terms, and what it does screen by screen. Index: [start/](start/README.md).
 
 - [Concepts](start/concepts.md): the terms nbsandbox uses (space, run, session, function, schedule, connection, fetcher, member, image, worker...), each in a paragraph with where it is explained.
-- [Tour: the web editor](start/tour.md): the web editor screen by screen (spaces, editing with completion, a run followed live, publishing a function, a live session, connections, the workers, sharing with people and groups, a space's image and expiry, schedules, previewing a deck, writable connections).
+- [Tour: the web editor](start/tour.md): the web editor screen by screen (spaces, editing with completion, a run followed live, publishing a function, a live session, connections, the workers, sharing with people and groups, a space's image and expiry, schedules, previewing a deck, writable connections, Markdown rendered with a diagram, an interactive chart).
 - [Tour: the API](start/tour-api.md): the same things with curl (starting a run, following its log, getting the result, calling a function), the way another service uses nbsandbox.
 
 ## Architecture

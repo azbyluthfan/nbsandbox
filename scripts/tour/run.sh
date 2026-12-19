@@ -10,7 +10,8 @@
 # retakes only the live session's screenshots (13-15); it needs one free
 # session for the user (sessions.per_user). TOUR_ONLY=compute retakes only
 # 16-20 (connections, the compute view, members), TOUR_ONLY=reports 21-24
-# (the reports space: image, expiry, schedule, a deck; a writable connection).
+# (the reports space: image, expiry, schedule, a deck; a writable connection),
+# TOUR_ONLY=rendered 25-26 (its README rendered, a chart previewed).
 # Step 21 shows the space's image when the catalog has one named reports:
 # scripts/images-settings.sh with the derived test image, renamed (make test-image). The connections steps need them on:
 # NBSANDBOX_CONNECTIONS_ENABLED=true NBSANDBOX_CONNECTIONS_ALLOWED=crm.db.internal,api.internal,idp.internal make up
@@ -36,12 +37,13 @@ curl -fsS -u "$AUTH" -X DELETE "$API/v1/spaces/$space/members/bob" >/dev/null 2>
 # And with a group, read (users.yaml's groups: basic auth's provider).
 curl -fsS -u "$AUTH" -X PUT -H 'Content-Type: application/json' -d '{"role":"read"}' "$API/v1/spaces/$space/members/group:basic:analysts" >/dev/null
 
-# A second space for the reports (21-23): the operator's "reports" image
+# A second space for the reports (21-23, 25-26): the operator's "reports" image
 # when the catalog offers it (make tour's settings: bin/tour/settings.yaml),
 # deleted after 30 days unused, the deck notebook on a weekly schedule.
 reports=$(python3 scripts/tour/space.py "$API" "$AUTH" "quarterly reports")
 curl -fsS -u "$AUTH" -F file=@examples/notebooks/sales_deck.ipynb "$API/v1/spaces/$reports/files" >/dev/null
 curl -fsS -u "$AUTH" -F file=@examples/notebooks/data/sales.csv "$API/v1/spaces/$reports/files?folder=data" >/dev/null
+curl -fsS -u "$AUTH" -F file=@examples/notebooks/charts.ipynb -F file=@examples/reports/README.md "$API/v1/spaces/$reports/files" >/dev/null
 image='"expires_after":"720h"'
 curl -fsS -u "$AUTH" "$API/v1/images" 2>/dev/null | grep -q '"name":"reports"' && image="$image,\"image\":\"reports\""
 curl -fsS -u "$AUTH" -X PATCH -H 'Content-Type: application/json' -d "{$image}" "$API/v1/spaces/$reports" >/dev/null
