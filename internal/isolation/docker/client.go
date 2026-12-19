@@ -92,6 +92,7 @@ type ContainerSummary struct {
 	ID      string
 	Labels  map[string]string
 	Running bool
+	Created time.Time
 }
 
 // Info is what nbsandboxd needs from `docker info`.
@@ -260,7 +261,8 @@ func (m *mobyClient) ContainerList(ctx context.Context, label string) ([]Contain
 	}
 	out := make([]ContainerSummary, 0, len(res.Items))
 	for _, c := range res.Items {
-		out = append(out, ContainerSummary{ID: c.ID, Labels: c.Labels, Running: c.State == container.StateRunning})
+		out = append(out, ContainerSummary{ID: c.ID, Labels: c.Labels, Running: c.State == container.StateRunning,
+			Created: time.Unix(c.Created, 0)})
 	}
 	return out, nil
 }

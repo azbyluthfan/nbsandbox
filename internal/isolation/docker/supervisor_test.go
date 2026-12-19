@@ -202,3 +202,40 @@ type labelClient struct {
 func (l *labelClient) ImageInspect(context.Context, string) (Image, error) {
 	return Image{ID: "sha256:abc", Labels: map[string]string{"io.nbsandbox.manifest": l.label}}, nil
 }
+
+// exportsClient lists export containers and records which are removed.
+type exportsClient struct {
+	fakeClient
+	list    []ContainerSummary
+	removed []string
+}
+
+func (f *exportsClient) ContainerList(_ context.Context, label string) ([]ContainerSummary, error) {
+	if label != LabelExport {
+		return nil, nil
+	}
+	return f.list, nil
+}
+
+func (f *exportsClient) ContainerRemove(_ context.Context, id string) error {
+	f.removed = append(f.removed, id)
+	return nil
+}
+
+// Export containers an nbsandboxd stopped mid-read left behind are removed
+// once Docker is up: stopped and old ones only, since another nbsandboxd on
+// the host may be using a new one.
+func TestSupervisorRemovesLeftoverExports(t *testing.T) {
+	old := time.Now().Add(-time.Hour)
+	f := &exportsClient{list: []ContainerSummary{
+		{ID: "old-exited", Created: old},
+		{ID: "old-running", Created: old, Running: true},
+		{ID: "new-created", Created: time.Now()},
+	}}
+	s := newTestSupervisor(f, "", nil)
+	s.check(context.Background())
+	s.check(context.Background())
+	if strings.Join(f.removed, ",") != "old-exited" {
+		t.Fatalf("removed %v, want only old-exited, once", f.removed)
+	}
+}

@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"time"
 
 	"github.com/moby/moby/api/pkg/stdcopy"
 
@@ -92,6 +93,33 @@ func RunInImage(ctx context.Context, c Client, image, runtime string, cmd []stri
 		return nil, fmt.Errorf("exit %d: %s", st.ExitCode, bytes.TrimSpace(errOut.Bytes()))
 	}
 	return out.Bytes(), nil
+}
+
+// exportLeftoverAge is how old a stopped export container must be before
+// it counts as left behind: a read takes seconds, and another nbsandboxd on
+// the same Docker host may be between creating and starting one.
+const exportLeftoverAge = 10 * time.Minute
+
+// removeExportLeftovers removes the export containers (RunInImage,
+// ReadImageFile) that an nbsandboxd stopped mid-read left behind: stopped
+// and older than exportLeftoverAge. Their images can't be removed while
+// they exist.
+func (s *Supervisor) removeExportLeftovers(ctx context.Context) {
+	cctx, cancel := context.WithTimeout(ctx, s.cfg.CallTimeout)
+	defer cancel()
+	list, err := s.client.ContainerList(cctx, LabelExport)
+	if err != nil {
+		s.cfg.Logger.Warn("list leftover export containers", "error", err)
+		return
+	}
+	for _, c := range list {
+		if c.Running || time.Since(c.Created) < exportLeftoverAge {
+			continue
+		}
+		if err := s.client.ContainerRemove(cctx, c.ID); err != nil && !IsNotFound(err) {
+			s.cfg.Logger.Warn("remove leftover export container", "container", c.ID, "error", err)
+		}
+	}
 }
 
 // limitedWriter keeps at most n bytes and reports an error past them.
