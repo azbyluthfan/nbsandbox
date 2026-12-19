@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/azbyluthfan/nbsandbox/internal/images"
 	"github.com/azbyluthfan/nbsandbox/internal/runs"
 	"github.com/azbyluthfan/nbsandbox/internal/spaces"
 	"github.com/azbyluthfan/nbsandbox/internal/store"
@@ -423,6 +424,12 @@ func TestClassify(t *testing.T) {
 		runs.ErrPackagesBuilding:                     refused,
 		errors.New("connection reset"):               unexpected,
 		fmt.Errorf("wrapped: %w", runs.ErrSpaceBusy): busy,
+		// The target's image (docs/use/images.md): being pulled waits; a
+		// retired image, a missing scope or a requirements.txt is refused.
+		&images.UnavailableError{Name: "docs"}:       unavailable,
+		&images.RetiredError{Name: "docs"}:           refused,
+		&images.ScopeError{Name: "docs", Scope: "x"}: refused,
+		&images.RequirementsError{Name: "docs"}:      refused,
 	} {
 		if got := classify(err); got != want {
 			t.Errorf("%v: %v, want %v", err, got, want)

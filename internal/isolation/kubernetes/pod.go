@@ -38,8 +38,9 @@ const (
 const stageDone = "/run/.nbsandbox-staged"
 
 // runnerEntrypoint is the runner image's entrypoint, started once the files
-// are in (exec: the wrapper is PID 1, so SIGTERM reaches it).
-var runnerEntrypoint = []string{"python", "/opt/nbsandbox/nbsandbox_runner.py"}
+// are in (exec: the wrapper is PID 1, so SIGTERM reaches it). Set here
+// whatever the image's own: a catalog image can't change what a run starts.
+var runnerEntrypoint = []string{"python", isolation.RunnerScript}
 
 // Config is how run Pods are placed.
 type Config struct {
@@ -53,6 +54,9 @@ type Config struct {
 	// any owner override) gets twice its allowance instead.
 	SpaceBytes int64
 	WorkerID   string
+	// ImagePullSecrets name Secrets in Namespace that run and session Pods
+	// pull their image with (a private registry's catalog images).
+	ImagePullSecrets []string
 }
 
 // podDisk is the size limit of a run Pod's /space and of its /run: twice
@@ -171,6 +175,9 @@ func buildPod(cfg Config, spec isolation.RunSpec) *corev1.Pod {
 				},
 			},
 		},
+	}
+	for _, name := range cfg.ImagePullSecrets {
+		pod.Spec.ImagePullSecrets = append(pod.Spec.ImagePullSecrets, corev1.LocalObjectReference{Name: name})
 	}
 	if spec.PackagesDir != "" {
 		withPackages(pod)

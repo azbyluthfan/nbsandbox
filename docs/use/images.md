@@ -31,13 +31,19 @@ gRPC: `CreateSpaceRequest.image`, `UpdateSpaceRequest.image`. Every view of a sp
 - **A run's result names its image:** `result.image` has its `name`, its `ref` (by digest) and its `id`.
 - **The editor's completions** follow the image: `GET /v1/runtime/completions?image=<name>`.
 
+## Functions and schedules
+
+- **A published function version keeps its image:** publishing records the space's image name and its digest (`image` in the version's view, `{"name": "documents", "ref": "…@sha256:…"}`). Calls to that version run on that digest, even after the operator updates the image; publish again to take the new one. A version on `default` records no digest: its calls follow the runner image, as before.
+- **A version whose image the operator removed** from the catalog is refused when called (`409`): publish it again from a space with another image.
+- **Schedules follow their target:** a notebook schedule runs in the space's image at each fire; a function schedule in its version's. A fire refused for its image (removed, out of scope, `requirements.txt`) is recorded as refused; one whose image isn't ready yet waits, as when no worker can take runs.
+
 ## Refusals
 
 | When | Answer |
 |---|---|
 | The name isn't in the catalog | `400`, naming it |
 | The image needs a scope you don't have (the operator's choice) | `403`, naming the scope; also when setting it on a space |
-| The operator removed the image from the catalog | `409` when a run or session starts, until an owner picks another |
+| The operator removed the image from the catalog | `409` when a run or session starts, until an owner picks another; for a function version, until it is published again |
 | The workers don't have the image ready yet (being pulled, or broken) | `503` `image_unavailable` with the reason and `Retry-After`; the other images keep working |
 | The space has a `requirements.txt` at its top level and an image other than `default` | `400`, naming the file and the image |
 

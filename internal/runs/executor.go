@@ -729,11 +729,19 @@ func (e *executor) watchDisk(ctx context.Context, spaceID string, stop context.C
 	}
 }
 
-// imageFor is the image a run starts in: its space's, now (a queued run
-// takes the space's image when it starts).
+// imageFor is the image a run starts in: a function call's, its version's
+// (by the digest it was published with); another run's, its space's, now
+// (a queued run takes the space's image when it starts).
 func (e *executor) imageFor(ctx context.Context, r store.Run) (images.Chosen, error) {
 	if e.d.Images == nil {
 		return images.Chosen{Name: images.Default, Ref: e.cfg.Image, ID: e.d.ImageID()}, nil
+	}
+	if r.Function != "" {
+		fv, err := e.d.DB.GetFunctionVersion(ctx, r.SpaceID, r.Function, r.Version)
+		if err != nil {
+			return images.Chosen{}, fmt.Errorf("its function version: %w", err)
+		}
+		return e.d.Images.ForVersion(ctx, fv.Image, fv.ImageRef)
 	}
 	return e.d.Images.ForSpace(ctx, r.SpaceID)
 }

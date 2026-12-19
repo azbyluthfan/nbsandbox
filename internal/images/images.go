@@ -161,6 +161,18 @@ type Chooser struct {
 // (RequirementsError), and the backend has it ready (UnavailableError; for
 // default, availability is the run manager's own check).
 func (c *Chooser) ForSpace(ctx context.Context, spaceID string) (Chosen, error) {
+	ch, err := c.Pin(ctx, spaceID)
+	if err != nil {
+		return Chosen{}, err
+	}
+	return c.ready(ch.Name, ch.Ref)
+}
+
+// Pin is the space's image as a function version records it at publish:
+// checked as ForSpace does, but not whether the workers have it ready. A
+// version on default records no reference: its calls follow the runner
+// image, which a release updates.
+func (c *Chooser) Pin(ctx context.Context, spaceID string) (Chosen, error) {
 	name := Default
 	if c.SpaceImage != nil {
 		n, err := c.SpaceImage(ctx, spaceID)
@@ -179,7 +191,7 @@ func (c *Chooser) ForSpace(ctx context.Context, spaceID string) (Chosen, error) 
 	if name != Default && c.HasRequirements != nil && c.HasRequirements(ctx, spaceID) {
 		return Chosen{}, &RequirementsError{Name: name}
 	}
-	return c.ready(name, e.Ref)
+	return Chosen{Name: name, Ref: e.Ref}, nil
 }
 
 // ForVersion is the image a published function version's call gets: the

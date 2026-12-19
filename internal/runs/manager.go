@@ -365,6 +365,9 @@ type submission struct {
 	version      int
 	packageLock  string            // a published version's packages
 	connections  map[string]string // a published version's names and their types
+	// A published version's image: its name and the reference it was
+	// published with.
+	image, imageRef string
 }
 
 func (m *Manager) submit(ctx context.Context, owner, spaceID string, req SubmitRequest, sub submission) (View, bool, error) {
@@ -372,7 +375,7 @@ func (m *Manager) submit(ctx context.Context, owner, spaceID string, req SubmitR
 	if err := CheckLanguage(nb); err != nil {
 		return View{}, false, err
 	}
-	img, err := m.chooseImage(ctx, spaceID)
+	img, err := m.chooseImage(ctx, spaceID, sub)
 	if err != nil {
 		return View{}, false, err
 	}
@@ -973,9 +976,20 @@ func (m *Manager) chooseSize(ctx context.Context, name string) (string, error) {
 // chooseImage checks the image a new run would get now (its space's: still
 // offered, usable by the caller, ready on the workers). The run takes the
 // space's image again when it starts.
-func (m *Manager) chooseImage(ctx context.Context, spaceID string) (images.Chosen, error) {
-	if m.d.Images == nil {
+func (m *Manager) chooseImage(ctx context.Context, spaceID string, sub submission) (images.Chosen, error) {
+	switch {
+	case m.d.Images == nil:
 		return images.Chosen{Name: images.Default, Ref: m.cfg.Image}, nil
+	case sub.function != "": // a published version: its own image
+		return m.d.Images.ForVersion(ctx, sub.image, sub.imageRef)
 	}
 	return m.d.Images.ForSpace(ctx, spaceID)
+}
+
+// pinImage is the image a version being published keeps.
+func (m *Manager) pinImage(ctx context.Context, spaceID string) (images.Chosen, error) {
+	if m.d.Images == nil {
+		return images.Chosen{Name: images.Default}, nil
+	}
+	return m.d.Images.Pin(ctx, spaceID)
 }

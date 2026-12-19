@@ -11,6 +11,7 @@ import (
 
 	"github.com/azbyluthfan/nbsandbox/internal/connections"
 	"github.com/azbyluthfan/nbsandbox/internal/contract"
+	"github.com/azbyluthfan/nbsandbox/internal/images"
 	"github.com/azbyluthfan/nbsandbox/internal/spaces"
 	"github.com/azbyluthfan/nbsandbox/internal/store"
 )
@@ -38,6 +39,17 @@ type VersionView struct {
 	// Connections are the names it reads and their types; an invocation
 	// needs the same names, of the same types, bound in its environment.
 	Connections map[string]string `json:"connections,omitempty"`
+	// Image is the image its calls run in: the space's when it was
+	// published, by digest (docs/use/images.md).
+	Image VersionImage `json:"image"`
+}
+
+// VersionImage is a function version's image: its catalog name and the
+// reference it was published with ("" for default, whose calls follow the
+// runner image).
+type VersionImage struct {
+	Name string `json:"name"`
+	Ref  string `json:"ref,omitempty"`
 }
 
 // ContractView is a version's contract: JSON Schemas, null when absent.
@@ -55,7 +67,8 @@ type ContractView struct {
 
 func versionView(fv store.FunctionVersion, withContract bool) VersionView {
 	v := VersionView{Function: fv.Function, Version: fv.Version, Notebook: fv.Notebook, NotebookSHA256: fv.NotebookSHA256,
-		BundleBytes: fv.BundleBytes, CreatedBy: fv.CreatedBy, CreatedAt: fv.CreatedAt.UTC(), Files: []string{}}
+		BundleBytes: fv.BundleBytes, CreatedBy: fv.CreatedBy, CreatedAt: fv.CreatedAt.UTC(), Files: []string{},
+		Image: VersionImage{Name: images.Name(fv.Image), Ref: fv.ImageRef}}
 	_ = json.Unmarshal([]byte(fv.FilesJSON), &v.Files)
 	_ = json.Unmarshal([]byte(connectionsJSON(fv.Connections)), &v.Connections)
 	if withContract {
@@ -136,6 +149,11 @@ func (m *Manager) Publish(ctx context.Context, owner, spaceID, name string, req 
 		return VersionView{}, &contract.Error{Msg: "this server requires every function to declare input and output schemas " +
 			"(functions.require_schemas); " + where}
 	}
+	// The version keeps the space's image as it is now, by digest.
+	img, err := m.pinImage(ctx, spaceID)
+	if err != nil {
+		return VersionView{}, err
+	}
 	// The version keeps the exact packages the space has now: wait for
 	// them to be built (before taking the publish lock).
 	lock, err := m.publishLock(ctx, spaceID)
@@ -167,6 +185,9 @@ func (m *Manager) Publish(ctx context.Context, owner, spaceID, name string, req 
 	fv := store.FunctionVersion{SpaceID: spaceID, Function: name, Version: version, Notebook: req.Notebook,
 		FilesJSON: string(fj), NotebookSHA256: nbSHA, BundleBytes: size, CreatedBy: owner,
 		CreatedAt: m.d.Now(), Files: refs, PackageLock: lock}
+	if !img.Default() {
+		fv.Image, fv.ImageRef = img.Name, img.Ref
+	}
 	if c.HasInput() {
 		fv.ContractInput = string(c.InputJSON)
 	}
@@ -241,7 +262,7 @@ func (m *Manager) Invoke(ctx context.Context, owner, spaceID, name string, req I
 	return m.submit(ctx, owner, spaceID, SubmitRequest{Notebook: fv.Notebook, IdempotencyKey: req.IdempotencyKey, Environment: req.Environment,
 		Credentials: req.Credentials, Size: req.Size, Fire: req.Fire},
 		submission{notebook: nb, params: params, outputSchema: c, function: name, version: fv.Version, packageLock: fv.PackageLock,
-			connections: conns})
+			connections: conns, image: fv.Image, imageRef: fv.ImageRef})
 }
 
 // Functions lists a space's functions.

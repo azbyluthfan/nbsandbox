@@ -9,6 +9,7 @@ import (
 	"errors"
 	"log/slog"
 	"sync"
+	"time"
 
 	"github.com/azbyluthfan/nbsandbox/internal/api"
 	"github.com/azbyluthfan/nbsandbox/internal/blob"
@@ -163,5 +164,32 @@ func runnerImageCheck(sup backendSupervisor) func(context.Context) error {
 			return obs.Degraded(err)
 		}
 		return nil
+	}
+}
+
+// wantVersionImages keeps the digests that published function versions run
+// on watched by this worker's supervisor (pulled and read, as the catalog's
+// are), every minute until ctx ends: a call can start on any worker, so
+// each has them ready before the first call rather than refusing it.
+// Versions whose image name the catalog no longer has are refused anyway.
+func wantVersionImages(ctx context.Context, refs func(context.Context) (map[string]string, error), catalog *images.Catalog,
+	w isolation.ImageWanter, log *slog.Logger) {
+	for {
+		byRef, err := refs(ctx)
+		if err != nil && ctx.Err() == nil {
+			log.Warn("could not list the images of published function versions", "error", err)
+		}
+		var want []string
+		for ref, name := range byRef {
+			if _, ok := catalog.Get(name); ok {
+				want = append(want, ref)
+			}
+		}
+		w.Want(want...)
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(time.Minute):
+		}
 	}
 }

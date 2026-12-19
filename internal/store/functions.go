@@ -35,6 +35,10 @@ type FunctionVersion struct {
 	PackageLock string
 	// Connections is what it reads: {"name": "type"} as JSON ("{}": nothing).
 	Connections string
+	// Image is the space's image when it was published ("" default), and
+	// ImageRef that image's reference, pinned by digest ("" for default:
+	// its calls follow the runner image).
+	Image, ImageRef string
 	// Files is what the version holds (the notebook included): index rows,
 	// recorded with the version; the contents are in object storage.
 	Files []ContentRef
@@ -77,10 +81,12 @@ func (db *DB) AddFunctionVersion(ctx context.Context, fv FunctionVersion) error 
 	}
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO function_versions(space_id, function, version, notebook, files_json, contract_input, contract_output,
-		                              contract_mode, contract_mode_declared, notebook_sha256, bundle_bytes, created_by, created_at, package_lock, connections)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		                              contract_mode, contract_mode_declared, notebook_sha256, bundle_bytes, created_by, created_at, package_lock, connections,
+		                              image, image_ref)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		fv.SpaceID, fv.Function, fv.Version, fv.Notebook, fv.FilesJSON, fv.ContractInput, fv.ContractOutput,
-		modeOrSingle(fv.ContractMode), fv.ContractModeDeclared, fv.NotebookSHA256, fv.BundleBytes, fv.CreatedBy, at, fv.PackageLock, connectionsOrEmpty(fv.Connections)); err != nil {
+		modeOrSingle(fv.ContractMode), fv.ContractModeDeclared, fv.NotebookSHA256, fv.BundleBytes, fv.CreatedBy, at, fv.PackageLock, connectionsOrEmpty(fv.Connections),
+		fv.Image, fv.ImageRef); err != nil {
 		return err
 	}
 	for _, f := range fv.Files {
@@ -132,7 +138,7 @@ func (db *DB) GetFunction(ctx context.Context, spaceID, name string) (Function, 
 }
 
 const fvCols = "space_id, function, version, notebook, files_json, contract_input, contract_output, contract_mode, contract_mode_declared, " +
-	"notebook_sha256, bundle_bytes, created_by, created_at, package_lock, connections"
+	"notebook_sha256, bundle_bytes, created_by, created_at, package_lock, connections, image, image_ref"
 
 func modeOrSingle(m string) string {
 	if m == "" {
@@ -145,7 +151,8 @@ func scanFV(s interface{ Scan(...any) error }) (FunctionVersion, error) {
 	var fv FunctionVersion
 	var at int64
 	err := s.Scan(&fv.SpaceID, &fv.Function, &fv.Version, &fv.Notebook, &fv.FilesJSON, &fv.ContractInput, &fv.ContractOutput,
-		&fv.ContractMode, &fv.ContractModeDeclared, &fv.NotebookSHA256, &fv.BundleBytes, &fv.CreatedBy, &at, &fv.PackageLock, &fv.Connections)
+		&fv.ContractMode, &fv.ContractModeDeclared, &fv.NotebookSHA256, &fv.BundleBytes, &fv.CreatedBy, &at, &fv.PackageLock, &fv.Connections,
+		&fv.Image, &fv.ImageRef)
 	fv.CreatedAt = time.UnixMilli(at)
 	return fv, err
 }
@@ -216,4 +223,24 @@ func connectionsOrEmpty(s string) string {
 		return "{}"
 	}
 	return s
+}
+
+// FunctionImageRefs returns the image references published function
+// versions run on, other than the runner image's, each once: workers keep
+// them pulled and read (docs/project/plan-images.md, I6).
+func (db *DB) FunctionImageRefs(ctx context.Context) (map[string]string, error) {
+	rows, err := db.r.QueryContext(ctx, "SELECT DISTINCT image, image_ref FROM function_versions WHERE image_ref <> ''")
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string]string{}
+	for rows.Next() {
+		var name, ref string
+		if err := rows.Scan(&name, &ref); err != nil {
+			return nil, err
+		}
+		out[ref] = name
+	}
+	return out, rows.Err()
 }
