@@ -573,9 +573,11 @@ test-expiry: dev-data ## Expiring spaces end to end against the dev stack (about
 TEST_IMAGE ?= nbsandbox-test-derived:dev
 
 .PHONY: test-image
-test-image: ## Build the derived test image FROM the runner image (tests/images/derived: humanize and jq; Docker needed)
+test-image: ## Build the derived test image FROM the runner image (tests/images/derived: humanize and jq), and its second edition (Docker needed)
 	docker build -q --build-arg RUNNER=$(RUNNER_IMAGE) --build-arg BUILDER=$(BUILDER_IMAGE) -t $(TEST_IMAGE) tests/images/derived >/dev/null
 	@echo "built $(TEST_IMAGE) ($$(docker image inspect $(TEST_IMAGE) --format '{{index .RepoDigests 0}}'))"
+	docker build -q --build-arg RUNNER=$(RUNNER_IMAGE) --build-arg BUILDER=$(BUILDER_IMAGE) --build-arg EDITION=2 -t $(TEST_IMAGE)2 tests/images/derived >/dev/null
+	@echo "built $(TEST_IMAGE)2 ($$(docker image inspect $(TEST_IMAGE)2 --format '{{index .RepoDigests 0}}'): the same, another digest"
 
 .PHONY: test-images
 test-images: dev-data runner-image test-image ## Bring your own image end to end: the dev stack with the derived test image in its catalog (restarts the stack)
@@ -583,9 +585,11 @@ test-images: dev-data runner-image test-image ## Bring your own image end to end
 	-@$(CLUSTER) stop >/dev/null 2>&1
 	@mkdir -p bin/test-images
 	scripts/images-settings.sh $(TEST_IMAGE) "$(NBSANDBOX_DOCKER_RUNTIME)" > bin/test-images/settings.yaml
+	scripts/images-settings.sh $(TEST_IMAGE)2 "$(NBSANDBOX_DOCKER_RUNTIME)" > bin/test-images/settings-2.yaml
 	NBSANDBOX_SETTINGS=$(CURDIR)/bin/test-images/settings.yaml NBSANDBOX_SESSIONS_PER_USER=0 $(COMPOSE) up -d --build --force-recreate nbsandboxd
-	NBSANDBOX_TEST_IMAGES=1 $(GO) test -tags integration -count=1 -timeout 15m -run '^TestImages' $(TESTFLAGS) ./tests/integration/; \
-		status=$$?; $(COMPOSE) up -d --force-recreate nbsandboxd; exit $$status
+	NBSANDBOX_SETTINGS=$(CURDIR)/bin/test-images/settings.yaml NBSANDBOX_TEST_IMAGES_NEXT=$(CURDIR)/bin/test-images/settings-2.yaml \
+		NBSANDBOX_SESSIONS_PER_USER=0 NBSANDBOX_TEST_IMAGES=1 $(GO) test -tags integration -count=1 -timeout 15m -run '^TestImages' $(TESTFLAGS) ./tests/integration/; \
+		status=$$?; NBSANDBOX_SETTINGS= $(COMPOSE) up -d --force-recreate nbsandboxd; exit $$status
 
 .PHONY: test-connections
 test-connections: dev-data fetcher-image ## Reading external data, end to end: the dev stack with connections on, sources on the gateway's network

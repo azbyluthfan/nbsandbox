@@ -38,7 +38,7 @@ func TestSupervisor(t *testing.T) {
 	ctx := context.Background()
 	s, changes := newSupervisor(t)
 	probeOut := "PROBE DONE\n"
-	s.runPod = func(_ context.Context, role string, cmd []string) (string, string, error) {
+	s.runPod = func(_ context.Context, role, _ string, cmd []string) (string, string, error) {
 		switch role {
 		case "manifest":
 			return manifest + "\n", "docker.io/library/runner@sha256:abc", nil
@@ -94,11 +94,11 @@ func TestSupervisorConfigErrors(t *testing.T) {
 	}
 	// A bad manifest: not ready.
 	s.b.cfg.RuntimeClass = ""
-	s.runPod = func(context.Context, string, []string) (string, string, error) { return "not json", "", nil }
+	s.runPod = func(context.Context, string, string, []string) (string, string, error) { return "not json", "", nil }
 	if st := s.check(ctx); st.Up || st.ImageErr == nil {
 		t.Fatalf("bad manifest %+v", st)
 	}
-	s.runPod = func(context.Context, string, []string) (string, string, error) {
+	s.runPod = func(context.Context, string, string, []string) (string, string, error) {
 		return "", "", errors.New("ErrImagePull")
 	}
 	if st := s.check(ctx); st.Up || s.ImageCheck(ctx) == nil && st.ImageErr == nil {

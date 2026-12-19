@@ -384,6 +384,15 @@ message FunctionVersion {
   google.protobuf.Timestamp created_at = 8;
   Contract contract = 9;
   map<string, string> connections = 10; // the names it reads and their connection types
+  // The image its calls run in: its space's when it was published.
+  VersionImage image = 11;
+}
+
+message VersionImage {
+  string name = 1; // its catalog name ("default": the runner image)
+  // The reference it was published with, by digest; "" for default, whose
+  // calls follow the runner image.
+  string ref = 2;
 }
 
 message Contract {

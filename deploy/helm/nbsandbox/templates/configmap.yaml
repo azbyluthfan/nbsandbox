@@ -31,6 +31,17 @@ data:
       {{- with .Values.runs.tolerations }}
       tolerations: {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- with .Values.imagePullSecrets }}
+      image_pull_secrets:
+      {{- range . }}
+        - {{ .name | quote }}
+      {{- end }}
+      {{- end }}
+    {{- with .Values.images.catalog }}
+    images:
+      allowed_registries: {{ toJson $.Values.images.allowedRegistries }}
+      catalog: {{ toJson . }}
+    {{- end }}
     limits:
       memory: {{ .Values.runs.memory | quote }}
       cpus: {{ .Values.runs.cpus }}

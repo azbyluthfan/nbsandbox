@@ -354,6 +354,9 @@ func run(ctx context.Context, args []string, opt serveOptions) error {
 			return err
 		}
 		go sup.Run(supCtx)
+		if w, ok := sup.(isolation.ImageWanter); ok && cfg.Executes() {
+			go wantVersionImages(supCtx, db.FunctionImageRefs, catalog, w, logger)
+		}
 		checks = append(checks,
 			obs.CheckFunc{CheckName: "docker", Fn: sup.DockerCheck},
 			obs.CheckFunc{CheckName: "runner_image", Fn: runnerImageCheck(sup)},

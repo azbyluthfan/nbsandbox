@@ -1180,6 +1180,7 @@ paths:
         "429": { $ref: "#/components/responses/TooManyRequests" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: "The version's image was removed from the catalog: publish it again", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "422":
           description: |
             Idempotency-Key reused with another body; dependencies missing with
@@ -1232,6 +1233,7 @@ paths:
         "429": { $ref: "#/components/responses/TooManyRequests" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: "The version's image was removed from the catalog: publish it again", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "422":
           description: Idempotency-Key reused with another body, or dependencies missing with dependency_check=reject
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
@@ -2990,6 +2992,17 @@ components:
           type: object
           additionalProperties: { type: string }
           description: "The names it reads and their connection types ({\"crm\": \"postgresql\"}), from its space's bindings when it was published"
+        image:
+          type: object
+          description: |
+            The image its calls run in: its space's when it was published
+            (docs/use/images.md). Calls use that digest even after the
+            operator updates the image; a version whose image was removed
+            from the catalog is refused (409): publish it again.
+          required: [name]
+          properties:
+            name: { type: string, description: "Its catalog name (default: the runner image)" }
+            ref: { type: string, description: "The reference it was published with, by digest; absent for default, whose calls follow the runner image" }
     Contract:
       type: object
       required: [function, version, input, mode, mode_inferred, output, item]

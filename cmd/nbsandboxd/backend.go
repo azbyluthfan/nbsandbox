@@ -46,13 +46,13 @@ func newBackend(cfg config.Settings, workerID string, catalogRefs []string, log 
 		}
 		b := kubernetes.NewBackend(kubernetes.Config{
 			Namespace: cfg.Kubernetes.Namespace, RuntimeClass: cfg.Kubernetes.RuntimeClass, NodeSelector: cfg.Kubernetes.NodeSelector,
-			Tolerations: tolerations,
+			Tolerations: tolerations, ImagePullSecrets: cfg.Kubernetes.ImagePullSecrets,
 			// /space and /run on the node: the space quota, twice (the
 			// space's files and what the run writes).
 			SpaceBytes: 2 * int64(cfg.Uploads.MaxSpace), WorkerID: workerID,
 		}, client, restCfg, log)
 		sup := kubernetes.NewSupervisor(b, kubernetes.SupervisorConfig{
-			Image: cfg.Docker.Image, ProbeTargets: probeTargets(cfg), SetUpGauge: metrics.DockerUp.Set, Logger: log, OnChange: onChange,
+			Image: cfg.Docker.Image, Images: catalogRefs, ProbeTargets: probeTargets(cfg), SetUpGauge: metrics.DockerUp.Set, Logger: log, OnChange: onChange,
 		})
 		return b, sup, func() {}, nil
 	}

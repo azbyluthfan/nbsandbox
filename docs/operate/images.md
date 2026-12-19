@@ -55,6 +55,12 @@ A derived image adds software that runs next to the users' code, so it widens wh
 - **An image other than `default` runs only in a sandbox by default:** gVisor on Docker (`docker.runtime: runsc`, [isolation/gvisor.md](../isolation/gvisor.md)), or a sandbox RuntimeClass on Kubernetes (`kubernetes.runtime_class`). Under runc without one, nbsandboxd refuses to start, naming the image.
 - **`trusted: true`** vouches for an image you built or reviewed: it may run under runc too. nbsandboxd logs a warning for each trusted image under runc at startup.
 
+## Getting images onto workers (Kubernetes)
+
+- **The kubelet pulls each image by digest** when a Pod needs it. For a private registry, list the pull Secrets in the chart's `imagePullSecrets` (settings `kubernetes.image_pull_secrets`): run and session Pods, and the one-off Pods that read an image's manifest, carry them. Create each Secret in the runs namespace too: a Pod can only use Secrets of its own namespace. A Pod that can't pull fails with the kubelet's reason.
+- **Each worker reads each image's manifest and completion index** in one-off Pods of that image (no network, the run Pod's restrictions and RuntimeClass), once per reference; a failure is retried after a minute, backing off to an hour. Until then the image isn't ready, as on Docker.
+- **Helm:** `images.allowedRegistries` and `images.catalog` (written into the settings' `images`); an image that isn't `trusted` needs `runs.runtimeClass`.
+
 ## Getting images onto workers (Docker)
 
 - **nbsandboxd pulls every catalog image by digest** at startup, in the background, through the Docker API. Pulls are anonymous: for a private registry, pull the image on the host yourself (`docker pull <ref>` after `docker login`) before or after starting nbsandboxd; it uses the local image once it is there. A failed pull is retried every minute, backing off to an hour.
@@ -63,9 +69,13 @@ A derived image adds software that runs next to the users' code, so it widens wh
 - **The socket proxy must allow pulls:** `POST /images/create`. The Compose files allow it; add it to your own proxy's rules.
 - **In a cluster,** every worker pulls and reads every image; an API node answers from the workers' reports, and an image is ready when any worker that is up has it ready.
 
+## Published functions
+
+A function version keeps the image it was published with, by digest: calls run on that digest after you update the image ([use/images.md](../use/images.md#functions-and-schedules)). So workers keep those digests too: every minute each worker lists the digests that published versions use, for image names the catalog still has, and pulls and reads them as it does the catalog's. A digest goes out of use when no version uses it (versions are deleted with their function or space), or when you remove its name from the catalog, which refuses those versions (`409`) until they are published again. Versions on `default` follow the runner image.
+
 ## Disk
 
-Every catalog image is on every worker. A derived image shares the runner image's layers, so it costs only what it adds, but each update is another copy until Docker's image prune removes the old one: leave room for two of each. `docker image ls` shows the sizes; `GET /v1/runtime?image=<name>` names the reference.
+Every catalog image is on every worker, and so is every digest a published function version still uses. A derived image shares the runner image's layers, so it costs only what it adds, but each update is another copy for as long as versions published before it are kept: leave room for two of each, and prune images no longer in use (`docker image prune`; on Kubernetes the kubelet's image garbage collection). `docker image ls` shows the sizes; `GET /v1/runtime?image=<name>` names the reference.
 
 ## Packages
 

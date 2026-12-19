@@ -137,6 +137,92 @@ func TestRunsUseTheSpaceImage(t *testing.T) {
 	}
 }
 
+// A function version keeps the image it was published with: its calls run
+// on that digest after the catalog entry moves to another; republishing
+// takes the new one; once the name leaves the catalog, calls are refused
+// (409). A version on default records no digest.
+func TestFunctionVersionsKeepTheirImage(t *testing.T) {
+	const newRef = "ghcr.io/acme/docs@sha256:d0c6"
+	var mu sync.Mutex
+	var started []string
+	var chooser *images.Chooser
+	e := newEnvWith(t, func(d *Deps, db *store.DB, _ string) {
+		chooser = &images.Chooser{
+			Catalog: images.NewCatalog("nbsandbox-runner:test", images.Entry{Name: "docs", Ref: testDocsRef}),
+			State: func(ref string) isolation.ImageState {
+				return isolation.ImageState{Image: isolation.Image{ID: "id-" + ref}}
+			},
+			SpaceImage: db.SpaceImage,
+		}
+		d.Images = chooser
+	})
+	e.be.behave = func(ctx context.Context, spec isolation.RunSpec, out isolation.LineSink) (isolation.RunResult, error) {
+		mu.Lock()
+		started = append(started, spec.Image)
+		mu.Unlock()
+		return succeed(0)(ctx, spec, out)
+	}
+	ctx := context.Background()
+	sid := e.space(t, "alice")
+	def, err := e.m.Publish(ctx, "alice", sid, "plain", PublishRequest{Notebook: "nb.ipynb"})
+	if err != nil || def.Image.Name != images.Default || def.Image.Ref != "" {
+		t.Fatalf("default version %+v %v", def.Image, err)
+	}
+	if err := e.db.SetSpaceImage(ctx, sid, "docs", e.m.d.Now()); err != nil {
+		t.Fatal(err)
+	}
+	v1, err := e.m.Publish(ctx, "alice", sid, "fn", PublishRequest{Notebook: "nb.ipynb"})
+	if err != nil || v1.Image.Name != "docs" || v1.Image.Ref != testDocsRef {
+		t.Fatalf("v1 %+v %v", v1.Image, err)
+	}
+
+	// The operator updates the image: v1 keeps its digest.
+	chooser.Catalog = images.NewCatalog("nbsandbox-runner:test", images.Entry{Name: "docs", Ref: newRef})
+	if v := e.call(t, sid, 1); v.Result.Image.Ref != testDocsRef || v.Result.Image.Name != "docs" || v.Result.Image.ID != "id-"+testDocsRef {
+		t.Fatalf("v1 call %+v", v.Result.Image)
+	}
+	v2, err := e.m.Publish(ctx, "alice", sid, "fn", PublishRequest{Notebook: "nb.ipynb"})
+	if err != nil || v2.Image.Ref != newRef {
+		t.Fatalf("v2 %+v %v", v2.Image, err)
+	}
+	if v := e.call(t, sid, 2); v.Result.Image.Ref != newRef {
+		t.Fatalf("v2 call %+v", v.Result.Image)
+	}
+	got, err := e.m.FunctionVersion(ctx, "alice", sid, "fn", 1)
+	if err != nil || got.Image.Ref != testDocsRef {
+		t.Fatalf("v1 read back %+v %v", got.Image, err)
+	}
+
+	// The image leaves the catalog: its versions are refused, default's not.
+	chooser.Catalog = images.NewCatalog("nbsandbox-runner:test")
+	var re *images.RetiredError
+	if _, _, err := e.m.Invoke(ctx, "alice", sid, "fn", InvokeRequest{Version: 1}); !errors.As(err, &re) || !strings.Contains(err.Error(), "publish it again") {
+		t.Fatalf("retired: %v", err)
+	}
+	run, _, err := e.m.Invoke(ctx, "alice", sid, "plain", InvokeRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v := e.wait(t, "alice", sid, run.ID, true); v.Result.Image.Name != images.Default || v.Result.Image.Ref != "nbsandbox-runner:test" {
+		t.Fatalf("default call %+v", v.Result.Image)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if strings.Join(started, " ") != testDocsRef+" "+newRef+" nbsandbox-runner:test" {
+		t.Fatalf("backend images %v", started)
+	}
+}
+
+// call calls a version of the function fn and waits for its run.
+func (e *env) call(t *testing.T, spaceID string, version int) View {
+	t.Helper()
+	run, _, err := e.m.Invoke(context.Background(), "alice", spaceID, "fn", InvokeRequest{Version: version})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return e.wait(t, "alice", spaceID, run.ID, true)
+}
+
 // waitIdle waits until the space has no queued or running run.
 func (e *env) waitIdle(t *testing.T, owner, spaceID string) {
 	t.Helper()

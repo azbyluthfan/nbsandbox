@@ -138,3 +138,86 @@ func waitImageReady(t *testing.T, name string) {
 		time.Sleep(2 * time.Second)
 	}
 }
+
+// A published function keeps its image's digest after the operator moves
+// the catalog entry to another build: make test-images gives the second
+// settings (the derived image's second edition) in
+// NBSANDBOX_TEST_IMAGES_NEXT, and the test restarts nbsandboxd with them.
+// A version published after that takes the new digest.
+func TestImagesFunctionKeepsItsDigest(t *testing.T) {
+	needImages(t)
+	first, next := os.Getenv("NBSANDBOX_SETTINGS"), os.Getenv("NBSANDBOX_TEST_IMAGES_NEXT")
+	if first == "" || next == "" {
+		t.Skip("two settings files: make test-images")
+	}
+	needCompose(t)
+	waitImageReady(t, "derived")
+	sp := imageSpace(t, "alice", "derived")
+	type version struct {
+		Image struct{ Name, Ref string } `json:"image"`
+	}
+	publishProbe := func() version {
+		t.Helper()
+		r := jsonCall(t, "POST", "/v1/spaces/"+sp+"/functions/probe/versions", "alice", map[string]any{"notebook": "probe.ipynb"}, nil)
+		if r.Code != http.StatusCreated {
+			t.Fatalf("publish: %d %s", r.Code, r.Body)
+		}
+		var v version
+		r.json(t, &v)
+		return v
+	}
+	v1 := publishProbe()
+	if v1.Image.Name != "derived" || !strings.Contains(v1.Image.Ref, "@sha256:") {
+		t.Fatalf("v1 image %+v", v1.Image)
+	}
+
+	restart := func(settings string) {
+		t.Helper()
+		t.Setenv("NBSANDBOX_SETTINGS", settings)
+		compose(t, "up", "-d", "--force-recreate", "nbsandboxd")
+		if err := waitReady(2 * time.Minute); err != nil {
+			t.Fatalf("not ready after the restart: %v", err)
+		}
+	}
+	restart(next)
+	t.Cleanup(func() { restart(first) })
+	waitImageReady(t, "derived")
+	var info struct {
+		Image struct{ Ref string } `json:"image"`
+	}
+	call(t, "GET", "/v1/runtime?image=derived", "alice", nil, nil).json(t, &info)
+	if info.Image.Ref == v1.Image.Ref || !strings.Contains(info.Image.Ref, "@sha256:") {
+		t.Fatalf("the catalog entry didn't move: %s", info.Image.Ref)
+	}
+
+	// Version 1 runs on its own digest (the workers keep it ready; a 503
+	// while they read it is retried).
+	var res callerResult
+	deadline := time.Now().Add(3 * time.Minute)
+	for {
+		code, r, body := invoke(t, sp, "probe/versions/1/invoke", map[string]any{})
+		if code == http.StatusOK {
+			res = r
+			break
+		}
+		if code != http.StatusServiceUnavailable || time.Now().After(deadline) {
+			t.Fatalf("call v1: %d %s", code, body)
+		}
+		time.Sleep(2 * time.Second)
+	}
+	if res.Status != "succeeded" || !strings.Contains(string(res.Output), `"big":"1,234,567"`) {
+		t.Fatalf("v1: %s %s", res.Status, res.Output)
+	}
+	var run struct {
+		Result struct {
+			Image struct{ Name, Ref string } `json:"image"`
+		} `json:"result"`
+	}
+	call(t, "GET", "/v1/spaces/"+sp+"/runs/"+res.RunID, "alice", nil, nil).json(t, &run)
+	if run.Result.Image.Ref != v1.Image.Ref {
+		t.Fatalf("v1 ran on %s, published with %s", run.Result.Image.Ref, v1.Image.Ref)
+	}
+	if v2 := publishProbe(); v2.Image.Ref != info.Image.Ref {
+		t.Fatalf("v2 image %+v, the catalog's %s", v2.Image, info.Image.Ref)
+	}
+}

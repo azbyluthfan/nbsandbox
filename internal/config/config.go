@@ -621,6 +621,11 @@ type Kubernetes struct {
 	// ProbeTargets are host:port pairs a run Pod must not reach, besides the
 	// API server and the internet (the Helm chart adds the worker itself).
 	ProbeTargets []string `yaml:"probe_targets"`
+	// ImagePullSecrets name Secrets in Namespace that run and session Pods
+	// (and the one-off Pods reading an image's manifest) pull their image
+	// with: a private registry's catalog images (the Helm chart's
+	// imagePullSecrets).
+	ImagePullSecrets []string `yaml:"image_pull_secrets"`
 }
 
 // Toleration is a Kubernetes toleration for run Pods.

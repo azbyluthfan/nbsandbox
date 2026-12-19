@@ -33,6 +33,7 @@ var ErrNetworkOpen = errors.New("run pods are not isolated from the network")
 // SupervisorConfig configures a Supervisor.
 type SupervisorConfig struct {
 	Image        string        // runner image
+	Images       []string      // the catalog's other images (refs pinned by digest): images.go
 	Interval     time.Duration // between API checks (default 15s)
 	ProbeEvery   time.Duration // between network probes (default 10m)
 	ProbeTargets []string      // host:port pairs a run Pod must not reach; the API server and the internet are always tried
@@ -57,10 +58,12 @@ type Supervisor struct {
 	compOf     string // the image ID whose completion index was read
 	comp       []byte
 	compBusy   bool
+	// The catalog's other images, by reference (images.go).
+	images map[string]*imageEntry
 
-	// runPod runs a one-off Pod and returns its output and image ID
-	// (replaced in tests).
-	runPod func(ctx context.Context, role string, cmd []string) (string, string, error)
+	// runPod runs a one-off Pod of an image and returns its output and
+	// image ID (replaced in tests).
+	runPod func(ctx context.Context, role, image string, cmd []string) (string, string, error)
 }
 
 // NewSupervisor creates a supervisor for b.
@@ -74,7 +77,13 @@ func NewSupervisor(b *Backend, cfg SupervisorConfig) *Supervisor {
 	if cfg.Logger == nil {
 		cfg.Logger = slog.Default()
 	}
-	s := &Supervisor{b: b, cfg: cfg, status: isolation.Status{DockerErr: errors.New("not checked yet")}}
+	s := &Supervisor{b: b, cfg: cfg, status: isolation.Status{Ref: cfg.Image, DockerErr: errors.New("not checked yet")},
+		images: map[string]*imageEntry{}}
+	for _, ref := range cfg.Images {
+		if ref != cfg.Image {
+			s.images[ref] = &imageEntry{state: isolation.ImageState{Err: errors.New("not checked yet")}}
+		}
+	}
 	s.runPod = s.oneOffPod
 	return s
 }
@@ -142,10 +151,17 @@ func (s *Supervisor) apply(next isolation.Status, first bool) {
 }
 
 func (s *Supervisor) check(ctx context.Context) isolation.Status {
+	st := s.checkRunner(ctx)
+	st.Images = s.checkImages(ctx, st.DockerErr == nil)
+	return st
+}
+
+// checkRunner checks the API, the runner image and the network.
+func (s *Supervisor) checkRunner(ctx context.Context) isolation.Status {
 	cctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	prev := s.Status()
-	st := isolation.Status{Image: prev.Image, Manifest: prev.Manifest, Info: prev.Info}
+	st := isolation.Status{Ref: s.cfg.Image, Image: prev.Image, Manifest: prev.Manifest, Info: prev.Info}
 	v, err := s.b.client.Discovery().ServerVersion()
 	if err == nil {
 		_, err = s.b.client.CoreV1().Namespaces().Get(cctx, s.b.cfg.Namespace, metav1.GetOptions{})
@@ -164,7 +180,7 @@ func (s *Supervisor) check(ctx context.Context) isolation.Status {
 	known := s.manifestOf == s.cfg.Image && st.Manifest != nil
 	s.mu.RUnlock()
 	if !known {
-		out, imageID, err := s.runPod(ctx, "manifest", []string{"python", "/opt/nbsandbox/export_manifest.py"})
+		out, imageID, err := s.runPod(ctx, "manifest", s.cfg.Image, []string{"python", isolation.ManifestScript})
 		if err != nil {
 			st.ImageErr = fmt.Errorf("runner image %s: %w", s.cfg.Image, err)
 			return st
@@ -247,7 +263,7 @@ func (s *Supervisor) probeTargets() []string {
 
 // probe starts a Pod labelled like a run and checks it reaches nothing.
 func (s *Supervisor) probe(ctx context.Context) error {
-	out, _, err := s.runPod(ctx, "probe", append([]string{"python", "-c", probeScript}, s.probeTargets()...))
+	out, _, err := s.runPod(ctx, "probe", s.cfg.Image, append([]string{"python", "-c", probeScript}, s.probeTargets()...))
 	if err != nil {
 		return fmt.Errorf("network probe: %w", err)
 	}
@@ -267,12 +283,12 @@ func (s *Supervisor) probe(ctx context.Context) error {
 	return nil
 }
 
-// oneOffPod runs cmd in the runner image as a Pod with the run's
-// restrictions, waits for it, and returns its output and image ID.
-func (s *Supervisor) oneOffPod(ctx context.Context, role string, cmd []string) (string, string, error) {
+// oneOffPod runs cmd in an image as a Pod with the run's restrictions,
+// waits for it, and returns its output and image ID.
+func (s *Supervisor) oneOffPod(ctx context.Context, role, image string, cmd []string) (string, string, error) {
 	b := make([]byte, 4)
 	_, _ = rand.Read(b)
-	spec := isolation.RunSpec{RunID: role + "-" + hex.EncodeToString(b), Image: s.cfg.Image, Notebook: "-",
+	spec := isolation.RunSpec{RunID: role + "-" + hex.EncodeToString(b), Image: image, Notebook: "-",
 		Limits: isolation.Limits{MemoryBytes: 256 << 20, NanoCPUs: 500_000_000, TmpfsBytes: 16 << 20, ShmBytes: 16 << 20, StopGrace: time.Second}}
 	pod := buildPod(s.b.cfg, spec)
 	pod.Name = "nbsandbox-" + spec.RunID
@@ -340,7 +356,7 @@ func (s *Supervisor) readCompletions(ctx context.Context, imageID string) {
 	defer cancel()
 	cmd := []string{"python", "-c", "import base64, sys; sys.stdout.write(base64.b64encode(open(sys.argv[1], 'rb').read()).decode())",
 		isolation.CompletionsPath}
-	out, _, err := s.runPod(ctx, "manifest", cmd)
+	out, _, err := s.runPod(ctx, "manifest", s.cfg.Image, cmd)
 	var b []byte
 	if err == nil {
 		b, err = base64.StdEncoding.DecodeString(strings.TrimSpace(out))
