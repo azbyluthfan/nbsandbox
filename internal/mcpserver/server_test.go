@@ -43,6 +43,9 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.created = string(b)
 		w.WriteHeader(http.StatusCreated)
 		_, _ = w.Write([]byte(`{"id":"s2","name":"chat","expires_after":"24h","expires_at":"2026-12-17T00:00:00Z"}`))
+	case r.Method == "GET" && r.URL.Path == "/v1/images":
+		_, _ = w.Write([]byte(`{"items":[{"name":"default","default":true,"usable":true,"status":"ready"},` +
+			`{"name":"documents","usable":true,"status":"ready","packages":250}]}`))
 	case r.Method == "DELETE" && r.URL.Path == "/v1/spaces/s1":
 		w.WriteHeader(http.StatusNoContent)
 	case r.Method == "DELETE" && r.URL.Path == "/v1/spaces/s9":
@@ -129,7 +132,7 @@ func TestToolsAreListedWithHints(t *testing.T) {
 	for _, tool := range res.Tools {
 		byName[tool.Name] = tool
 	}
-	for _, name := range []string{"nbsandbox_runtime", "list_spaces", "create_space", "delete_space", "list_files", "read_file", "write_file", "edit_file",
+	for _, name := range []string{"nbsandbox_runtime", "list_images", "list_spaces", "create_space", "delete_space", "list_files", "read_file", "write_file", "edit_file",
 		"run_notebook", "get_run_result", "get_run", "list_runs", "get_run_log", "cancel_run", "list_artifacts", "read_artifact",
 		"list_functions", "get_function", "invoke_function", "list_schedules", "list_schedule_fires",
 		"open_session", "list_sessions", "run_cell", "run_command", "complete_code", "interrupt_session", "end_session"} {
@@ -138,7 +141,7 @@ func TestToolsAreListedWithHints(t *testing.T) {
 			t.Errorf("tool %s missing or undescribed", name)
 		}
 	}
-	if !byName["list_spaces"].Annotations.ReadOnlyHint || !byName["list_schedules"].Annotations.ReadOnlyHint ||
+	if !byName["list_spaces"].Annotations.ReadOnlyHint || !byName["list_images"].Annotations.ReadOnlyHint || !byName["list_schedules"].Annotations.ReadOnlyHint ||
 		!byName["list_schedule_fires"].Annotations.ReadOnlyHint || byName["write_file"].Annotations.ReadOnlyHint ||
 		!*byName["cancel_run"].Annotations.DestructiveHint || !*byName["delete_space"].Annotations.DestructiveHint ||
 		*byName["create_space"].Annotations.DestructiveHint {
@@ -159,8 +162,16 @@ func TestCreateAndDeleteSpace(t *testing.T) {
 		t.Fatalf("create body %s", f.created)
 	}
 	callTool(t, cs, "create_space", map[string]any{"name": "plain"})
-	if strings.Contains(f.created, "expires_after") {
-		t.Fatalf("no expiry asked for, body %s", f.created)
+	if strings.Contains(f.created, "expires_after") || strings.Contains(f.created, "image") {
+		t.Fatalf("no expiry or image asked for, body %s", f.created)
+	}
+	// An image from list_images.
+	if res, text := callTool(t, cs, "list_images", nil); res.IsError || !strings.Contains(text, `"documents"`) {
+		t.Fatalf("list_images: %s", text)
+	}
+	callTool(t, cs, "create_space", map[string]any{"name": "docs", "image": "documents"})
+	if !strings.Contains(f.created, `"image":"documents"`) {
+		t.Fatalf("image body %s", f.created)
 	}
 	if res, text := callTool(t, cs, "delete_space", map[string]any{"space_id": "s1"}); res.IsError {
 		t.Fatalf("delete_space: %s", text)

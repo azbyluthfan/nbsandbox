@@ -63,6 +63,7 @@ const (
 	OpListScheduleFires Op = "ListScheduleFires"
 
 	OpGetRuntime     Op = "GetRuntime"
+	OpListImages     Op = "ListImages"
 	OpGetCompletions Op = "GetCompletions"
 	OpListWorkers    Op = "ListWorkers"
 
@@ -172,6 +173,7 @@ var opScopes = map[Op]string{
 	OpListScheduleFires: ScopeRead,
 
 	OpGetRuntime:     ScopeRead,
+	OpListImages:     ScopeRead,
 	OpGetCompletions: ScopeRead,
 	OpListWorkers:    ScopeRead,
 

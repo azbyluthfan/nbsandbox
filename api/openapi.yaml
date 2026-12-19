@@ -109,7 +109,7 @@ paths:
         once it has gone unused that long (docs/use/spaces-and-files.md#expiry);
         without it, the space gets `spaces.default_expiry` (none by default).
         `image` picks the runner image its runs and sessions use, by name
-        from the operator's catalog (docs/use/images.md); without it, `default`.
+        from `GET /v1/images` (docs/use/images.md); without it, `default`.
         An image with a scope needs it (`403`); an unknown one is `400`.
       parameters:
         - { name: Idempotency-Key, in: header, required: false, schema: { type: string, maxLength: 255 } }
@@ -133,7 +133,7 @@ paths:
                       principal: { type: string, maxLength: 300, description: "A caller ID, or a group: group:<provider>:<name>" }
                       role: { type: string, enum: [read, write, owner] }
                 expires_after: { $ref: "#/components/schemas/ExpiresAfter" }
-                image: { type: string, maxLength: 32, description: "A catalog image's name (docs/use/images.md); default: the runner image" }
+                image: { type: string, maxLength: 32, description: "A catalog image's name (GET /v1/images); default: the runner image" }
       responses:
         "200": { description: "The space this Idempotency-Key created", content: { application/json: { schema: { $ref: "#/components/schemas/Space" } } } }
         "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Space" } } } }
@@ -201,7 +201,7 @@ paths:
               properties:
                 name: { type: string, maxLength: 100 }
                 expires_after: { $ref: "#/components/schemas/ExpiresAfter" }
-                image: { type: string, maxLength: 32, description: "A catalog image's name (docs/use/images.md); default: the runner image" }
+                image: { type: string, maxLength: 32, description: "A catalog image's name (GET /v1/images); default: the runner image" }
       responses:
         "200": { description: Changed, content: { application/json: { schema: { $ref: "#/components/schemas/Space" } } } }
         "400": { $ref: "#/components/responses/BadRequest" }
@@ -1514,7 +1514,7 @@ paths:
       tags: [runs]
       summary: The runner image, its Python packages, and the limits every run gets
       description: |
-        With `image`, a catalog image's; `503`
+        With `image`, a catalog image's (GET /v1/images); `503`
         (image_unavailable) while the workers don't have it ready.
       parameters:
         - $ref: "#/components/parameters/Image"
@@ -1543,6 +1543,29 @@ paths:
         "429": { $ref: "#/components/responses/TooManyRequests" }
         "403": { $ref: "#/components/responses/Forbidden" }
 
+  /v1/images:
+    get:
+      security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.read] }]
+      tags: [runs]
+      summary: The runner images a space can use
+      description: |
+        The operator's catalog (docs/use/images.md): `default` (the runner
+        image) and the others, each with whether the caller has its scope
+        (`usable`) and whether the workers have it ready (`status`, with the
+        reason in `message` when not). Set one as a space's `image`.
+      responses:
+        "200":
+          description: The catalog
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/CatalogImage" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /v1/runtime/completions:
     get:
       security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.read] }]
@@ -2196,7 +2219,7 @@ components:
       name: image
       in: query
       required: false
-      description: A catalog image's name (docs/use/images.md); absent or default, the runner image.
+      description: A catalog image's name (GET /v1/images); absent or default, the runner image.
       schema: { type: string, maxLength: 32 }
     SpaceID:
       name: id
@@ -2620,7 +2643,7 @@ components:
         role: { type: string, enum: [read, write, owner], description: "The caller's role in it (not in administrators' lists)" }
         expires_after: { type: [string, "null"], description: "How long it may go unused before nbsandbox deletes it (\"72h\"); null: never" }
         expires_at: { type: [string, "null"], format: date-time, description: "When it is deleted unless it is used before then; null: never" }
-        image: { type: string, description: "The runner image its runs and sessions use: a catalog name (default: the runner image)" }
+        image: { type: string, description: "The runner image its runs and sessions use: a name from GET /v1/images (default: the runner image)" }
     ExpiresAfter:
       description: |
         Delete the space once it has gone unused this long: a duration
@@ -3084,6 +3107,20 @@ components:
         created_at: { type: string, format: date-time }
         started_at: { type: string, format: date-time }
         finished_at: { type: string, format: date-time }
+    CatalogImage:
+      type: object
+      required: [name, default, ref, usable, status, packages]
+      properties:
+        name: { type: string, description: "What a space's image names (default: the runner image)" }
+        description: { type: string }
+        default: { type: boolean }
+        ref: { type: string, description: "Its reference: by digest, except perhaps the runner image's" }
+        scope: { type: string, description: "The scope a caller needs to use it; absent: none" }
+        usable: { type: boolean, description: "The caller has its scope" }
+        status: { type: string, enum: [ready, unavailable] }
+        message: { type: string, description: "Why it is unavailable: being pulled, its manifest refused, no worker up" }
+        python_version: { type: string }
+        packages: { type: integer, description: "How many Python distributions it has (GET /v1/runtime?image= lists them)" }
     RuntimeInfo:
       type: object
       required: [image, python_version, packages, runtime, limits]

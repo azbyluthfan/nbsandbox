@@ -9,10 +9,12 @@ You never give an image reference yourself: only the names the operator lists.
 ## Which images there are
 
 ```bash
+curl -s -u "$NBSANDBOX_USER:$NBSANDBOX_PASSWORD" "$NBSANDBOX_URL/v1/images"
 curl -s -u "$NBSANDBOX_USER:$NBSANDBOX_PASSWORD" "$NBSANDBOX_URL/v1/runtime?image=documents"
 ```
 
-`GET /v1/runtime?image=<name>` describes one image: its reference (pinned by digest), its Python version and every package with its version. Without `image` it describes `default`. An unknown name is `400`; an image the workers don't have ready yet is `503` (`image_unavailable`), with the reason.
+- **`GET /v1/images`** lists them, `default` first: each with its `description`, its reference (`ref`, pinned by digest), whether you may use it (`usable`: some need a scope, named in `scope`), whether the workers have it ready (`status`, with the reason in `message` when not), its Python version and how many packages it has. gRPC `RunService.ListImages`; MCP `list_images`.
+- **`GET /v1/runtime?image=<name>`** describes one image: every package with its version, the modules a notebook can import, the limits. Without `image` it describes `default`. An unknown name is `400`; an image the workers don't have ready yet is `503` (`image_unavailable`), with the reason.
 
 ## Setting a space's image
 
@@ -25,7 +27,9 @@ curl -s -u "$NBSANDBOX_USER:$NBSANDBOX_PASSWORD" -H 'Content-Type: application/j
   -d '{"image": "default"}' "$NBSANDBOX_URL/v1/spaces/$SPACE"
 ```
 
-gRPC: `CreateSpaceRequest.image`, `UpdateSpaceRequest.image`. Every view of a space carries its `image` (`default` when it has none).
+gRPC: `CreateSpaceRequest.image`, `UpdateSpaceRequest.image`; MCP: `create_space` takes `image`. Every view of a space carries its `image` (`default` when it has none).
+
+**In the web UI**, when the operator offers more than one image, creating a space asks which, and the space's page shows its image; owners change it there. The editor's import check and completions follow the space's image.
 
 - **A change applies to what starts afterwards.** Open sessions keep their image until they end; queued runs take the space's image when they start. A run never switches images half-way.
 - **A run's result names its image:** `result.image` has its `name`, its `ref` (by digest) and its `id`.

@@ -163,8 +163,15 @@ async function selectUser(user) {
   }
   state.space = "";
   state.connectionsOn = await connectionsOn(state.api);
+  state.images = await state.api.images().catch(() => []);
   renderSpaceSelect();
   checkRuntime();
+}
+
+// The image the current space's runs use ("default" without a space).
+function spaceImage() {
+  const sp = state.spaces.find((s) => s.id === state.space);
+  return (sp && sp.image) || "default";
 }
 
 function renderSpaceSelect() {
@@ -175,28 +182,37 @@ function renderSpaceSelect() {
   sel.value = state.space;
 }
 
-// Modules the runner image provides (for the editor's import check), its
+// Modules the space's image provides (for the editor's import check), its
 // completion index, and whether runs can start at all. Checked again every
 // 30 s while runs are paused or the index isn't there yet (a worker reads it
-// out of a new image shortly after starting).
+// out of a new image shortly after starting), and when the space's image
+// changes.
 let runtimeTimer = 0;
 function checkRuntime() {
   clearTimeout(runtimeTimer);
   const pill = $("runtime-status");
   const again = () => (runtimeTimer = setTimeout(checkRuntime, 30000));
-  state.api.runtime().then(
+  const image = (state.runtimeImage = spaceImage());
+  state.api.runtime(image).then(
     (rt) => {
+      if (image !== state.runtimeImage) return; // another space's, since
       // Update in place: open editors hold this set.
       state.modules.clear();
       for (const m of rt.modules || []) state.modules.add(m);
       pill.hidden = true;
-      if (rt.completions) loadCompletions(state.api, rt.completions);
+      if (rt.completions) loadCompletions(state.api, rt.completions, image);
       else again();
     },
     (e) => {
+      if (image !== state.runtimeImage) return;
       pill.hidden = !(e instanceof ApiError && e.status === 503);
-      pill.textContent = "Runs paused";
-      pill.title = "nbsandboxd can't reach Docker: runs and calls can't start until it's back.";
+      if (e.code === "image_unavailable") {
+        pill.textContent = "Image not ready";
+        pill.title = e.message;
+      } else {
+        pill.textContent = "Runs paused";
+        pill.title = "nbsandboxd can't reach Docker: runs and calls can't start until it's back.";
+      }
       again();
     },
   );
@@ -208,6 +224,7 @@ async function selectSpace(space) {
   $("space-select").value = space;
   setExplorer(narrow() ? false : recall("nbsandbox.explorer", true), false);
   if (!space) closeDrawer();
+  if (spaceImage() !== state.runtimeImage) checkRuntime();
   await reload();
 }
 
@@ -226,8 +243,13 @@ async function reload() {
 async function createSpace() {
   const name = prompt("Name for the new space:", "");
   if (name === null || !name.trim()) return;
+  let image = "default";
+  if (usableImages().length > 1) {
+    image = pickImage("default");
+    if (image === null) return;
+  }
   try {
-    const sp = await state.api.createSpace(name.trim());
+    const sp = await state.api.createSpace(name.trim(), image);
     await selectUser(state.user);
     go(state.user, sp.id);
   } catch (e) {
@@ -789,6 +811,7 @@ function showOverview() {
       stat(state.functions.length, "function"),
       active ? el("span", { class: "stat" }, badge("running"), `${active} active`) : null,
       sp ? expiryStat(sp) : null,
+      sp ? imageStat(sp) : null,
     ),
   );
 
@@ -857,6 +880,46 @@ async function changeExpiry(sp) {
   try {
     const updated = await state.api.updateSpace(sp.id, { expires_after: v.trim() ? v.trim() : null });
     state.spaces = state.spaces.map((s) => (s.id === updated.id ? { ...s, ...updated } : s));
+    go(state.user, sp.id);
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+// The images the user may pick (GET /v1/images: usable ones).
+function usableImages() {
+  return (state.images || []).filter((im) => im.usable);
+}
+
+// Asks for an image's name among the usable ones; null if cancelled.
+function pickImage(current) {
+  const list = usableImages().map((im) => `${im.name}${im.description ? ` (${im.description})` : ""}${im.status === "ready" ? "" : " [not ready]"}`);
+  for (;;) {
+    const v = prompt(`Runner image for its runs and sessions:\n${list.join("\n")}`, current);
+    if (v === null) return null;
+    const name = v.trim() || "default";
+    if (usableImages().some((im) => im.name === name)) return name;
+    alert(`No image named "${name}".`);
+  }
+}
+
+// The space's image, when the operator offers more than one; owners change it.
+function imageStat(sp) {
+  if ((state.images || []).length < 2 && (sp.image || "default") === "default") return null;
+  const name = sp.image || "default";
+  const im = (state.images || []).find((i) => i.name === name);
+  const owner = allows(roleHere(), "owner") && usableImages().length > 1;
+  return el("span", { class: "stat", title: im ? `${im.description || name} · ${im.ref}` : `${name}: no longer offered` },
+    icon("box"), `Image ${name}`, owner ? el("button", { type: "button", class: "link", onclick: () => changeImage(sp) }, "Change") : null);
+}
+
+async function changeImage(sp) {
+  const image = pickImage(sp.image || "default");
+  if (image === null || image === (sp.image || "default")) return;
+  try {
+    const updated = await state.api.updateSpace(sp.id, { image });
+    state.spaces = state.spaces.map((s) => (s.id === updated.id ? { ...s, ...updated } : s));
+    checkRuntime();
     go(state.user, sp.id);
   } catch (e) {
     toast(e.message);

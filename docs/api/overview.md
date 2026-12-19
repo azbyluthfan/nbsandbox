@@ -42,7 +42,7 @@ nb() { curl -sS -u "$NBSANDBOX_USER:$NBSANDBOX_PASSWORD" "$@"; }
 | Area | Endpoints |
 |---|---|
 | Operations (no auth) | `GET /healthz`, `GET /readyz`, `GET /metrics` (internal; not forwarded by Caddy) |
-| Runtime | `GET /v1/runtime`: runner image, Python, packages, limits; `GET /v1/runtime/completions`: the editor's completion index for the runner's packages |
+| Runtime | `GET /v1/runtime`: runner image, Python, packages, limits; `GET /v1/runtime/completions`: the editor's completion index for the runner's packages; both take `?image=<name>` for a catalog image. `GET /v1/images`: the images a space can use ([use/images.md](../use/images.md)) |
 | Workers | `GET /v1/workers`: each worker's state, runtime, and runs and sessions held of its capacity (counts only; the run's `worker` names the one that holds it) |
 | Spaces | `POST/GET /v1/spaces` (`?role=`), `GET/PATCH/DELETE /v1/spaces/{id}` |
 | Members | `GET /v1/spaces/{id}/members`, `PUT/DELETE /v1/spaces/{id}/members/{principal}`, `POST /v1/spaces/{id}/transfer` ([use/sharing.md](../use/sharing.md)) |

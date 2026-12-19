@@ -45,6 +45,8 @@ type Deps struct {
 	Spaces  *spaces.Service
 	Runs    *runs.Manager
 	Runtime func(image string) (api.RuntimeInfo, error)
+	// Images is the image catalog (ListImages; nil: default only).
+	Images *images.Catalog
 	// Workers lists the workers (ListWorkers; nil: none).
 	Workers     func(ctx context.Context) ([]compute.Worker, error)
 	Completions func(ctx context.Context, ref completions.Ref) (io.ReadCloser, error)

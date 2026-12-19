@@ -437,6 +437,14 @@ func (s *server) followResult(ctx context.Context, spaceID, runID string, after 
 	}
 }
 
+func (s *server) ListImages(ctx context.Context, _ *connect.Request[pb.ListImagesRequest]) (*connect.Response[pb.ListImagesResponse], error) {
+	out, err := conv(map[string]any{"items": api.ListImages(ctx, s.d.Images, s.d.Runtime)}, &pb.ListImagesResponse{})
+	if err != nil {
+		return nil, s.toErr(err)
+	}
+	return connect.NewResponse(out), nil
+}
+
 func (s *server) GetCompletions(ctx context.Context, req *connect.Request[pb.GetCompletionsRequest]) (*connect.Response[pb.Completions], error) {
 	info, err := s.d.Runtime(req.Msg.Image)
 	if err != nil {

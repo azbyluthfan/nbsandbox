@@ -571,6 +571,9 @@ test-expiry: dev-data ## Expiring spaces end to end against the dev stack (about
 		status=$$?; $(COMPOSE) up -d --force-recreate nbsandboxd; exit $$status
 
 TEST_IMAGE ?= nbsandbox-test-derived:dev
+# Which tests make test-images runs; the weekly gVisor job adds
+# TestIsolationSuite, the isolation checks in the derived image.
+IMAGES_TESTS ?= ^TestImages
 
 .PHONY: test-image
 test-image: ## Build the derived test image FROM the runner image (tests/images/derived: humanize and jq), and its second edition (Docker needed)
@@ -588,7 +591,8 @@ test-images: dev-data runner-image test-image ## Bring your own image end to end
 	scripts/images-settings.sh $(TEST_IMAGE)2 "$(NBSANDBOX_DOCKER_RUNTIME)" > bin/test-images/settings-2.yaml
 	NBSANDBOX_SETTINGS=$(CURDIR)/bin/test-images/settings.yaml NBSANDBOX_SESSIONS_PER_USER=0 $(COMPOSE) up -d --build --force-recreate nbsandboxd
 	NBSANDBOX_SETTINGS=$(CURDIR)/bin/test-images/settings.yaml NBSANDBOX_TEST_IMAGES_NEXT=$(CURDIR)/bin/test-images/settings-2.yaml \
-		NBSANDBOX_SESSIONS_PER_USER=0 NBSANDBOX_TEST_IMAGES=1 $(GO) test -tags integration -count=1 -timeout 15m -run '^TestImages' $(TESTFLAGS) ./tests/integration/; \
+		NBSANDBOX_SESSIONS_PER_USER=0 NBSANDBOX_TEST_IMAGES=1 NBSANDBOX_CHECK_IMAGE=derived \
+		$(GO) test -tags integration -count=1 -timeout 30m -run '$(IMAGES_TESTS)' $(TESTFLAGS) ./tests/integration/; \
 		status=$$?; NBSANDBOX_SETTINGS= $(COMPOSE) up -d --force-recreate nbsandboxd; exit $$status
 
 .PHONY: test-connections

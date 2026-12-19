@@ -108,7 +108,17 @@ func Expect(r Response, err error) func(code int, what string) (Response, error)
 
 // CreateSpace creates a space and returns its ID.
 func (c *Client) CreateSpace(ctx context.Context, who *Identity, name string) (string, error) {
-	r, err := Expect(c.JSONCall(ctx, who, "POST", "/v1/spaces", map[string]string{"name": name}))(http.StatusCreated, "create space")
+	return c.CreateSpaceWith(ctx, who, name, "")
+}
+
+// CreateSpaceWith creates a space with an image from the catalog ("": the
+// runner image) and returns its ID.
+func (c *Client) CreateSpaceWith(ctx context.Context, who *Identity, name, image string) (string, error) {
+	body := map[string]string{"name": name}
+	if image != "" {
+		body["image"] = image
+	}
+	r, err := Expect(c.JSONCall(ctx, who, "POST", "/v1/spaces", body))(http.StatusCreated, "create space")
 	if err != nil {
 		return "", err
 	}

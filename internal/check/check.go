@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"io/fs"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -42,6 +43,9 @@ type Env struct {
 	// DataDir is the server's data folder, when known: the probe also
 	// tries its paths.
 	DataDir string
+	// Image is the catalog image the checks' spaces use ("": the runner
+	// image; docs/operate/images.md).
+	Image string
 	// Limits, from /v1/runtime (Load fills them).
 	RunTimeout time.Duration
 	LogBytes   int64
@@ -65,7 +69,11 @@ type Env struct {
 
 // Load reads the deployment's limits and platform from /v1/runtime.
 func (e *Env) Load(ctx context.Context) error {
-	r, err := apiclient.Expect(e.Client.Do(ctx, e.A, "GET", "/v1/runtime", nil, nil))(http.StatusOK, "GET /v1/runtime")
+	runtime := "/v1/runtime"
+	if e.Image != "" {
+		runtime += "?image=" + url.QueryEscape(e.Image)
+	}
+	r, err := apiclient.Expect(e.Client.Do(ctx, e.A, "GET", runtime, nil, nil))(http.StatusOK, "GET "+runtime)
 	if err != nil {
 		return err
 	}
@@ -96,7 +104,7 @@ func (e *Env) Load(ctx context.Context) error {
 	if strings.HasPrefix(info.Docker.OperatingSystem, "Kubernetes") {
 		e.Kubernetes = true
 	}
-	if _, err := apiclient.Expect(e.Client.Do(ctx, e.B, "GET", "/v1/runtime", nil, nil))(http.StatusOK, "GET /v1/runtime as the second user"); err != nil {
+	if _, err := apiclient.Expect(e.Client.Do(ctx, e.B, "GET", runtime, nil, nil))(http.StatusOK, "GET "+runtime+" as the second user"); err != nil {
 		return err
 	}
 	return nil
@@ -110,7 +118,7 @@ func (e *Env) logf(format string, args ...any) {
 
 // space creates a space for who holding files, deleted by Cleanup.
 func (e *Env) space(ctx context.Context, who *Identity, files map[string][]byte) (string, error) {
-	id, err := e.Client.CreateSpace(ctx, who, "nbsandbox-check-"+randomHex(4))
+	id, err := e.Client.CreateSpaceWith(ctx, who, "nbsandbox-check-"+randomHex(4), e.Image)
 	if err != nil {
 		return "", err
 	}

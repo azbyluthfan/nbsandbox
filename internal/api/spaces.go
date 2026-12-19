@@ -43,7 +43,7 @@ type spaceJSON struct {
 	ExpiresAfter *string    `json:"expires_after"`
 	ExpiresAt    *time.Time `json:"expires_at"`
 	// Image is the runner image its runs and sessions use: a name from the
-	// catalog ("default": the runner image).
+	// GET /v1/images ("default": the runner image).
 	Image string `json:"image"`
 }
 

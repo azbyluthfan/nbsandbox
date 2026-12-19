@@ -585,6 +585,8 @@ message ListScheduleFiresResponse {
 
 service RunService {
   rpc GetRuntime(GetRuntimeRequest) returns (Runtime);
+  // The image catalog as the caller may use it (GET /v1/images).
+  rpc ListImages(ListImagesRequest) returns (ListImagesResponse);
   // The runner image's completion index for editors: gzipped JSON
   // ({"modules": {"pandas": [[name, kind, signature, doc], ...]}}).
   rpc GetCompletions(GetCompletionsRequest) returns (Completions);
@@ -807,6 +809,24 @@ message Runtime {
   RuntimeDocker docker = 7;
   RuntimeCompletions completions = 8;
 }
+message ListImagesRequest {}
+message ListImagesResponse {
+  repeated CatalogImage items = 1;
+}
+// One image of the catalog (docs/use/images.md).
+message CatalogImage {
+  string name = 1;
+  string description = 2;
+  bool default = 3;
+  string ref = 4;
+  string scope = 5;   // the scope a caller needs to use it ("" none)
+  bool usable = 6;    // the caller has it
+  string status = 7;  // ready | unavailable
+  string message = 8; // why it is unavailable
+  string python_version = 9;
+  int32 packages = 10;
+}
+
 message RuntimeImage {
   string ref = 1;
   string id = 2;

@@ -46,6 +46,7 @@ USER 1000:1000
 - **The runner image has no pip** (runs have no network). Install Python packages with the matching builder image (`nbsandbox-runner-builder`, the runner's packages plus pip) in a first stage and copy them into `/usr/local/lib/python3.13/site-packages/`, as [tests/images/derived/Dockerfile](../../tests/images/derived/Dockerfile) does, or install pip in your image first.
 - **Don't change a package the runner has** to another version: the runner and its libraries were tested with theirs.
 - **The contract:** the runner's manifest (`python /opt/nbsandbox/export_manifest.py`) says which contract the image speaks (`contract`) and which release it was built from (`runner_version`). nbsandboxd accepts this release's contract and the one before; an image built from an older runner isn't ready, with a message saying to rebuild it from this release's runner image. Rebuild your images when you upgrade nbsandbox across a contract change (the changelog says so).
+- **Check it:** run [`nbsandbox-report check -image <name>`](../deploy/check-deployment.md) against the deployment once the image is in the catalog: the isolation, resource and failure checks in spaces using it.
 - **Hardening doesn't depend on the image:** nbsandboxd sets the user (1000:1000), the command (`python /opt/nbsandbox/nbsandbox_runner.py`), the working directory, drops every capability, sets no-new-privileges and a read-only root file system, whatever the image's `USER`, `ENTRYPOINT` or file capabilities say. Its setuid binaries can't gain privileges.
 
 ## Runtimes and trust
@@ -75,7 +76,7 @@ A function version keeps the image it was published with, by digest: calls run o
 
 ## Disk
 
-Every catalog image is on every worker, and so is every digest a published function version still uses. A derived image shares the runner image's layers, so it costs only what it adds, but each update is another copy for as long as versions published before it are kept: leave room for two of each, and prune images no longer in use (`docker image prune`; on Kubernetes the kubelet's image garbage collection). `docker image ls` shows the sizes; `GET /v1/runtime?image=<name>` names the reference.
+Every catalog image is on every worker, and so is every digest a published function version still uses. A derived image shares the runner image's layers, so it costs only what it adds (`docker image ls` on a worker, or your registry, shows the sizes; `GET /v1/images` lists the references), but each update is another copy for as long as versions published before it are kept: leave room for two of each, and prune images no longer in use (`docker image prune`; on Kubernetes the kubelet's image garbage collection). `docker image ls` shows the sizes; `GET /v1/runtime?image=<name>` names the reference.
 
 ## Packages
 

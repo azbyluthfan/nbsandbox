@@ -2,7 +2,16 @@
 
 # Plan: bring your own image
 
-**Status (2026-12-19):** B1 and B2 built (settings, the catalog, runs and sessions on Docker and Kubernetes, function versions, schedules); B3 not yet.
+**Status (2026-12-19):** built (B1 to B3). Where the build differs from the plan below:
+- **Docker pulls are anonymous:** nbsandboxd pulls through the Docker API without registry credentials, so the host's `docker login` isn't used. For a private registry the operator pulls the image on each Docker host; nbsandboxd uses it once it is there.
+- **Published versions' digests are pulled ahead, not on first use:** every minute each worker pulls and reads the digests that published function versions use (for image names still in the catalog), so an API node in a cluster never refuses a first call because no worker has the digest yet.
+- **A version on `default` records no digest:** its calls follow the runner image, which a release updates, as before.
+- **The default image's manifest still comes from its label on Docker**, and isn't contract-checked; a catalog image without `contract` (built from an older runner) isn't ready.
+- **`/readyz` reports a catalog image's problem under `runner_image` without making the process unready:** only the runner image does that, so one broken image doesn't stop the others.
+- **`requirements.txt` is also checked when a queued run or a session starts,** not only at submit: the file may appear in between.
+- **`GET /v1/images` gives one status per image** (ready when a live worker has it ready, else the reason), not each worker's, and no sizes (the operator page points to `docker image ls`).
+- **The weekly derived image runs in the Docker jobs** (runc; gVisor with the isolation suite in it), not yet in the Kubernetes jobs: loading a digest-pinned local image into kind isn't proven. Kubernetes is covered by unit tests of the Pods and the manifest reads.
+- **The test image is pinned by the digest Docker's containerd image store gives a local build** (`repo@sha256:…`, no registry); with the classic store it would need a push to a registry first.
 
 ## Why
 
