@@ -227,7 +227,7 @@ func connectionsOrEmpty(s string) string {
 
 // FunctionImageRefs returns the image references published function
 // versions run on, other than the runner image's, each once: workers keep
-// them pulled and read (docs/project/plan-images.md, I6).
+// them pulled and read (docs/design/images.md, I6).
 func (db *DB) FunctionImageRefs(ctx context.Context) (map[string]string, error) {
 	rows, err := db.r.QueryContext(ctx, "SELECT DISTINCT image, image_ref FROM function_versions WHERE image_ref <> ''")
 	if err != nil {

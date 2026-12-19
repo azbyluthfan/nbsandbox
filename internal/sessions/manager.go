@@ -85,7 +85,7 @@ type DB interface {
 // Spaces is the space service the manager uses (*spaces.Service).
 type Spaces interface {
 	Get(ctx context.Context, owner, id string) (spaces.Space, error)
-	// Allowed checks the caller's role in the space (docs/project/plan-shared-spaces.md).
+	// Allowed checks the caller's role in the space (docs/design/shared-spaces.md).
 	Allowed(ctx context.Context, caller, id string, need spaces.Role) error
 	Stat(ctx context.Context, owner, id, p string) (spaces.File, error)
 	Checkout(ctx context.Context, spaceID, id string) (string, error)
@@ -212,7 +212,7 @@ type DataAccess interface {
 	Resolve(ctx context.Context, caller, spaceID, environment string, only []string) (string, map[string]string, error)
 	Fetcher(ctx context.Context, id, owner string, names map[string]string, expires time.Time, scope connections.Scope) (*isolation.Fetcher, error)
 	// SealCredentials checks and seals a session's per-run credentials
-	// (docs/project/plan-v0.6.md, V4, V6); Credentials opens them again.
+	// (docs/design/v0.6.md, V4, V6); Credentials opens them again.
 	SealCredentials(ctx context.Context, subject, owner string, names map[string]string,
 		given map[string]connections.Credential, now time.Time) ([]store.RunCredential, error)
 	Credentials(ctx context.Context, subject string) (map[string]string, error)
@@ -580,7 +580,7 @@ func asInvalid(err error) error {
 }
 
 // ReplaceCredential replaces the credential of one of an open session's
-// per-run names (its opener only; docs/project/plan-v0.6.md, V6): stored, then given
+// per-run names (its opener only; docs/design/v0.6.md, V6): stored, then given
 // to its fetcher, which uses it within about a minute (the kubelet's sync).
 // Kubernetes only: ErrCredentialsFixed on Docker.
 func (m *Manager) ReplaceCredential(ctx context.Context, owner, spaceID, id, name string, cred connections.Credential) error {
@@ -629,7 +629,7 @@ func (m *Manager) pushCredentials(ctx context.Context, id string) error {
 	return u.UpdateFetcherCredentials(ctx, id, creds)
 }
 
-// Usage is a session's resource use (docs/project/plan-v0.6.md, V8): the sum of
+// Usage is a session's resource use (docs/design/v0.6.md, V8): the sum of
 // its samples, and the samples themselves.
 type Usage struct {
 	Sum     store.SessionUsage

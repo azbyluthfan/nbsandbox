@@ -1,8 +1,8 @@
-[Docs](../README.md) › [Project](README.md) › Design: custom packages per space
+[Docs](../README.md) › [Design](README.md) › custom packages per space
 
 # Plan: custom packages per space
 
-**Status (2026-11-15):** agreed: a package set, wheels only, off by default, Docker first (Kubernetes in a follow-up PR; until then it refuses runs that need packages, with a clear message). Built (Docker). Kubernetes was built in v0.6.0 as a copy per Pod, not the per-node cache planned below ([plan-v0.6 V10](plan-v0.6.md#v10-custom-packages-on-kubernetes)). A set also records the top-level modules it provides, so the dependency check counts them.
+**Status (2026-11-15):** agreed: a package set, wheels only, off by default, Docker first (Kubernetes in a follow-up PR; until then it refuses runs that need packages, with a clear message). Built (Docker). Kubernetes was built in v0.6.0 as a copy per Pod, not the per-node cache planned below ([plan-v0.6 V10](v0.6.md#v10-custom-packages-on-kubernetes)). A set also records the top-level modules it provides, so the dependency check counts them.
 
 ## Today
 
@@ -125,4 +125,4 @@ packages:
 7. **No silent drift:** a space keeps its last lock, and a rebuild of unchanged requirements (after a runner upgrade, or after the set expired) tries that lock first, resolving afresh only if it no longer fits the image (said in the build log).
 8. **Building needs `nbsandbox.runs`.**
 9. **`packages.network`** chooses the Docker network of build containers (default: bridge); a proxy or mirror recipe for locked-down hosts.
-10. **Kubernetes (next PR):** a per-node cache of sets, mounted read-only, not a copy per run. *Superseded: built in v0.6.0 as a copy per Pod ([plan-v0.6 V10](plan-v0.6.md#v10-custom-packages-on-kubernetes)).*
+10. **Kubernetes (next PR):** a per-node cache of sets, mounted read-only, not a copy per run. *Superseded: built in v0.6.0 as a copy per Pod ([plan-v0.6 V10](v0.6.md#v10-custom-packages-on-kubernetes)).*

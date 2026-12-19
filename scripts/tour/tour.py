@@ -8,7 +8,8 @@ Usage: tour.py <web UI base URL> <space id> <output folder>
 
 TOUR_USER picks the user (default alice; the space must be theirs).
 TOUR_ONLY=sessions takes only the interactive session's screenshots (13-15),
-TOUR_ONLY=compute only connections, the compute view's and the members' (16-20).
+TOUR_ONLY=compute only connections, the compute view's and the members' (16-20),
+TOUR_ONLY=reports only the reports space's and a writable connection's (21-24).
 """
 
 import os
@@ -36,12 +37,14 @@ def main():
         try:
             page.on("dialog", lambda d: d.accept())  # "leave with unsaved changes?", "end the session?"
             only = os.environ.get("TOUR_ONLY")
-            if only not in ("sessions", "compute"):
+            if not only:
                 steps(page)
-            if only != "compute":
+            if only in (None, "", "sessions"):
                 sessions(page)
-            if only != "sessions":
+            if only in (None, "", "compute"):
                 compute(page)
+            if only in (None, "", "reports"):
+                reports(page)
         except Exception:
             page.screenshot(path=f"{OUT}/failed.png")
             raise
@@ -228,6 +231,53 @@ def compute(page):
 
     page.goto(run_url)
     page.get_by_role("button", name="Cancel").click()
+
+
+def reports(page):
+    """The reports space: its image and expiry, a schedule, a run's deck
+    previewed; then a connection runs may write through."""
+    space = os.environ.get("TOUR_REPORTS_SPACE", "")
+    if not space:
+        print("no reports space: skipping 21-24")
+        return
+
+    # 21. The space: its image and when it is deleted if unused; schedules.
+    page.goto(f"{BASE}/#/{USER}/{space}")
+    page.reload()  # no toast left from the steps before
+    expect(page.locator("main").get_by_text("sales_deck.ipynb").first).to_be_visible(timeout=15_000)
+    expect(page.get_by_role("heading", name="Schedules")).to_be_visible(timeout=15_000)
+    shot(page, "21-space-image")
+
+    # 22. The schedule's page: when it fires next, what it runs.
+    page.goto(f"{BASE}/#/{USER}/{space}/s/weekly-deck")
+    expect(page.get_by_text("weekly-deck").first).to_be_visible(timeout=15_000)
+    expect(page.get_by_text("0 7 * * 1").first).to_be_visible(timeout=15_000)
+    shot(page, "22-schedule")
+
+    # 23. A run that builds a deck and a workbook: the deck previewed.
+    page.goto(f"{BASE}/#/{USER}/{space}/f/sales_deck.ipynb")
+    page.locator(".cm-content:visible").first.wait_for()
+    page.get_by_role("button", name="Run", exact=True).click()
+    page.wait_for_url(re.compile(r".*/r/[0-9a-f-]+$"))
+    expect(page.get_by_text("run finished: succeeded")).to_be_visible(timeout=180_000)
+    row = page.locator("li, tr", has_text="sales.pptx").filter(has=page.get_by_role("button", name="Preview")).first
+    row.get_by_role("button", name="Preview").click()
+    expect(page.get_by_role("button", name="Close the preview")).to_be_visible(timeout=30_000)
+    time.sleep(1.5)
+    page.get_by_role("button", name="Close the preview").scroll_into_view_if_needed()
+    shot(page, "23-deck-preview")
+
+    # 24. A connection runs may write through: its tables, upserts, schemas.
+    page.goto(f"{BASE}/#/{USER}/~connections")
+    item = page.locator("main li, main tr, main .card", has_text="crm-prod").first
+    item.wait_for(timeout=15_000)
+    item.get_by_role("button", name="Change").click()
+    expect(page.get_by_role("heading", name="Change crm-prod")).to_be_visible()
+    # The dialog scrolled to its write targets, under the secret.
+    page.get_by_text("Schemas runs may create tables in").first.scroll_into_view_if_needed()
+    page.get_by_role("heading", name="Change crm-prod").locator("xpath=..").evaluate("e => e.scrollTop = e.scrollHeight")
+    shot(page, "24-connection-writes")
+    page.keyboard.press("Escape")
 
 
 if __name__ == "__main__":

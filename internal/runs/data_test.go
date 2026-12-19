@@ -213,7 +213,7 @@ func TestFunctionNeedsMatchingConnections(t *testing.T) {
 	}
 }
 
-// A credential per run (docs/project/plan-v0.6.md, V4): required when the name's
+// A credential per run (docs/design/v0.6.md, V4): required when the name's
 // connection takes one, stored with the run, refused at start if it would
 // expire before the run's time limit ends, and deleted when the run ends.
 func TestRunCredentials(t *testing.T) {

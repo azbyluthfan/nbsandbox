@@ -216,7 +216,7 @@ type Space struct {
 	Image string
 }
 
-// Role is what a caller may do in a space (docs/project/plan-shared-spaces.md).
+// Role is what a caller may do in a space (docs/design/shared-spaces.md).
 type Role string
 
 // Roles, lowest first.
@@ -293,7 +293,7 @@ type Grant struct {
 	Role      Role   `json:"role"`
 }
 
-// CreateRequest is a space to create (docs/project/plan-v0.6.md, V2): its name, the
+// CreateRequest is a space to create (docs/design/v0.6.md, V2): its name, the
 // roles it grants in the same transaction, and an optional idempotency key.
 type CreateRequest struct {
 	Name           string

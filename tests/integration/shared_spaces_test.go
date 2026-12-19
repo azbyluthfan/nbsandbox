@@ -19,7 +19,7 @@ import (
 
 // A shared space, end to end (make test-connections): alice declares crm
 // and binds her connection; bob, a member with write, reads with his own
-// (docs/project/plan-shared-spaces.md).
+// (docs/design/shared-spaces.md).
 func TestConnectionsSharedSpace(t *testing.T) {
 	needConnections(t)
 	sp := readerSpace(t, codeNotebook(`import nbsandbox

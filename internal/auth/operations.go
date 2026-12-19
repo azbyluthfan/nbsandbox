@@ -161,7 +161,7 @@ var opScopes = map[Op]string{
 	OpInvokeFunction:      ScopeFunctionsInvoke,
 
 	// Schedules keep acting after the token that made them has expired:
-	// changing them needs their own scope (docs/project/plan-scheduled-runs.md, S2).
+	// changing them needs their own scope (docs/design/scheduled-runs.md, S2).
 	OpListSchedules:     ScopeRead,
 	OpCreateSchedule:    ScopeSchedules,
 	OpGetSchedule:       ScopeRead,

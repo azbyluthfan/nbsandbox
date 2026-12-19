@@ -5,8 +5,8 @@
 // pass, with real containers or VMs. It checks the contract the
 // run manager relies on: lifecycle and exit codes, ordered output, stopping on
 // cancel within the grace period, OOM evidence, and orphan handling. The
-// Docker backend runs it under both runtimes; a future Firecracker backend
-// reuses it unchanged.
+// Docker backend runs it under both runtimes, the Kubernetes backend on kind;
+// a future Firecracker backend reuses it unchanged.
 package backendtest
 
 import (

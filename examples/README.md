@@ -25,6 +25,7 @@ The notebooks:
 - [notebooks/sales_by_month.ipynb](notebooks/sales_by_month.ipynb) takes the same input but streams its output: one item per month (`nbsandbox.emit`), half a second apart, as a chart would draw them. Its contract declares `{"mode": "stream", "item": …}`; the result's `output` is the list of the items.
 - [notebooks/sales_dashboard.ipynb](notebooks/sales_dashboard.ipynb) draws charts with matplotlib from 26 weeks of a made-up chain of stores in Java (`data/orders.csv`, `data/stores.csv`): weekly revenue per province with 4-week averages, revenue by month and category (stacked), each store's revenue and growth, and each category's weekly units. Every chart is shown in the notebook (and `output.html`) and kept as a PNG artifact; the totals come back as JSON. Inputs: `provinces` (a subset of the six) and `weeks`.
 - [notebooks/sales_map.ipynb](notebooks/sales_map.ipynb) draws a map of the same stores with matplotlib alone (runs have no network, so no map tiles): Java's provinces shaded by `metric` (`revenue`, `units` or `growth`), each store a bubble sized by revenue and coloured by growth, with labels, a scale bar and a north arrow. It keeps `map.png` and `provinces.geojson` (the provinces with their figures, for QGIS or any GIS tool) as artifacts.
+- [notebooks/sales_deck.ipynb](notebooks/sales_deck.ipynb) builds the documents people ask for from `data/sales.csv`, as the run's artifacts: a PowerPoint deck with a chart per region (`sales.pptx`) and an Excel workbook of the monthly table (`sales.xlsx`), with the runner image's own libraries (python-pptx, openpyxl, matplotlib). Input: `title`. The web UI previews both on the run's page.
 
 - [notebooks/github_api.ipynb](notebooks/github_api.ipynb) calls GitHub's public API from notebook code, through the run's fetcher ([docs/connect/http-apis.md](../docs/connect/http-apis.md)): a repository's stars and latest releases, for `repo`. It needs connections on, `api.github.com` allowed, and a space binding the name `github` to an `http` connection (see below); a GitHub token as the connection's secret raises the API's rate limit, and the notebook never sees it.
 
@@ -101,5 +102,5 @@ The same API is available to AI agents (Claude Code, Claude Desktop, others) as 
 claude mcp add nbsandbox -e NBSANDBOX_URL=http://127.0.0.1:8080 -e NBSANDBOX_USER=alice -e NBSANDBOX_PASSWORD=alice-dev-password -- go run ./cmd/nbsandbox-mcp
 ```
 
-[docs/api/mcp.md](../docs/api/mcp.md) has the tools, other clients, and running it as a shared server.
+[docs/reference/mcp.md](../docs/reference/mcp.md) has the tools, other clients, and running it as a shared server.
 

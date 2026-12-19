@@ -38,7 +38,7 @@ type Connection struct {
 	CreatedAt, UpdatedAt  time.Time
 	// Access is AccessRead or AccessReadWrite; with writes, WriteTables
 	// (JSON: a list of schema.table, databases) or WritePrefix (object
-	// storage) say what may be written (docs/project/plan-writes.md), and
+	// storage) say what may be written (docs/design/writes.md), and
 	// UpsertTables (JSON, some of WriteTables) what may be upserted into;
 	// CreateSchemas (JSON, databases) the schemas runs may create tables in.
 	Access        string
@@ -190,7 +190,7 @@ func (db *DB) ConnectionUses(ctx context.Context, id string) ([]ConnectionUse, e
 }
 
 // SpaceNames is what a space's owners declare: its environments, the
-// default one, and its names with their types (docs/project/plan-shared-spaces.md).
+// default one, and its names with their types (docs/design/shared-spaces.md).
 type SpaceNames struct {
 	Default      string
 	Environments []string          // sorted

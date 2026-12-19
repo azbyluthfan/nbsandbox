@@ -297,7 +297,7 @@ function editDialog(api, c, done) {
 /**
  * The space's names per environment: a table with a row per name and a
  * column per environment. Owners declare the names, their types and the
- * environments (docs/project/plan-shared-spaces.md); every member, owners too,
+ * environments (docs/design/shared-spaces.md); every member, owners too,
  * chooses which of their own connections each name means, and sees what
  * their runs still need.
  */

@@ -73,4 +73,4 @@ In a shared space ([use/sharing.md](../use/sharing.md)), the owner here is the s
 
 ---
 
-Authentication: [Authentication](overview.md) · [Scopes](scopes.md) · [Identity providers](identity-providers.md) · [Groups](groups.md) · **Revocation, sign-in limits and quotas** · [Administration](admin.md) · [Web UI sign-in](web-ui-sign-in.md)
+Authentication: [Authentication](overview.md) · [Scopes](../reference/scopes.md) · [Identity providers](identity-providers.md) · [Groups](groups.md) · **Revocation, sign-in limits and quotas** · [Administration](admin.md) · [Web UI sign-in](web-ui-sign-in.md)

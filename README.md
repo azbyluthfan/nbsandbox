@@ -6,9 +6,9 @@ Run Jupyter notebooks headless, each in its own isolated sandbox, with live logs
 - **Spaces:** you upload a notebook and its data files to a **space**.
 - **Runs:** you start a **run**, with parameters if you like, and watch its console output live over Server-Sent Events.
 - **Results:** when it finishes you get the status, the failing cell if any, resource usage, the executed notebook, a rendered HTML copy, and the files it wrote.
-- **Functions:** publish a notebook as a versioned function that other services call with JSON and get JSON back, items streamed as they are produced ([docs/api/functions.md](docs/api/functions.md)).
+- **Functions:** publish a notebook as a versioned function that other services call with JSON and get JSON back, items streamed as they are produced ([docs/use/functions.md](docs/use/functions.md)).
 - **Two APIs, one model:** REST with an OpenAPI spec, and gRPC (Connect) for the same operations.
-- **For AI agents:** an MCP server (`nbsandbox-mcp`) lets Claude and other agents write notebooks, run them in the sandbox and read the results, as their user ([docs/api/mcp.md](docs/api/mcp.md)).
+- **For AI agents:** an MCP server (`nbsandbox-mcp`) lets Claude and other agents write notebooks, run them in the sandbox and read the results, as their user ([docs/reference/mcp.md](docs/reference/mcp.md)).
 - **Web editor:** browse spaces, edit notebooks and files with completion from the runner's packages, run, follow the log, see charts and maps in the results, and preview images, PDFs, workbooks and decks. Users sign in with your identity provider (or a users file) ([docs/auth/web-ui-sign-in.md](docs/auth/web-ui-sign-in.md)).
 - **Interactive sessions:** run a notebook's cells one by one in a live kernel, as in Jupyter, with a run's isolation. Completion comes from the real objects (`df.` lists a DataFrame's columns). In the editor, or over a WebSocket of Jupyter messages ([docs/use/sessions.md](docs/use/sessions.md)).
 - **A space's own packages:** a `requirements.txt` is built once into a package set the space's runs import, with no network in the runs ([docs/use/packages.md](docs/use/packages.md)).
@@ -20,7 +20,7 @@ Run Jupyter notebooks headless, each in its own isolated sandbox, with live logs
 
 Every run executes in a **fresh, locked-down container or Pod**. Code in one space can't see another space's files, processes or memory, can't reach the network, and can't use up another run's resources. An automated test suite checks each of these and writes a report: Docker ([report](docs/isolation/isolation-report.md)), Linux with Docker Engine with `runc` and gVisor side by side ([report](docs/isolation/isolation-report-linux.md)), and Kubernetes ([report](docs/isolation/isolation-report-kubernetes.md)).
 
-> **Status:** v0.6, pre-1.0: the API is versioned (`/v1`) and follows the compatibility policy in [docs/api/overview.md](docs/api/overview.md#compatibility-policy), but expect changes between minor versions. See [Limitations](#limitations).
+> **Status:** v0.7, pre-1.0: the API is versioned (`/v1`) and follows the compatibility policy in [docs/reference/http-api.md](docs/reference/http-api.md#compatibility-policy), but expect changes between minor versions. See [Limitations](#limitations).
 
 **See it working:** [docs/start/tour.md](docs/start/tour.md) walks through the web editor and the API step by step, with a screenshot or the real output of each step.
 
@@ -51,7 +51,7 @@ client ──HTTPS──> nbsandboxd (API) ───────┐
 - **Runner image:** Python 3.13 with papermill, the data-science packages listed by `GET /v1/runtime`, and libraries for building decks, Word documents, workbooks and PDFs ([docs/use/results.md](docs/use/results.md#building-documents)). A space can add its own packages ([docs/use/packages.md](docs/use/packages.md)), or you build your own image for everyone.
 - **Files:** contents live in object storage (RustFS, Ceph, AWS S3, Azure Blob), each stored once. A run works on its own copy, and its changes are written back with conflict checks.
 - **Reading data where it lives:** a space names your databases, buckets and APIs (PostgreSQL, MySQL, SQL Server, S3-compatible storage, Azure Blob Storage, HTTP), and notebooks query them with `nbsandbox.sql(...)` or call them with `nbsandbox.http(...)`. A run never sees a credential: a fetcher container or Pod beside it holds them and reads the sources through an egress gateway, only the endpoints that run may reach ([docs/connect/overview.md](docs/connect/overview.md)). Through writable connections, the same fetcher writes a run's results back ([docs/connect/writes.md](docs/connect/writes.md)).
-- **Interactive sessions** keep a notebook's kernel alive between cells, in the web editor or over the API ([docs/use/sessions.md](docs/use/sessions.md)); **published functions** let a service call a notebook ([docs/api/functions.md](docs/api/functions.md)).
+- **Interactive sessions** keep a notebook's kernel alive between cells, in the web editor or over the API ([docs/use/sessions.md](docs/use/sessions.md)); **published functions** let a service call a notebook ([docs/use/functions.md](docs/use/functions.md)).
 - **Compute:** `GET /v1/workers` and the web UI's Compute page show the workers and how busy each is; a run's page charts its memory, CPU and disk writes ([docs/deploy/scaling.md](docs/deploy/scaling.md)).
 
 ## Quickstart (local, Docker Desktop or Linux)
@@ -109,16 +109,18 @@ Read [docs/security/threat-model.md](docs/security/threat-model.md) before deplo
 
 | Folder | For |
 |---|---|
-| [docs/start/](docs/start/README.md) | A guided tour, screen by screen, of the web editor and the API |
-| [docs/use/](docs/use/README.md) | People running notebooks: spaces, files, runs, results, the editor, sessions, sharing, packages |
-| [docs/api/](docs/api/README.md) | Calling nbsandbox from code: the HTTP API and [api/openapi.yaml](api/openapi.yaml), gRPC, functions, MCP for AI agents |
-| [docs/connect/](docs/connect/README.md) | Reading databases, object storage and HTTP APIs where the data lives |
-| [docs/auth/](docs/auth/README.md) | Tokens, scopes, identity providers, quotas, administration, web UI sign-in |
+| [docs/start/](docs/start/README.md) | Concepts, and a guided tour, screen by screen, of the web editor and the API |
+| [docs/architecture/](docs/architecture/README.md) | How it is built: the parts, runs and workers, sessions, storage, isolation, and the design decisions |
+| [docs/use/](docs/use/README.md) | One page per task (spaces and files, runs, results, functions, sessions, schedules, sharing, packages, images), each in the web UI and with the API |
+| [docs/reference/](docs/reference/README.md) | The HTTP API and [api/openapi.yaml](api/openapi.yaml), gRPC, MCP for AI agents, the notebook library, errors, scopes, settings |
+| [docs/connect/](docs/connect/README.md) | Reading databases, object storage and HTTP APIs where the data lives, and writing results back |
+| [docs/auth/](docs/auth/README.md) | Tokens, identity providers, groups, quotas, administration, web UI sign-in |
 | [docs/deploy/](docs/deploy/README.md) | Installing it: one server, Kubernetes, several machines, checking a deployment |
-| [docs/operate/](docs/operate/README.md) | Running it: monitoring, the audit log, backups, upgrades, capacity, runbooks |
+| [docs/operate/](docs/operate/README.md) | Running it: monitoring, the audit log, backups, upgrades, capacity, images, runbooks |
 | [docs/security/](docs/security/README.md), [docs/isolation/](docs/isolation/README.md) | What nbsandbox protects against, gVisor, and what the isolation tests found |
 | [docs/perf/](docs/perf/README.md) | Performance measurements and soak tests |
-| [docs/project/](docs/project/README.md), [CHANGELOG.md](CHANGELOG.md), [ROADMAP.md](ROADMAP.md) | Releasing, design histories, versions and what's next |
+| [docs/design/](docs/design/README.md) | The plans each feature was built from |
+| [docs/project/](docs/project/README.md), [CHANGELOG.md](CHANGELOG.md), [ROADMAP.md](ROADMAP.md) | Releasing, versions and what's next |
 | [examples/](examples/) | Complete clients (Python, Go) that run a notebook and call a function |
 
 ## Contributing

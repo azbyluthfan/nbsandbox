@@ -1,20 +1,20 @@
-[Docs](../README.md) › [Call it from code](README.md) › The HTTP API
+[Docs](../README.md) › [Reference](README.md) › The HTTP API
 
 # nbsandbox API
 
 This guide shows how to use the HTTP API, task by task: which endpoints to call, in what order, and what to do with each answer. The full reference, with every field and status code, is the OpenAPI 3.1 spec: [api/openapi.yaml](../../api/openapi.yaml). A test keeps that file in step with the routes nbsandboxd serves, and every response in the tests is checked against it.
 
 - [Basics](#basics): authentication, IDs, errors, lists
-- [1. Set up a space and its files](spaces-and-files.md#1-set-up-a-space-and-its-files)
-- [2. Run a notebook and collect its outputs](runs.md#2-run-a-notebook-and-collect-its-outputs)
-- [3. Edit a file without overwriting someone else's changes](spaces-and-files.md#3-edit-a-file-without-overwriting-someone-elses-changes)
-- [4. Organise files](spaces-and-files.md#4-organise-files)
-- [5. Publish a notebook and call it from another service](runs.md#5-publish-a-notebook-and-call-it-from-another-service)
-- [6. Follow progress: which stream to use](runs.md#6-follow-progress-which-stream-to-use)
-- [7. Work interactively: a session](sessions-and-connections.md#7-work-interactively-a-session)
-- [8. Connections: your data sources](sessions-and-connections.md#8-connections-your-data-sources)
+- [1. Set up a space and its files](../use/spaces-and-files.md#set-up-a-space-and-its-files)
+- [2. Run a notebook and collect its outputs](../use/runs.md#run-a-notebook-and-collect-its-outputs)
+- [3. Edit a file without overwriting someone else's changes](../use/spaces-and-files.md#edit-a-file-without-overwriting-someone-elses-changes)
+- [4. Organise files](../use/spaces-and-files.md#organise-files)
+- [5. Publish a notebook and call it from another service](../use/functions.md#with-the-api)
+- [6. Follow progress: which stream to use](../use/runs.md#follow-progress-which-stream-to-use)
+- [7. Work interactively: a session](../use/sessions.md#a-session-step-by-step)
+- [8. Connections: your data sources](../connect/use.md#with-the-api)
 - [9. Errors and retries](errors.md)
-- [10. Share a space](spaces-and-files.md#10-share-a-space)
+- [10. Share a space](../use/sharing.md#with-the-api)
 - [Endpoint overview](#endpoint-overview), [viewing the spec](#viewing-the-spec), [compatibility policy](#compatibility-policy)
 - [gRPC](grpc.md): the same operations over gRPC
 
@@ -52,7 +52,7 @@ nb() { curl -sS -u "$NBSANDBOX_USER:$NBSANDBOX_PASSWORD" "$@"; }
 | Run outputs | `…/output.ipynb`, `…/output.html`, `…/artifacts`, `…/artifacts/{path}`, `POST …/promote`, `…/log`, `…/log/stream` (SSE) |
 | Status streams (SSE) | `GET …/runs/{run_id}/events`, `GET /v1/spaces/{id}/events` |
 | Functions | `GET …/functions`, `GET/DELETE …/functions/{name}`, `POST …/functions/{name}/versions` (publish), `GET …/versions/{version}`, `GET …/contract`, `POST …/invoke`, `POST …/versions/{version}/invoke` |
-| Schedules | `GET/POST …/schedules`, `GET/PATCH/DELETE …/schedules/{name}`, `POST …/pause`, `…/resume`, `…/fire`, `GET …/fires`; runs started by one: `GET …/runs?schedule=` ([schedules.md](schedules.md)) |
+| Schedules | `GET/POST …/schedules`, `GET/PATCH/DELETE …/schedules/{name}`, `POST …/pause`, `…/resume`, `…/fire`, `GET …/fires`; runs started by one: `GET …/runs?schedule=` ([schedules.md](../use/schedules.md)) |
 | Packages | `GET/POST /v1/spaces/{id}/packages`: the space's package set, and building it now ([use/packages.md](../use/packages.md)) |
 | Connections | `POST/GET /v1/connections`, `GET/PATCH/DELETE /v1/connections/{connection_id}`, `GET/PUT /v1/spaces/{id}/connections` (your bindings), `GET/PUT /v1/spaces/{id}/names` (the declarations), `GET /v1/connections/defined` (the operator's connections) |
 | Sessions | `POST/GET …/sessions`, `GET/DELETE …/sessions/{session_id}`, `POST …/interrupt`, `…/restart`, `…/sync`, `GET …/channel` (WebSocket), `GET …/sessions/{session_id}/usage`, `PUT …/sessions/{session_id}/credentials/{name}` (replace a per-run credential) ([use/sessions.md](../use/sessions.md)) |
@@ -87,4 +87,4 @@ Then open http://127.0.0.1:8088.
 
 ---
 
-The API guide: **The HTTP API** · [Spaces and files](spaces-and-files.md) · [Runs](runs.md) · [Schedules](schedules.md) · [Sessions and connections](sessions-and-connections.md) · [Errors and retries](errors.md) · [gRPC](grpc.md)
+The API guide: **The HTTP API** · [Spaces and files](../use/spaces-and-files.md) · [Runs](../use/runs.md) · [Schedules](../use/schedules.md) · [Sessions and connections](../use/sessions.md) · [Errors and retries](errors.md) · [gRPC](grpc.md)

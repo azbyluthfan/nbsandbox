@@ -1,4 +1,4 @@
-[Docs](../README.md) › [Project](README.md) › Design: writes to external sources
+[Docs](../README.md) › [Design](README.md) › writes to external sources
 
 # Plan: writes to external sources
 

@@ -4,7 +4,7 @@
 
 Part 2 of [the tour](tour.md), after the web editor.
 
-The same things from a service, with `curl`. The API is REST with an [OpenAPI spec](../../api/openapi.yaml), and also gRPC ([api/overview.md](../api/overview.md)). In development it takes basic auth; in production, bearer tokens from your identity provider ([auth/overview.md](../auth/overview.md)).
+The same things from a service, with `curl`. The API is REST with an [OpenAPI spec](../../api/openapi.yaml), and also gRPC ([../reference/http-api.md](../reference/http-api.md)). In development it takes basic auth; in production, bearer tokens from your identity provider ([auth/overview.md](../auth/overview.md)).
 
 ```bash
 export U=http://127.0.0.1:8080 A=alice:alice-dev-password

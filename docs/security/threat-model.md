@@ -145,7 +145,7 @@ A reading run has a network of its own, shared only with its fetcher ([connect/o
 
 | Threat | Mitigation | Checked by |
 |---|---|---|
-| nbsandboxd makes Docker calls it shouldn't | The proxy allows only the needed endpoints, and **bind mounts from the spaces folder only**. It can't restrict other create options such as privileged mode (**known limitation**). Attach (for interactive sessions) is allowed for any container, as stop and kill already were: a compromised nbsandboxd could talk to another container's standard input | proxy probe during development; compose lint |
+| nbsandboxd makes Docker calls it shouldn't | The proxy allows only the needed endpoints, and **bind mounts from the spaces and packages folders only**. It can't restrict other create options such as privileged mode (**known limitation**). Attach (for interactive sessions) is allowed for any container, as stop and kill already were: a compromised nbsandboxd could talk to another container's standard input | proxy probe during development; compose lint |
 | An API node or anything on the internal network drives a worker's sessions | A worker's internal session listener (cluster mode only) refuses requests without `sessions.secret` (compared in constant time); it is meant for the internal network only. On Kubernetes the workers' Role allows `pods/attach` in the runs namespace only | `TestInternalHandlerNeedsTheSecret` |
 
 ### Everywhere

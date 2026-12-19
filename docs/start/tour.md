@@ -2,7 +2,7 @@
 
 # A Tour of nbsandbox
 
-A walk through what nbsandbox does, screen by screen: first the web editor, then the same things through the API, the way another service uses it. Every screenshot and every output below is real, taken from the development stack (`make up`) with the example notebooks in [examples/notebooks](../../examples/notebooks). `make tour` retakes the screenshots (`TOUR_ONLY=sessions` only those of the live session, steps 13 to 15).
+A walk through what nbsandbox does, screen by screen: first the web editor, then the same things through the API, the way another service uses it. Every screenshot and every output below is real, taken from the development stack (`make up`) with the example notebooks in [examples/notebooks](../../examples/notebooks). `make tour` retakes the screenshots (`TOUR_ONLY=sessions` only those of the live session, steps 13 to 15; `TOUR_ONLY=reports` steps 21 to 24). Step 21's image comes from a catalog with an image named `reports`: [scripts/tour/run.sh](../../scripts/tour/run.sh) says how the stack was started.
 
 The example is a small sales analysis: [sales_report.ipynb](../../examples/notebooks/sales_report.ipynb) reads `data/sales.csv`, summarises one region's last few months, returns the totals as JSON and writes a CSV file; [sales_by_month.ipynb](../../examples/notebooks/sales_by_month.ipynb) sends the same numbers month by month as it computes them.
 
@@ -126,8 +126,34 @@ A run's page names the worker it runs on and charts its memory (against its limi
 
 ### 20. Sharing a space
 
-![A space's Members section: alice, its creator, and carol with write; a field to grant someone a role](../images/tour/20-members.png)
+![A space's Members section: alice, its creator; carol with write; the group basic:analysts with read; a field to grant a caller or a group a role](../images/tour/20-members.png)
 
-A space's **Members** lists who works in it. Its owners grant others `read`, `write` or `owner`, by caller ID; everyone sees every run in the space, and each member reads data with their own connections under the space's names ([use/sharing.md](../use/sharing.md)).
+A space's **Members** lists who works in it. Its owners grant others `read`, `write` or `owner`, by caller ID or to a **group** from the identity provider (here `basic:analysts`, a group of users.yaml), so a team's members get access as they join it ([use/sharing.md](../use/sharing.md)). Everyone sees every run in the space, and each member reads data with their own connections under the space's names.
+
+### 21. A space on its own image, deleted when unused
+
+![The quarterly reports space: Expires in 30 days if unused, Image reports, and a weekly schedule](../images/tour/21-space-image.png)
+
+A second space, for reports. Its header says two things the first one doesn't:
+- **Image reports:** its runs and sessions use an image the operator offers beside the runner image, built `FROM` it with what a team needs ([use/images.md](../use/images.md)). An owner changes it with **Change**; the operator's catalog lists what there is.
+- **Expires in 30 days if unused:** it is deleted after 30 days without a run, a session or a change, as an agent app's spaces are ([use/spaces-and-files.md](../use/spaces-and-files.md#expiry)).
+
+### 22. A schedule
+
+![The weekly-deck schedule: what it runs, when (0 7 * * 1 in Asia/Jakarta), as whom, its parameters and next fires](../images/tour/22-schedule.png)
+
+**Schedules** run a notebook or call a function at set times, as the person who made them: here [sales_deck.ipynb](../../examples/notebooks/sales_deck.ipynb) every Monday at 07:00 Jakarta time, with its own parameters. **Fire now** tries it without moving the next fire; **Pause** stops it until resumed ([use/schedules.md](../use/schedules.md)).
+
+### 23. A deck, previewed
+
+![A finished run's artifacts, sales.pptx and sales.xlsx, with the deck previewed slide by slide](../images/tour/23-deck-preview.png)
+
+The runner image has the libraries for the documents people ask for (PowerPoint, Word, Excel, PDF and their charts). This run built a deck with a chart per region and a workbook, as its artifacts; **Preview** shows a deck's slides, a workbook's sheets, a PDF or an image without leaving the page ([use/results.md](../use/results.md#building-documents)).
+
+### 24. A connection runs may write through
+
+![Changing crm-prod: access Read and write, the tables runs may append to, the schemas they may create tables in, the tables they may upsert into](../images/tour/24-connection-writes.png)
+
+A connection can also be **writable**: its owner lists the only tables runs may append to, the schemas they may create tables in, and the tables they may upsert into. A notebook then writes results back with `nbsandbox.append`, `nbsandbox.create_table` or `nbsandbox.upsert`, through its fetcher, and each write is recorded on the run and in the audit log ([connect/writes.md](../connect/writes.md)).
 
 Next: [part 2, the API](tour-api.md).

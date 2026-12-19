@@ -12,7 +12,7 @@ import (
 	"github.com/azbyluthfan/nbsandbox/internal/store"
 )
 
-// Access: what runs may do through a connection (docs/project/plan-writes.md).
+// Access: what runs may do through a connection (docs/design/writes.md).
 const (
 	AccessRead      = store.AccessRead      // the default: reads only
 	AccessReadWrite = store.AccessReadWrite // also writes, to the targets it names

@@ -1,10 +1,10 @@
-[Docs](../README.md) › [Call it from code](README.md) › MCP for AI agents
+[Docs](../README.md) › [Reference](README.md) › MCP for AI agents
 
 # MCP: nbsandbox for AI agents
 
 `nbsandbox-mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server. With it, an AI agent (Claude Code, Claude Desktop, an IDE assistant, your own agent) can write a notebook into a space, run it in the sandbox and read the result: an agent gets somewhere safe to run the Python it writes, with no network and fixed limits, and every run is kept with its log, outputs and artifacts like any other.
 
-It's a thin layer over the [REST API](overview.md): every tool is one or two API calls, made **as the agent's user**. It holds no data and grants nothing; nbsandbox checks every call as usual.
+It's a thin layer over the [REST API](http-api.md): every tool is one or two API calls, made **as the agent's user**. It holds no data and grants nothing; nbsandbox checks every call as usual.
 
 ## Tools
 
@@ -106,4 +106,4 @@ A token with only `nbsandbox.read` and `nbsandbox.functions.invoke` gives an age
 
 - **The sandbox applies to what the agent runs.** Notebooks, cells and commands run with the same isolation as any run: no network, the run's limits, its own copy of the space. Files a run or a read-write session writes in `/space` are written back to the space (unless `read_only`), so an agent can change a space's files through them as well as through `write_file` and `edit_file`; give it its own space.
 - **An app with conversations:** give each conversation its own space, with an expiry, and delete it when the conversation closes: [use/agent-apps.md](../use/agent-apps.md).
-- **gRPC:** the MCP server uses the REST API. The gRPC services offer the same operations for programs that prefer them ([overview.md](overview.md)).
+- **gRPC:** the MCP server uses the REST API. The gRPC services offer the same operations for programs that prefer them ([overview.md](http-api.md)).

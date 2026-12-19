@@ -1,7 +1,7 @@
 -- Copyright 2026 The nbsandbox Authors
 -- SPDX-License-Identifier: Apache-2.0
 
--- Creating tables (docs/project/plan-writes.md, "Creating tables"). A
+-- Creating tables (docs/design/writes.md, "Creating tables"). A
 -- writable database connection may name the schemas runs may create tables
 -- in (a JSON list of exact schema names); a table in one is also writable
 -- as if listed in write_tables.

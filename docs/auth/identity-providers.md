@@ -31,7 +31,7 @@ Runs record the token's client (`azp`, `appid` or `client_id`) as `client`, show
 
 1. **Register nbsandbox** (App registrations → New registration). Note its *Application (client) ID* and your *Directory (tenant) ID*.
 2. **Token version 2:** in the app's *Manifest*, set `"requestedAccessTokenVersion": 2` (older manifests: `accessTokenAcceptedVersion`). Then the issuer is `https://login.microsoftonline.com/<tenant id>/v2.0` and `aud` is the client ID. (Version 1 tokens have issuer `https://sts.windows.net/<tenant id>/` and `aud` = the Application ID URI; that works too, if `issuer` and `audience` match.)
-3. **Expose an API:** set the Application ID URI (`api://<client id>`) and add the delegated scopes from [the table of scopes](scopes.md) (`nbsandbox.read`, ...). They arrive in `scp`.
+3. **Expose an API:** set the Application ID URI (`api://<client id>`) and add the delegated scopes from [the table of scopes](../reference/scopes.md) (`nbsandbox.read`, ...). They arrive in `scp`.
 4. **App roles** (optional): for an app calling as itself (client credentials, no user), add app roles with the same names (allowed member type: Applications) and grant them to that app. They arrive in `roles`; the caller ID is then the app's own `oid`.
 5. **Your backend's registration:** add API permissions for nbsandbox's scopes, grant admin consent, and use the [On-Behalf-Of flow](overview.md#calling-on-behalf-of-a-user).
 6. **Settings:** `issuer: https://login.microsoftonline.com/<tenant id>/v2.0`, `audience: <client id>`, `id_prefix: entra`, `id_claims: [tid, oid]`.
@@ -73,4 +73,4 @@ nbsandboxd logs each refused token with the reason (`bearer token refused`); the
 
 ---
 
-Authentication: [Authentication](overview.md) · [Scopes](scopes.md) · **Identity providers** · [Groups](groups.md) · [Revocation, sign-in limits and quotas](limits.md) · [Administration](admin.md) · [Web UI sign-in](web-ui-sign-in.md)
+Authentication: [Authentication](overview.md) · [Scopes](../reference/scopes.md) · **Identity providers** · [Groups](groups.md) · [Revocation, sign-in limits and quotas](limits.md) · [Administration](admin.md) · [Web UI sign-in](web-ui-sign-in.md)

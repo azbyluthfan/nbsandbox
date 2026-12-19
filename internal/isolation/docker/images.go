@@ -18,7 +18,7 @@ import (
 	"github.com/azbyluthfan/nbsandbox/internal/isolation"
 )
 
-// The catalog's images (docs/project/plan-images.md, I4 and I6): each is
+// The catalog's images (docs/design/images.md, I4 and I6): each is
 // pulled by digest if missing, then its manifest is read by running it
 // (export_manifest.py, in a one-off container with no network) and its
 // completion index read out of it, once per image ID. Until all that is

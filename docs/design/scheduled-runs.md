@@ -1,4 +1,4 @@
-[Docs](../README.md) › [Project](README.md) › Design: scheduled runs
+[Docs](../README.md) › [Design](README.md) › scheduled runs
 
 # Plan: scheduled runs
 

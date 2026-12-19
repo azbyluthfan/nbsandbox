@@ -53,7 +53,7 @@ type Settings struct {
 	Docker     Docker     `yaml:"docker"`
 	Kubernetes Kubernetes `yaml:"kubernetes"`
 	// Images are the runner images spaces may choose besides the default
-	// (docs/project/plan-images.md).
+	// (docs/design/images.md).
 	Images  Images  `yaml:"images"`
 	Limits  Limits  `yaml:"limits"`
 	Uploads Uploads `yaml:"uploads"`
@@ -78,7 +78,7 @@ type Settings struct {
 	// (docs/use/sessions.md).
 	Sessions Sessions `yaml:"sessions"`
 	// Connections are data sources users register, which notebooks read
-	// where the data lives (docs/project/plan-data-access.md).
+	// where the data lives (docs/design/data-access.md).
 	Connections Connections `yaml:"connections"`
 
 	Auth Auth `yaml:"auth"`
@@ -259,7 +259,7 @@ type Connections struct {
 	FetcherHTTPMemory Size    `yaml:"fetcher_http_memory"`
 	FetcherHTTPCPUs   float64 `yaml:"fetcher_http_cpus"`
 	// Defined are connections the operator defines for every space
-	// (docs/project/plan-v0.6.md, V5): their URL is pinned here, they hold no
+	// (docs/design/v0.6.md, V5): their URL is pinned here, they hold no
 	// secret, and each run, session or call supplies its own credential.
 	// A space's owner declares a name as one with the type "defined:<name>".
 	Defined []DefinedConnection `yaml:"defined"`
@@ -509,7 +509,7 @@ const DefaultImage = "default"
 // digestRef is a reference pinned by digest.
 var digestRef = regexp.MustCompile(`^[a-z0-9][a-z0-9._/:-]*@sha256:[a-f0-9]{64}$`)
 
-// validateImages checks the catalog (docs/project/plan-images.md, I1 and
+// validateImages checks the catalog (docs/design/images.md, I1 and
 // I3): names, refs pinned by digest from an allowed registry, and a sandbox
 // for each image that isn't trusted.
 func (s Settings) validateImages(add func(string, ...any)) {
@@ -645,7 +645,7 @@ type Limits struct {
 	ShmSize Size          `yaml:"shm_size"`
 	LogCap  Size          `yaml:"log_cap"`
 	Timeout time.Duration `yaml:"timeout"`
-	// Sizes are what a run may choose per run (docs/project/plan-v0.6.md, V9): each
+	// Sizes are what a run may choose per run (docs/design/v0.6.md, V9): each
 	// overrides some of the limits above. Empty: one size, these limits.
 	Sizes map[string]RunSize `yaml:"sizes"`
 	// DefaultSize is the size of a run that names none, and of every
@@ -757,7 +757,7 @@ type Spaces struct {
 	MinExpiry time.Duration `yaml:"-"`
 }
 
-// Schedules configures scheduled runs (docs/project/plan-scheduled-runs.md).
+// Schedules configures scheduled runs (docs/design/scheduled-runs.md).
 type Schedules struct {
 	// Enabled: API nodes fire schedules, and schedules can be created
 	// (default true). Off, the API still lists and deletes them; nothing fires.

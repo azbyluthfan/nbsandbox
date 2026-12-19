@@ -19,7 +19,7 @@ import (
 	"github.com/azbyluthfan/nbsandbox/internal/store"
 )
 
-// Firing (docs/project/plan-scheduled-runs.md, S3 and S4). Every poll, a
+// Firing (docs/design/scheduled-runs.md, S3 and S4). Every poll, a
 // node takes the schedules that are due in one transaction (other nodes
 // skip past them), records a pending fire for each and moves its next
 // fire time forward; after the commit it submits the run, as the

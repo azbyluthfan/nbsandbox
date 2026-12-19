@@ -1,7 +1,7 @@
 // Copyright 2026 The nbsandbox Authors
 // SPDX-License-Identifier: Apache-2.0
 
-// Package schedules starts runs at set times (docs/project/plan-scheduled-runs.md):
+// Package schedules starts runs at set times (docs/design/scheduled-runs.md):
 // a space's schedules, each a notebook or a function with its parameters,
 // a cron expression and a time zone, acting as the user who made it. API
 // nodes fire them (fire.go): each fire time is recorded once, whatever the

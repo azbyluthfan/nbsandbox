@@ -74,3 +74,32 @@ Anyone with a role in the space can call its functions ([use/sharing.md](../use/
 ---
 
 Connections: [Overview](overview.md) · [Create a connection](create.md) · **Use a connection** · [Call an HTTP API](http-apis.md) · [Write to a source](writes.md) · [Per-run credentials](per-run-credentials.md) · [Turning connections on](setup.md) · [Vault or OpenBao](vault.md)
+
+## With the API
+
+Notebooks, sessions and functions read them with `nbsandbox.sql(...)`, or call an API through `nbsandbox.http(...)` ([connect/overview.md](overview.md)). Off unless the operator turns them on (`connections.enabled`); while off, these routes answer `404`.
+
+A **connection** is one of your data sources: PostgreSQL, MySQL, SQL Server, object storage (S3-compatible, Azure Blob) or an HTTP API. Its secret goes to the deployment's secret provider and **never comes back** in any response.
+
+```bash
+curl -su alice:… -X POST "$URL/v1/connections" -H 'Content-Type: application/json' -d '{
+  "name": "crm-prod", "type": "postgresql",
+  "settings": {"host": "pg.internal", "database": "crm", "user": "reporting_ro"},
+  "secret": {"value": "…"}}'
+# {"id": "…", "name": "crm-prod", "settings": {…, "port": 5432}, "secret": {"mode": "managed", "provider": "kubernetes"}, …}
+```
+
+- **The secret:** `{"value": "…"}` (nbsandbox stores it), `{"ref": "name#key"}` (an existing Kubernetes Secret in the runs namespace, from GitOps, Sealed Secrets or External Secrets Operator), or none (an open API). Replace it with `PATCH …/connections/{connection_id}`; every space using the connection gets the new one.
+- **Where it may point:** only hosts the operator allows (`connections.allowed`); never loopback or link-local (cloud metadata) addresses. Give the database a **read-only, least-privilege** user: the database's own permissions are the real boundary.
+- **Deleting** is refused (`409`) while a space binds it; `GET …/connections/{connection_id}` lists where (`used_by`).
+- **Writable:** a database or object storage connection can be made writable with `"access": "read_write"` and its targets, `write_tables` (`schema.table`) or one `write_prefix` folder; notebooks then append rows or write files there. A database's `create_schemas` are the schemas notebooks may create tables in (and write those tables, as if listed in `write_tables`); its `upsert_tables`, each in `write_tables` or in one of `create_schemas`, are the tables notebooks may also upsert into ([connect/writes.md](writes.md)). A writable database names `write_tables`, `create_schemas` or both. It is `read` by default.
+
+**In a space, names per environment.** Notebooks name `crm`, never a host or a secret; each environment says which connection a name means:
+
+```bash
+curl -su alice:… -X PUT "$URL/v1/spaces/$SPACE/connections" -H 'Content-Type: application/json' -d '{
+  "default_environment": "dev",
+  "environments": {"dev": {"crm": "crm-dev"}, "prod": {"crm": "crm-prod"}}}'
+```
+
+With `default_environment`, an owner declares the space's names from these bindings: every environment binds the same names. Without it, you bind your own connections to the names already declared, partly if you like; the answer's `missing` lists, per environment, the names you haven't bound. `GET/PUT …/names` reads and sets the declarations alone (owners set them; [use/sharing.md](../use/sharing.md)). Notebooks then read them with `nbsandbox.sql("SELECT … FROM crm.orders")`, in the environment the run names: [connect/overview.md](overview.md).

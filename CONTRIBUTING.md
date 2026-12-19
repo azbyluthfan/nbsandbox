@@ -143,7 +143,7 @@ Coverage thresholds: at least 80 % for core packages (`runs`, `logs`, `spaces`, 
 |---|---|
 | `cmd/nbsandboxd` | the service binary: `serve`, `hash-password`, `health`, `backup`, `version` |
 | `cmd/nbsandbox-report` | turns integration-test findings into `docs/isolation/isolation-report.md`; `check` runs the checks against a deployment |
-| `cmd/nbsandbox-mcp` | the MCP server for AI agents ([docs/api/mcp.md](docs/api/mcp.md)) |
+| `cmd/nbsandbox-mcp` | the MCP server for AI agents ([docs/reference/mcp.md](docs/reference/mcp.md)) |
 | `internal/api` | HTTP routes (one route table), auth middleware, errors, SSE log stream, the web UI's API path |
 | `internal/grpcapi` | the gRPC (Connect) services, the same operations as REST |
 | `internal/apiclient` | a small REST client, shared by `check` and the MCP server |
@@ -175,7 +175,7 @@ Packages talk to each other through small interfaces so each one can be unit-tes
 - **Tests** come with the change, at the level that fits it (unit first; integration when Docker behaviour matters).
 - **API spec:** every response in the API and integration tests is checked against `api/openapi.yaml` (status, content type, JSON schema), so change the spec in the same PR as the handler.
 - **Docs** are updated in the same PR: the API spec if an endpoint changes, the user guide or operations guide if behaviour or a setting changes, and `CHANGELOG.md` under Unreleased.
-- **Docs are a tree:** a page lives in the folder for its reader's task (`docs/use/`, `docs/api/`, `docs/operate/`, ...), starts with the breadcrumb line back up to `docs/README.md`, and answers one kind of question (split a page that grows past about 1500 words). A new page goes in its folder's `README.md`, in `docs/README.md` and in `llms.txt`, each with one line on what it answers. `make docs-check` checks every link and anchor, and the `docs/` paths named in code.
+- **Docs are a tree:** a page lives in the folder for its reader's task (`docs/use/`, `docs/reference/`, `docs/operate/`, ...), starts with the breadcrumb line back up to `docs/README.md`, and answers one kind of question (split a page that grows past about 1500 words). A task page under `docs/use/` says what the thing is, then how to do it `In the web UI` and `With the API`; a decision goes in `docs/architecture/decisions.md` with a link to its design document. A new page goes in its folder's `README.md`, in `docs/README.md` and in `llms.txt`, each with one line on what it answers. `make docs-check` checks every link and anchor, and the `docs/` paths named in code.
 
 ## Pull requests
 

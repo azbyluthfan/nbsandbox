@@ -28,7 +28,7 @@ The Helm chart has them under `schedules:` (`minInterval`, `maxPerSpace`, `maxPe
 ## Security
 
 - **A schedule acts without a token.** Its runs act as its creator, checked at each fire against nbsandbox's own records: their role in the space, the space, the target and the environment, and their connection bindings. It doesn't see what the identity provider knows: a user disabled there keeps their schedules running until they lose their role in the space, or an administrator pauses them: `POST /v1/admin/schedules/{schedule_id}/pause` ([auth/admin.md](../auth/admin.md)). When you offboard someone, remove them from the spaces they're a member of (their schedules pause at their next fire), or pause their schedules.
-- **The scope `nbsandbox.schedules`** is what lets a token create one: grant it on purpose, to people and services that should leave something running after their token expires ([auth/scopes.md](../auth/scopes.md)).
+- **The scope `nbsandbox.schedules`** is what lets a token create one: grant it on purpose, to people and services that should leave something running after their token expires ([../reference/scopes.md](../reference/scopes.md)).
 - **Connections with a credential per run** (`credential: per_run`) can't be used by a schedule: there is nobody to give one at fire time.
 
 ## Audit log and monitoring

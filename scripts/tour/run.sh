@@ -9,7 +9,10 @@
 # (Playwright, in a container on the stack's network). TOUR_ONLY=sessions
 # retakes only the live session's screenshots (13-15); it needs one free
 # session for the user (sessions.per_user). TOUR_ONLY=compute retakes only
-# 16-20 (connections, the compute view, members). The connections steps need them on:
+# 16-20 (connections, the compute view, members), TOUR_ONLY=reports 21-24
+# (the reports space: image, expiry, schedule, a deck; a writable connection).
+# Step 21 shows the space's image when the catalog has one named reports:
+# scripts/images-settings.sh with the derived test image, renamed (make test-image). The connections steps need them on:
 # NBSANDBOX_CONNECTIONS_ENABLED=true NBSANDBOX_CONNECTIONS_ALLOWED=crm.db.internal,api.internal,idp.internal make up
 set -eu
 cd "$(dirname "$0")/../.."
@@ -30,6 +33,22 @@ echo "space $space"
 # role, for the API part's "another user sees nothing".
 curl -fsS -u "$AUTH" -X PUT -H 'Content-Type: application/json' -d '{"role":"write"}' "$API/v1/spaces/$space/members/carol" >/dev/null
 curl -fsS -u "$AUTH" -X DELETE "$API/v1/spaces/$space/members/bob" >/dev/null 2>&1 || true
+# And with a group, read (users.yaml's groups: basic auth's provider).
+curl -fsS -u "$AUTH" -X PUT -H 'Content-Type: application/json' -d '{"role":"read"}' "$API/v1/spaces/$space/members/group:basic:analysts" >/dev/null
+
+# A second space for the reports (21-23): the operator's "reports" image
+# when the catalog offers it (make tour's settings: bin/tour/settings.yaml),
+# deleted after 30 days unused, the deck notebook on a weekly schedule.
+reports=$(python3 scripts/tour/space.py "$API" "$AUTH" "quarterly reports")
+curl -fsS -u "$AUTH" -F file=@examples/notebooks/sales_deck.ipynb "$API/v1/spaces/$reports/files" >/dev/null
+curl -fsS -u "$AUTH" -F file=@examples/notebooks/data/sales.csv "$API/v1/spaces/$reports/files?folder=data" >/dev/null
+image='"expires_after":"720h"'
+curl -fsS -u "$AUTH" "$API/v1/images" 2>/dev/null | grep -q '"name":"reports"' && image="$image,\"image\":\"reports\""
+curl -fsS -u "$AUTH" -X PATCH -H 'Content-Type: application/json' -d "{$image}" "$API/v1/spaces/$reports" >/dev/null
+curl -fsS -u "$AUTH" -H 'Content-Type: application/json' \
+	-d '{"name":"weekly-deck","notebook":"sales_deck.ipynb","cron":"0 7 * * 1","time_zone":"Asia/Jakarta","parameters":{"title":"Sales this week"}}' \
+	"$API/v1/spaces/$reports/schedules" >/dev/null 2>&1 || true
+echo "reports space $reports"
 
 # With connections on: a database named crm in two environments, and an
 # HTTP API named events, in a space of its own (a space that binds names
@@ -39,7 +58,7 @@ conn_space=""
 conn=$(curl -fsS -u "$AUTH" "$API/v1/connections" 2>/dev/null | tr '{' '\n' | grep '"name":"crm-prod"' | sed -n 's/.*"id":"\([0-9a-f-]*\)".*/\1/p' | head -n 1) || true
 if [ -z "$conn" ]; then
 	conn=$(curl -fsS -u "$AUTH" -H 'Content-Type: application/json' \
-		-d '{"name":"crm-prod","type":"postgresql","settings":{"host":"crm.db.internal","database":"crm","user":"nbsandbox_reader"},"secret":{"value":"tour-only"}}' \
+		-d '{"name":"crm-prod","type":"postgresql","settings":{"host":"crm.db.internal","database":"crm","user":"nbsandbox_writer"},"secret":{"value":"tour-only"},"access":"read_write","write_tables":["public.scores"],"upsert_tables":["public.scores"],"create_schemas":["reports"]}' \
 		"$API/v1/connections" 2>/dev/null | sed -n 's/^{"id":"\([0-9a-f-]*\)".*/\1/p') || true
 fi
 api=$(curl -fsS -u "$AUTH" "$API/v1/connections" 2>/dev/null | tr '{' '\n' | grep '"name":"events-api"' | sed -n 's/.*"id":"\([0-9a-f-]*\)".*/\1/p' | head -n 1) || true
@@ -63,5 +82,5 @@ fi
 mkdir -p "$OUT"
 rm -f "$OUT/failed.png"
 docker run --rm --network nbsandbox-dev_default -v "$PWD/scripts/tour":/tour:ro -v "$PWD/$OUT":/out \
-	-e TOUR_USER="$TOUR_USER" -e TOUR_ONLY="${TOUR_ONLY:-}" -e TOUR_CONN_SPACE="$conn_space" "$PLAYWRIGHT" \
+	-e TOUR_USER="$TOUR_USER" -e TOUR_ONLY="${TOUR_ONLY:-}" -e TOUR_CONN_SPACE="$conn_space" -e TOUR_REPORTS_SPACE="$reports" "$PLAYWRIGHT" \
 	sh -c "pip install -q --root-user-action=ignore playwright==1.49.0 2>/dev/null; python /tour/tour.py http://nbsandboxd:8090 $space /out"

@@ -395,7 +395,7 @@ func (m *Manager) Active(ctx context.Context, spaceID string) bool {
 }
 
 // UsageView is a run's resource use over its life (GET …/usage): sampled by
-// its worker every few seconds while it runs (docs/project/plan-compute-view.md).
+// its worker every few seconds while it runs (docs/design/compute-view.md).
 type UsageView struct {
 	IntervalSeconds int           `json:"interval_seconds"`
 	Limits          UsageLimits   `json:"limits"`

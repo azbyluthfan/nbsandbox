@@ -17,8 +17,8 @@ info:
 
     This spec is the reference. For how to use the endpoints together (set
     up a space, run a notebook, edit files safely, publish and call a
-    function, follow progress, handle errors), see the guide in docs/api/overview.md;
-    for calling notebooks from other services, docs/api/functions.md.
+    function, follow progress, handle errors), see the guide in docs/reference/http-api.md;
+    for calling notebooks from other services, docs/use/functions.md.
 
     The optional web UI (off by default, its own port) serves the same /v1
     endpoints. Signed in (ui.auth basic or oidc), they are under
@@ -55,7 +55,7 @@ tags:
     description: |
       A user's data sources (PostgreSQL, MySQL, SQL Server, object storage, an
       HTTP API), named in their spaces per environment, read where the data
-      lives (docs/project/plan-data-access.md). A connection's secret goes to the
+      lives (docs/design/data-access.md). A connection's secret goes to the
       configured secret provider and is never returned. Off unless
       connections.enabled; while off, every route here is 404.
   - name: schedules
@@ -231,7 +231,7 @@ paths:
       summary: The space's members and their roles
       description: |
         Any role may list them. The creator comes first, an owner with
-        `creator: true` (docs/project/plan-shared-spaces.md).
+        `creator: true` (docs/design/shared-spaces.md).
       responses:
         "200":
           description: Its members
@@ -877,7 +877,7 @@ paths:
       summary: The caller's own bindings for the space's names, per environment
       description: |
         Each member binds their own connections to the names the space's
-        owners declare (docs/project/plan-shared-spaces.md); `missing` lists, per
+        owners declare (docs/design/shared-spaces.md); `missing` lists, per
         environment, the declared names the caller hasn't bound (their runs
         there are refused until they do).
       responses:
