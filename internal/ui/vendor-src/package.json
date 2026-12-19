@@ -1,7 +1,7 @@
 {
   "name": "nbsandbox-ui-vendor",
   "private": true,
-  "description": "CodeMirror for the nbsandbox local web UI, bundled by make ui-vendor",
+  "description": "The local web UI's vendored libraries (CodeMirror; Markdown, sanitizing and Mermaid for previews), bundled by make ui-vendor",
   "license": "Apache-2.0",
   "dependencies": {
     "@codemirror/autocomplete": "^6.18.0",
@@ -15,7 +15,10 @@
     "@codemirror/state": "^6.5.0",
     "@codemirror/theme-one-dark": "^6.1.2",
     "@codemirror/view": "^6.36.0",
-    "@lezer/highlight": "^1.2.1"
+    "@lezer/highlight": "^1.2.1",
+    "marked": "^15.0.0",
+    "dompurify": "^3.2.0",
+    "mermaid": "^11.4.0"
   },
   "devDependencies": {
     "esbuild": "^0.25.0"

@@ -20,15 +20,16 @@ var webFS embed.FS
 
 // ContentSecurityPolicy for the UI's files: scripts and styles from this
 // origin only, notebook images and image previews as data: URLs, nothing
-// else. The only frames are a session's HTML outputs, as data: documents
+// else. The frames are a session's HTML outputs, as data: documents
 // (sandboxed, without scripts, with a policy of their own that allows no
-// network), and a PDF preview, a blob: URL the UI's own script makes from
-// bytes it fetched and checked, typed application/pdf, so the browser's PDF
-// viewer shows it (a blob: URL can only be made by script, and the page runs
-// none but its own). The rendered notebook of a run opens in its own tab
-// under its own sandbox CSP.
+// network); a PDF preview, a blob: URL the UI's own script makes from bytes
+// it fetched and checked, typed application/pdf, so the browser's PDF viewer
+// shows it (a blob: URL can only be made by script, and the page runs none
+// but its own); and the preview frame (frame/preview.html, the only file
+// that may be framed: see framePolicy). The rendered notebook of a run opens
+// in its own tab under its own sandbox CSP.
 const ContentSecurityPolicy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; " +
-	"connect-src 'self'; frame-src data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+	"connect-src 'self'; frame-src 'self' data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 
 // pageCSP is the policy for the page itself: as above, plus styles that
 // carry this response's nonce. The editor (CodeMirror) adds its base styles
@@ -36,6 +37,42 @@ const ContentSecurityPolicy = "default-src 'none'; script-src 'self'; style-src 
 // <meta name="csp-nonce"> and tags the element with it. No 'unsafe-inline'.
 func pageCSP(nonce string) string {
 	return strings.Replace(ContentSecurityPolicy, "style-src 'self'", "style-src 'self' 'nonce-"+nonce+"'", 1)
+}
+
+// framePolicy is the policy for the preview frame (web/frame/), which shows a
+// Markdown or HTML file rendered. It is a sandbox: the frame gets a unique
+// origin, so it can't reach the UI's page, its cookies or the API. Scripts
+// run (an HTML file's charts need them, inline and evaluating code, as Vega
+// does), but nothing can be fetched or sent: no connections, no forms, no
+// frames, images and fonts only as data:. The frame's own scripts and styles
+// come from the UI's files; they are named by this server's address as well
+// as 'self', since in a sandbox the document's own origin is opaque and
+// 'self' may match nothing (an http: source also matches https:). Only the
+// UI may frame it, named the same way.
+func framePolicy(host string) string {
+	self := "'self'"
+	if validHost(host) {
+		self += " http://" + host
+	}
+	return "sandbox allow-scripts; default-src 'none'; " +
+		"script-src " + self + " 'unsafe-inline' 'unsafe-eval'; style-src " + self + " 'unsafe-inline'; " +
+		"img-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; " +
+		"form-action 'none'; base-uri 'none'; frame-ancestors " + self
+}
+
+// validHost reports whether a request's Host can go into a policy: a name or
+// address and a port, nothing that could end the directive.
+func validHost(h string) bool {
+	if h == "" || len(h) > 255 {
+		return false
+	}
+	for _, c := range h {
+		alnum := c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9'
+		if !alnum && !strings.ContainsRune(".-:[]", c) {
+			return false
+		}
+	}
+	return true
 }
 
 const nonceMeta = `<meta name="csp-nonce" content="">`
@@ -69,7 +106,11 @@ func Static() http.Handler {
 			_, _ = io.WriteString(w, page)
 			return
 		}
-		h.Set("Content-Security-Policy", ContentSecurityPolicy)
+		if strings.HasPrefix(r.URL.Path, "/frame/") {
+			h.Set("Content-Security-Policy", framePolicy(r.Host))
+		} else {
+			h.Set("Content-Security-Policy", ContentSecurityPolicy)
+		}
 		files.ServeHTTP(w, r)
 	})
 }

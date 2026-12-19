@@ -17,6 +17,7 @@ import { kindOf, looksLikeText, decode, renderTable, MAX_PREVIEW_BYTES } from ".
 import { createEditor, languageFor } from "./editor.js";
 import { previewKind, renderPreview, MAX_BINARY_PREVIEW_BYTES } from "./previews.js";
 import { NotebookEditor } from "./notebook.js";
+import { renderedKind, renderRendered } from "./rendered.js";
 
 const CHECK_EVERY_MS = 30000;
 
@@ -33,6 +34,10 @@ export function openFilePage(main, ctx) {
   let savedAt = file ? file.modified : ""; // shown as "saved 3m ago"; the version is in the tooltip
   let doc = null; // {text(): string, destroy()}
   let preview = null; // {node, dispose()}: an image, PDF, workbook or deck
+  let rendered = null; // {node, dispose()}: a Markdown or HTML file shown rendered
+  let editorHost = null; // the editor's element, hidden while a file is shown rendered
+  const renderable = renderedKind(path);
+  let showRendered = renderable !== ""; // Markdown and HTML open rendered
   let saved = ""; // text as last loaded or saved
   let stopped = false;
   let timer = 0;
@@ -41,6 +46,7 @@ export function openFilePage(main, ctx) {
   const status = el("span", { class: "doc-status muted" });
   // A previewed file (an image, a PDF, a workbook or a deck) isn't edited here.
   const saveBtn = el("button", { type: "button", disabled: true, hidden: previewKind(path) !== "", title: "Save (Ctrl/⌘-S)" }, icon("save"), "Save");
+  const viewBtn = el("button", { type: "button", class: "secondary", hidden: true, onclick: () => setView(!showRendered) });
   const reloadBtn = el("button", { type: "button", class: "icon-button", title: "Reload from the space", "aria-label": "Reload" }, icon("refresh"));
   const download = el("a", { href: api.fileUrl(space, path), download: path.split("/").pop(), class: "icon-button", title: "Download", "aria-label": "Download" }, icon("download"));
   const banner = el("div", { class: "banner", hidden: true });
@@ -52,6 +58,7 @@ export function openFilePage(main, ctx) {
     file ? el("span", { class: "muted doc-status" }, formatBytes(file.size)) : null,
     el("span", { class: "spacer" }),
     status,
+    viewBtn,
     saveBtn,
     reloadBtn,
     download,
@@ -78,8 +85,33 @@ export function openFilePage(main, ctx) {
     banner.append(...content);
   }
 
+  // Switches a Markdown or HTML file between its editor and its rendered
+  // view, which shows the editor's text as it is (unsaved changes too).
+  function setView(asRendered) {
+    showRendered = asRendered;
+    if (rendered) {
+      rendered.dispose();
+      rendered.node.remove();
+      rendered = null;
+    }
+    if (!doc || !editorHost) return;
+    viewBtn.hidden = false;
+    clear(viewBtn).append(icon(asRendered ? "pencil" : "eye"), asRendered ? "Edit" : "Preview");
+    viewBtn.title = asRendered ? "Edit the file" : "Show it rendered";
+    editorHost.hidden = asRendered;
+    if (asRendered) {
+      rendered = renderRendered(doc.text(), renderable);
+      body.append(rendered.node);
+    }
+  }
+
   async function load() {
     setBanner();
+    if (rendered) {
+      rendered.dispose();
+      rendered = null;
+    }
+    editorHost = null;
     if (doc) {
       doc.destroy();
       doc = null;
@@ -117,8 +149,11 @@ export function openFilePage(main, ctx) {
         renderTable(decode(got.bytes), path),
       );
     } else if (kind !== "unknown" || looksLikeText(got.bytes)) {
-      const ed = createEditor(body, { doc: decode(got.bytes), lang: languageFor(path), modules: ctx.modules, onChange: showState, label: path });
+      editorHost = el("div");
+      body.append(editorHost);
+      const ed = createEditor(editorHost, { doc: decode(got.bytes), lang: languageFor(path), modules: ctx.modules, onChange: showState, label: path });
       doc = { text: () => ed.text, destroy: () => ed.destroy() };
+      if (renderable) setView(showRendered);
     } else {
       body.append(el("p", { class: "muted" }, "Binary file: no preview. Use Download."));
     }
