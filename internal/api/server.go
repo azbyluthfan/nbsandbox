@@ -19,6 +19,7 @@ import (
 	"github.com/azbyluthfan/nbsandbox/internal/completions"
 	"github.com/azbyluthfan/nbsandbox/internal/compute"
 	"github.com/azbyluthfan/nbsandbox/internal/connections"
+	"github.com/azbyluthfan/nbsandbox/internal/images"
 	"github.com/azbyluthfan/nbsandbox/internal/obs"
 	"github.com/azbyluthfan/nbsandbox/internal/runs"
 	"github.com/azbyluthfan/nbsandbox/internal/schedules"
@@ -56,6 +57,8 @@ type Deps struct {
 	// Runtime describes the runner image and limits (GET /v1/runtime).
 	// Runtime is GET /v1/runtime for a catalog image ("": default).
 	Runtime func(image string) (RuntimeInfo, error)
+	// Images is the image catalog (GET /v1/images; nil: default only).
+	Images *images.Catalog
 	// Workers lists the workers (GET /v1/workers; nil: none).
 	Workers func(ctx context.Context) ([]compute.Worker, error)
 	// Completions opens a stored completion index (gzipped JSON); nil:

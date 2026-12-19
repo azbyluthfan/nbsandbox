@@ -26,6 +26,7 @@ import (
 	"github.com/azbyluthfan/nbsandbox/internal/blob"
 	"github.com/azbyluthfan/nbsandbox/internal/compute"
 	"github.com/azbyluthfan/nbsandbox/internal/connections"
+	"github.com/azbyluthfan/nbsandbox/internal/images"
 	"github.com/azbyluthfan/nbsandbox/internal/isolation"
 	"github.com/azbyluthfan/nbsandbox/internal/obs"
 	"github.com/azbyluthfan/nbsandbox/internal/packages"
@@ -138,6 +139,8 @@ func newEnvFull(t *testing.T, idp *authtest.IDP, pkgs func(db *store.DB, dataDir
 	sched := schedules.New(schedules.Config{Enabled: true, MaxPerSpace: 20, MaxPerCreator: 100},
 		schedules.Deps{DB: db, Spaces: svc, Runs: mgr, Audit: rec, Log: logger})
 	deps := Deps{Connections: conns, Schedules: sched, Auth: authn, Users: us, Health: health, Metrics: m, Logger: logger, Spaces: svc, MaxUpload: testMaxSpace + 64<<10, Audit: rec,
+		Images: images.NewCatalog("nbsandbox-runner:test", images.Entry{Name: "docs", Ref: testImageRef, Description: "Documents",
+			Scope: "nbsandbox.image.docs"}),
 		Runs: mgr, Sessions: sess, Shutdown: shutdown, StreamHeartbeat: 50 * time.Millisecond, Runtime: func(string) (RuntimeInfo, error) {
 			var ri RuntimeInfo
 			ri.Image.Ref, ri.PythonVersion, ri.Packages, ri.Runtime = "nbsandbox-runner:test", "3.13.18", map[string]string{"pandas": "3.1.1"}, "runc"

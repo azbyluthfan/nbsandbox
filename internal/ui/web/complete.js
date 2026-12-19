@@ -8,18 +8,29 @@
 // definitions across the notebook's cells); the types of variables are not
 // followed (`df.` after `df = pd.read_csv(...)` is not completed).
 
+import { imageQuery } from "./api.js";
 import { el } from "./dom.js";
 
 let index = null; // Map module -> Map name -> {kind, sig, doc}
 let loading = null;
+let loadedKey = ""; // the image and index the loaded one is
 
-/** Loads the index once (ref: the runtime's completions, or null). */
-export function loadCompletions(api, ref) {
+/**
+ * Loads an image's index once (ref: its runtime's completions, or null;
+ * image: the space's image name). Another image's (or a new index) replaces it.
+ */
+export function loadCompletions(api, ref, image) {
+  const key = `${image || "default"} ${JSON.stringify(ref)}`;
+  if (key !== loadedKey) {
+    loadedKey = key;
+    loading = null;
+    index = null;
+  }
   if (!ref || loading) return loading;
-  loading = fetch(api.url("/runtime/completions"), { headers: { Accept: "application/json" } })
+  loading = fetch(api.url("/runtime/completions" + imageQuery(image)), { headers: { Accept: "application/json" } })
     .then((r) => (r.ok ? r.json() : null))
     .then((data) => {
-      if (!data || typeof data.modules !== "object") return;
+      if (!data || typeof data.modules !== "object" || key !== loadedKey) return; // or another image's, since
       const m = new Map();
       for (const [mod, entries] of Object.entries(data.modules)) {
         const names = new Map();
@@ -29,7 +40,7 @@ export function loadCompletions(api, ref) {
       index = m;
     })
     .catch(() => {
-      loading = null; // try again next time
+      if (key === loadedKey) loading = null; // try again next time
     });
   return loading;
 }

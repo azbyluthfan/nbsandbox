@@ -285,7 +285,11 @@ func RenderFor(w io.Writer, runs []Run, generated time.Time, target string) erro
 		default:
 			p("- Docker: %v (%v); `docker info`: %s\n", docker["version"], docker["operating_system"], r.Facts.DockerInfo)
 		}
-		p("- Runner image: `%v` `%v`, Python %v\n", img["ref"], img["id"], nr["python_version"])
+		if name, _ := img["name"].(string); name != "" && name != "default" { // a catalog image (check -image)
+			p("- Runner image: catalog image `%s`, `%v` `%v`, Python %v\n", name, img["ref"], img["id"], nr["python_version"])
+		} else {
+			p("- Runner image: `%v` `%v`, Python %v\n", img["ref"], img["id"], nr["python_version"])
+		}
 		p("- Limits per run: `%s`\n", limits)
 		p("- Facts recorded: %s\n\n", r.Facts.RecordedAt.UTC().Format(time.RFC3339))
 	}

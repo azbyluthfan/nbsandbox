@@ -186,6 +186,8 @@ const (
 	ScheduleServiceListScheduleFiresProcedure = "/nbsandbox.v1.ScheduleService/ListScheduleFires"
 	// RunServiceGetRuntimeProcedure is the fully-qualified name of the RunService's GetRuntime RPC.
 	RunServiceGetRuntimeProcedure = "/nbsandbox.v1.RunService/GetRuntime"
+	// RunServiceListImagesProcedure is the fully-qualified name of the RunService's ListImages RPC.
+	RunServiceListImagesProcedure = "/nbsandbox.v1.RunService/ListImages"
 	// RunServiceGetCompletionsProcedure is the fully-qualified name of the RunService's GetCompletions
 	// RPC.
 	RunServiceGetCompletionsProcedure = "/nbsandbox.v1.RunService/GetCompletions"
@@ -1718,6 +1720,8 @@ func (UnimplementedScheduleServiceHandler) ListScheduleFires(context.Context, *c
 // RunServiceClient is a client for the nbsandbox.v1.RunService service.
 type RunServiceClient interface {
 	GetRuntime(context.Context, *connect.Request[v1.GetRuntimeRequest]) (*connect.Response[v1.Runtime], error)
+	// The image catalog as the caller may use it (GET /v1/images).
+	ListImages(context.Context, *connect.Request[v1.ListImagesRequest]) (*connect.Response[v1.ListImagesResponse], error)
 	// The runner image's completion index for editors: gzipped JSON
 	// ({"modules": {"pandas": [[name, kind, signature, doc], ...]}}).
 	GetCompletions(context.Context, *connect.Request[v1.GetCompletionsRequest]) (*connect.Response[v1.Completions], error)
@@ -1769,6 +1773,12 @@ func NewRunServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...
 			httpClient,
 			baseURL+RunServiceGetRuntimeProcedure,
 			connect.WithSchema(runServiceMethods.ByName("GetRuntime")),
+			connect.WithClientOptions(opts...),
+		),
+		listImages: connect.NewClient[v1.ListImagesRequest, v1.ListImagesResponse](
+			httpClient,
+			baseURL+RunServiceListImagesProcedure,
+			connect.WithSchema(runServiceMethods.ByName("ListImages")),
 			connect.WithClientOptions(opts...),
 		),
 		getCompletions: connect.NewClient[v1.GetCompletionsRequest, v1.Completions](
@@ -1891,6 +1901,7 @@ func NewRunServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...
 // runServiceClient implements RunServiceClient.
 type runServiceClient struct {
 	getRuntime        *connect.Client[v1.GetRuntimeRequest, v1.Runtime]
+	listImages        *connect.Client[v1.ListImagesRequest, v1.ListImagesResponse]
 	getCompletions    *connect.Client[v1.GetCompletionsRequest, v1.Completions]
 	listWorkers       *connect.Client[v1.ListWorkersRequest, v1.ListWorkersResponse]
 	createRun         *connect.Client[v1.CreateRunRequest, v1.Run]
@@ -1915,6 +1926,11 @@ type runServiceClient struct {
 // GetRuntime calls nbsandbox.v1.RunService.GetRuntime.
 func (c *runServiceClient) GetRuntime(ctx context.Context, req *connect.Request[v1.GetRuntimeRequest]) (*connect.Response[v1.Runtime], error) {
 	return c.getRuntime.CallUnary(ctx, req)
+}
+
+// ListImages calls nbsandbox.v1.RunService.ListImages.
+func (c *runServiceClient) ListImages(ctx context.Context, req *connect.Request[v1.ListImagesRequest]) (*connect.Response[v1.ListImagesResponse], error) {
+	return c.listImages.CallUnary(ctx, req)
 }
 
 // GetCompletions calls nbsandbox.v1.RunService.GetCompletions.
@@ -2015,6 +2031,8 @@ func (c *runServiceClient) FollowSpaceEvents(ctx context.Context, req *connect.R
 // RunServiceHandler is an implementation of the nbsandbox.v1.RunService service.
 type RunServiceHandler interface {
 	GetRuntime(context.Context, *connect.Request[v1.GetRuntimeRequest]) (*connect.Response[v1.Runtime], error)
+	// The image catalog as the caller may use it (GET /v1/images).
+	ListImages(context.Context, *connect.Request[v1.ListImagesRequest]) (*connect.Response[v1.ListImagesResponse], error)
 	// The runner image's completion index for editors: gzipped JSON
 	// ({"modules": {"pandas": [[name, kind, signature, doc], ...]}}).
 	GetCompletions(context.Context, *connect.Request[v1.GetCompletionsRequest]) (*connect.Response[v1.Completions], error)
@@ -2062,6 +2080,12 @@ func NewRunServiceHandler(svc RunServiceHandler, opts ...connect.HandlerOption) 
 		RunServiceGetRuntimeProcedure,
 		svc.GetRuntime,
 		connect.WithSchema(runServiceMethods.ByName("GetRuntime")),
+		connect.WithHandlerOptions(opts...),
+	)
+	runServiceListImagesHandler := connect.NewUnaryHandler(
+		RunServiceListImagesProcedure,
+		svc.ListImages,
+		connect.WithSchema(runServiceMethods.ByName("ListImages")),
 		connect.WithHandlerOptions(opts...),
 	)
 	runServiceGetCompletionsHandler := connect.NewUnaryHandler(
@@ -2182,6 +2206,8 @@ func NewRunServiceHandler(svc RunServiceHandler, opts ...connect.HandlerOption) 
 		switch r.URL.Path {
 		case RunServiceGetRuntimeProcedure:
 			runServiceGetRuntimeHandler.ServeHTTP(w, r)
+		case RunServiceListImagesProcedure:
+			runServiceListImagesHandler.ServeHTTP(w, r)
 		case RunServiceGetCompletionsProcedure:
 			runServiceGetCompletionsHandler.ServeHTTP(w, r)
 		case RunServiceListWorkersProcedure:
@@ -2231,6 +2257,10 @@ type UnimplementedRunServiceHandler struct{}
 
 func (UnimplementedRunServiceHandler) GetRuntime(context.Context, *connect.Request[v1.GetRuntimeRequest]) (*connect.Response[v1.Runtime], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nbsandbox.v1.RunService.GetRuntime is not implemented"))
+}
+
+func (UnimplementedRunServiceHandler) ListImages(context.Context, *connect.Request[v1.ListImagesRequest]) (*connect.Response[v1.ListImagesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("nbsandbox.v1.RunService.ListImages is not implemented"))
 }
 
 func (UnimplementedRunServiceHandler) GetCompletions(context.Context, *connect.Request[v1.GetCompletionsRequest]) (*connect.Response[v1.Completions], error) {

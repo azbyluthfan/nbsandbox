@@ -234,7 +234,7 @@ type UnknownError struct {
 }
 
 func (e *UnknownError) Error() string {
-	return fmt.Sprintf("image %q is not in this nbsandbox's catalog (it has: %v)", e.Name, e.Known)
+	return fmt.Sprintf("image %q is not in this nbsandbox's catalog (GET /v1/images lists them: %v)", e.Name, e.Known)
 }
 
 // RetiredError: the space's image (or a version's) was removed from the

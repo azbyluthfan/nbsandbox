@@ -86,6 +86,11 @@ jobs:
           NBSANDBOX_CHECK_A_PASSWORD: alice-dev-password
           NBSANDBOX_CHECK_B_PASSWORD: bob-dev-password
         run: go run ./cmd/nbsandbox-report check -url http://127.0.0.1:8080 -user-a alice -user-b bob -out bin/check-report.md
+      - name: Bring your own image (a derived test image; under gVisor also the isolation suite in it)
+        env:
+          # make expands $$ to $.
+          IMAGES_TESTS: ${{ matrix.runtime == 'runsc' && '^(TestImages.*|TestIsolationSuite)$$' || '^TestImages' }}
+        run: make test-images TESTFLAGS=-v
       - name: Reading external data under gVisor (the fetcher and its forwarders in runsc)
         if: matrix.runtime == 'runsc'
         run: make fetcher-test test-connections TESTFLAGS=-v

@@ -41,7 +41,7 @@ nb -F file=@q1.csv -F file=@q2.csv "$NBSANDBOX_URL/v1/spaces/$SPACE/files?folder
 
 **Check what's there:** `GET /v1/spaces/$SPACE/files` lists files and folders, sorted by path, each file with its `version`. `GET /v1/spaces/$SPACE` gives the space with its usage against the quota.
 
-**Check the runtime first (optional):** `GET /v1/runtime` lists the runner image's Python version, packages and module names, and the limits a run gets: the default size's, and the sizes a run may choose (`sizes`, `default_size`), if the operator offers them. A notebook that imports something not on the list fails with `missing_package`.
+**Check the runtime first (optional):** `GET /v1/runtime` lists the runner image's Python version, packages and module names, and the limits a run gets: the default size's, and the sizes a run may choose (`sizes`, `default_size`), if the operator offers them. A notebook that imports something not on the list fails with `missing_package`. If the operator offers more images, `GET /v1/images` lists them and a space picks one with `image` ([use/images.md](../use/images.md)); `GET /v1/runtime?image=<name>` describes one.
 
 ## 3. Edit a file without overwriting someone else's changes
 

@@ -66,6 +66,8 @@ type Supervisor struct {
 
 	// The catalog's other images, by reference (images.go).
 	images map[string]*imageEntry
+
+	swept bool // export containers an earlier life left behind are removed
 }
 
 // NewSupervisor creates a supervisor. Call Run to start checking.
@@ -191,6 +193,10 @@ func (s *Supervisor) check(ctx context.Context) Status {
 			}
 		}
 		next.Images = s.checkImages(ctx, call)
+		if !s.swept {
+			s.swept = true
+			s.removeExportLeftovers(ctx)
+		}
 	}
 	if !next.Up {
 		s.mu.RLock()

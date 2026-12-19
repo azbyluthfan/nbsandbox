@@ -6,6 +6,7 @@ package check
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -22,6 +23,7 @@ type fakeAPI struct {
 	os      string
 	auth    []string
 	deleted []string
+	asked   []string // GET /v1/runtime's query, and each space's body
 }
 
 func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -30,9 +32,16 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.mu.Unlock()
 	switch {
 	case r.Method == "GET" && r.URL.Path == "/v1/runtime":
+		f.mu.Lock()
+		f.asked = append(f.asked, r.URL.RawQuery)
+		f.mu.Unlock()
 		_ = json.NewEncoder(w).Encode(map[string]any{"runtime": "runsc", "packages": map[string]string{"pandas": "2"},
 			"limits": map[string]any{"timeout_seconds": 90, "log_bytes": 1024}, "docker": map[string]any{"operating_system": f.os}})
 	case r.Method == "POST" && r.URL.Path == "/v1/spaces":
+		b, _ := io.ReadAll(r.Body)
+		f.mu.Lock()
+		f.asked = append(f.asked, string(b))
+		f.mu.Unlock()
 		w.WriteHeader(http.StatusCreated)
 		_, _ = w.Write([]byte(`{"id":"s1"}`))
 	case r.Method == "POST" && r.URL.Path == "/v1/spaces/s1/files":
@@ -77,6 +86,25 @@ func TestLoadReadsLimitsAndPlatform(t *testing.T) {
 		if len(f.auth) != 2 || !strings.HasPrefix(f.auth[0], "Basic ") || f.auth[1] != "Bearer tok" {
 			t.Errorf("auth headers %q", f.auth)
 		}
+	}
+}
+
+// With an image (nbsandbox-report check -image), the checks read that
+// image's runtime and their spaces use it.
+func TestChecksInACatalogImage(t *testing.T) {
+	f := &fakeAPI{}
+	e := newEnv(t, f)
+	e.Image = "documents"
+	ctx := context.Background()
+	if err := e.Load(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.space(ctx, e.A, nil); err != nil {
+		t.Fatal(err)
+	}
+	e.Cleanup(ctx)
+	if len(f.asked) != 3 || f.asked[0] != "image=documents" || f.asked[1] != "image=documents" || !strings.Contains(f.asked[2], `"image":"documents"`) {
+		t.Fatalf("%q", f.asked)
 	}
 }
 

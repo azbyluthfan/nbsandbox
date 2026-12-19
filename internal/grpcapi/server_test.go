@@ -32,6 +32,7 @@ import (
 	"github.com/azbyluthfan/nbsandbox/internal/auth"
 	"github.com/azbyluthfan/nbsandbox/internal/blob"
 	"github.com/azbyluthfan/nbsandbox/internal/connections"
+	"github.com/azbyluthfan/nbsandbox/internal/images"
 	"github.com/azbyluthfan/nbsandbox/internal/isolation"
 	"github.com/azbyluthfan/nbsandbox/internal/runs"
 	"github.com/azbyluthfan/nbsandbox/internal/schedules"
@@ -134,7 +135,8 @@ func newServer(t *testing.T) func(user string) clients {
 	conns := connections.New(connections.Deps{DB: db, Secrets: builtin, Allowed: connections.NewAllowed([]string{"*.internal"}), Log: log})
 	sched := schedules.New(schedules.Config{Enabled: true}, schedules.Deps{DB: db, Spaces: svc, Runs: mgr, Audit: rec, Log: log})
 	h := Handler(Deps{Sessions: sess, Connections: conns, Schedules: sched, Auth: &auth.Authenticator{Users: us, Limiter: auth.NewLoginLimiter(3, time.Minute), LimitByAddress: true}, Spaces: svc, Runs: mgr, Logger: log, Shutdown: make(chan struct{}),
-		Audit: rec,
+		Audit:  rec,
+		Images: images.NewCatalog("nbsandbox-runner:test", images.Entry{Name: "docs", Ref: "ghcr.io/acme/docs@sha256:d0c5"}),
 		Runtime: func(string) (api.RuntimeInfo, error) {
 			var ri api.RuntimeInfo
 			ri.Image.Ref, ri.PythonVersion, ri.Packages, ri.Runtime = "nbsandbox-runner:test", "3.13.18", map[string]string{"pandas": "3.1.1"}, "runc"
@@ -299,6 +301,10 @@ func TestEveryRPC(t *testing.T) {
 	// Runs.
 	if rt, err := alice.runs.GetRuntime(ctx, connect.NewRequest(&pb.GetRuntimeRequest{})); err != nil || rt.Msg.Packages["pandas"] != "3.1.1" {
 		t.Fatalf("runtime: %v %v", rt, err)
+	}
+	if l, err := alice.runs.ListImages(ctx, connect.NewRequest(&pb.ListImagesRequest{})); err != nil || len(l.Msg.Items) != 2 ||
+		!l.Msg.Items[0].Default || l.Msg.Items[1].Name != "docs" || l.Msg.Items[1].Status != "ready" || l.Msg.Items[1].Packages != 1 {
+		t.Fatalf("images: %v %v", l, err)
 	}
 	params, _ := structpb.NewValue(map[string]any{"region": "jakarta"})
 	run, err := alice.runs.CreateRun(ctx, connect.NewRequest(&pb.CreateRunRequest{SpaceId: sid, Notebook: "lines.ipynb", Parameters: params}))

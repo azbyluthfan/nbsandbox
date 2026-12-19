@@ -28,6 +28,7 @@ type spaceInput struct {
 type createSpaceInput struct {
 	Name         string `json:"name" jsonschema:"a name for the space"`
 	ExpiresAfter string `json:"expires_after,omitempty" jsonschema:"delete the space once it has gone unused this long, e.g. 24h or 72h (1h at least); 0 for never; default: the server's (usually never)"`
+	Image        string `json:"image,omitempty" jsonschema:"the runner image its runs and sessions use, a name from list_images; default: the runner image (default)"`
 }
 
 type writeFileInput struct {
@@ -109,6 +110,15 @@ func (t *tools) register(s *mcp.Server) {
 			return nil, v, err
 		})
 
+	mcp.AddTool(s, &mcp.Tool{Name: "list_images", Annotations: readOnly("List runner images"),
+		Description: "The runner images a space can run in, as the operator offers them: default (the runner image above) and others built on it " +
+			"with more software (system tools, fonts, packages). Each says whether the caller may use it (usable), whether it is ready, its Python " +
+			"version and how many packages it has. Pick one with create_space's image; a space on an image other than default takes no requirements.txt."},
+		func(ctx context.Context, req *mcp.CallToolRequest, _ noInput) (*mcp.CallToolResult, any, error) {
+			v, _, err := t.call(ctx, req, "GET", "/v1/images", nil, http.StatusOK)
+			return nil, v, err
+		})
+
 	mcp.AddTool(s, &mcp.Tool{Name: "list_spaces", Annotations: readOnly("List spaces"),
 		Description: "The caller's spaces and those shared with them, each with the caller's role (read, write or owner) and its creator (owner): each holds files (notebooks, data) and the runs made from them. " +
 			"A space with expires_after is deleted at expires_at unless it is used before then."},
@@ -125,6 +135,9 @@ func (t *tools) register(s *mcp.Server) {
 			body := map[string]string{"name": in.Name}
 			if in.ExpiresAfter != "" {
 				body["expires_after"] = in.ExpiresAfter
+			}
+			if in.Image != "" {
+				body["image"] = in.Image
 			}
 			v, _, err := t.call(ctx, req, "POST", "/v1/spaces", body, http.StatusCreated)
 			return nil, v, err

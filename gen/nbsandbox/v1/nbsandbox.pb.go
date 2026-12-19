@@ -6816,6 +6816,203 @@ func (x *Runtime) GetCompletions() *RuntimeCompletions {
 	return nil
 }
 
+type ListImagesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListImagesRequest) Reset() {
+	*x = ListImagesRequest{}
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[96]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListImagesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListImagesRequest) ProtoMessage() {}
+
+func (x *ListImagesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[96]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListImagesRequest.ProtoReflect.Descriptor instead.
+func (*ListImagesRequest) Descriptor() ([]byte, []int) {
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{96}
+}
+
+type ListImagesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*CatalogImage        `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListImagesResponse) Reset() {
+	*x = ListImagesResponse{}
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[97]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListImagesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListImagesResponse) ProtoMessage() {}
+
+func (x *ListImagesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[97]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListImagesResponse.ProtoReflect.Descriptor instead.
+func (*ListImagesResponse) Descriptor() ([]byte, []int) {
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{97}
+}
+
+func (x *ListImagesResponse) GetItems() []*CatalogImage {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+// One image of the catalog (docs/use/images.md).
+type CatalogImage struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Description   string                 `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
+	Default       bool                   `protobuf:"varint,3,opt,name=default,proto3" json:"default,omitempty"`
+	Ref           string                 `protobuf:"bytes,4,opt,name=ref,proto3" json:"ref,omitempty"`
+	Scope         string                 `protobuf:"bytes,5,opt,name=scope,proto3" json:"scope,omitempty"`     // the scope a caller needs to use it ("" none)
+	Usable        bool                   `protobuf:"varint,6,opt,name=usable,proto3" json:"usable,omitempty"`  // the caller has it
+	Status        string                 `protobuf:"bytes,7,opt,name=status,proto3" json:"status,omitempty"`   // ready | unavailable
+	Message       string                 `protobuf:"bytes,8,opt,name=message,proto3" json:"message,omitempty"` // why it is unavailable
+	PythonVersion string                 `protobuf:"bytes,9,opt,name=python_version,json=pythonVersion,proto3" json:"python_version,omitempty"`
+	Packages      int32                  `protobuf:"varint,10,opt,name=packages,proto3" json:"packages,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CatalogImage) Reset() {
+	*x = CatalogImage{}
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[98]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CatalogImage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CatalogImage) ProtoMessage() {}
+
+func (x *CatalogImage) ProtoReflect() protoreflect.Message {
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[98]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CatalogImage.ProtoReflect.Descriptor instead.
+func (*CatalogImage) Descriptor() ([]byte, []int) {
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{98}
+}
+
+func (x *CatalogImage) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *CatalogImage) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *CatalogImage) GetDefault() bool {
+	if x != nil {
+		return x.Default
+	}
+	return false
+}
+
+func (x *CatalogImage) GetRef() string {
+	if x != nil {
+		return x.Ref
+	}
+	return ""
+}
+
+func (x *CatalogImage) GetScope() string {
+	if x != nil {
+		return x.Scope
+	}
+	return ""
+}
+
+func (x *CatalogImage) GetUsable() bool {
+	if x != nil {
+		return x.Usable
+	}
+	return false
+}
+
+func (x *CatalogImage) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *CatalogImage) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+func (x *CatalogImage) GetPythonVersion() string {
+	if x != nil {
+		return x.PythonVersion
+	}
+	return ""
+}
+
+func (x *CatalogImage) GetPackages() int32 {
+	if x != nil {
+		return x.Packages
+	}
+	return 0
+}
+
 type RuntimeImage struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Ref           string                 `protobuf:"bytes,1,opt,name=ref,proto3" json:"ref,omitempty"`
@@ -6828,7 +7025,7 @@ type RuntimeImage struct {
 
 func (x *RuntimeImage) Reset() {
 	*x = RuntimeImage{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[96]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[99]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6840,7 +7037,7 @@ func (x *RuntimeImage) String() string {
 func (*RuntimeImage) ProtoMessage() {}
 
 func (x *RuntimeImage) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[96]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[99]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6853,7 +7050,7 @@ func (x *RuntimeImage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RuntimeImage.ProtoReflect.Descriptor instead.
 func (*RuntimeImage) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{96}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{99}
 }
 
 func (x *RuntimeImage) GetRef() string {
@@ -6901,7 +7098,7 @@ type RuntimeLimits struct {
 
 func (x *RuntimeLimits) Reset() {
 	*x = RuntimeLimits{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[97]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[100]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6913,7 +7110,7 @@ func (x *RuntimeLimits) String() string {
 func (*RuntimeLimits) ProtoMessage() {}
 
 func (x *RuntimeLimits) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[97]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[100]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6926,7 +7123,7 @@ func (x *RuntimeLimits) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RuntimeLimits.ProtoReflect.Descriptor instead.
 func (*RuntimeLimits) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{97}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{100}
 }
 
 func (x *RuntimeLimits) GetMemoryBytes() int64 {
@@ -7002,7 +7199,7 @@ type RuntimeDocker struct {
 
 func (x *RuntimeDocker) Reset() {
 	*x = RuntimeDocker{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[98]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[101]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7014,7 +7211,7 @@ func (x *RuntimeDocker) String() string {
 func (*RuntimeDocker) ProtoMessage() {}
 
 func (x *RuntimeDocker) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[98]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[101]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7027,7 +7224,7 @@ func (x *RuntimeDocker) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RuntimeDocker.ProtoReflect.Descriptor instead.
 func (*RuntimeDocker) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{98}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{101}
 }
 
 func (x *RuntimeDocker) GetVersion() string {
@@ -7054,7 +7251,7 @@ type GetRuntimeRequest struct {
 
 func (x *GetRuntimeRequest) Reset() {
 	*x = GetRuntimeRequest{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[99]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[102]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7066,7 +7263,7 @@ func (x *GetRuntimeRequest) String() string {
 func (*GetRuntimeRequest) ProtoMessage() {}
 
 func (x *GetRuntimeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[99]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[102]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7079,7 +7276,7 @@ func (x *GetRuntimeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRuntimeRequest.ProtoReflect.Descriptor instead.
 func (*GetRuntimeRequest) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{99}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{102}
 }
 
 func (x *GetRuntimeRequest) GetImage() string {
@@ -7097,7 +7294,7 @@ type ListWorkersRequest struct {
 
 func (x *ListWorkersRequest) Reset() {
 	*x = ListWorkersRequest{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[100]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[103]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7109,7 +7306,7 @@ func (x *ListWorkersRequest) String() string {
 func (*ListWorkersRequest) ProtoMessage() {}
 
 func (x *ListWorkersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[100]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[103]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7122,7 +7319,7 @@ func (x *ListWorkersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWorkersRequest.ProtoReflect.Descriptor instead.
 func (*ListWorkersRequest) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{100}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{103}
 }
 
 type ListWorkersResponse struct {
@@ -7134,7 +7331,7 @@ type ListWorkersResponse struct {
 
 func (x *ListWorkersResponse) Reset() {
 	*x = ListWorkersResponse{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[101]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[104]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7146,7 +7343,7 @@ func (x *ListWorkersResponse) String() string {
 func (*ListWorkersResponse) ProtoMessage() {}
 
 func (x *ListWorkersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[101]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[104]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7159,7 +7356,7 @@ func (x *ListWorkersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWorkersResponse.ProtoReflect.Descriptor instead.
 func (*ListWorkersResponse) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{101}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{104}
 }
 
 func (x *ListWorkersResponse) GetItems() []*Worker {
@@ -7190,7 +7387,7 @@ type Worker struct {
 
 func (x *Worker) Reset() {
 	*x = Worker{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[102]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[105]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7202,7 +7399,7 @@ func (x *Worker) String() string {
 func (*Worker) ProtoMessage() {}
 
 func (x *Worker) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[102]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[105]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7215,7 +7412,7 @@ func (x *Worker) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Worker.ProtoReflect.Descriptor instead.
 func (*Worker) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{102}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{105}
 }
 
 func (x *Worker) GetId() string {
@@ -7319,7 +7516,7 @@ type WorkerRunLimits struct {
 
 func (x *WorkerRunLimits) Reset() {
 	*x = WorkerRunLimits{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[103]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[106]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7331,7 +7528,7 @@ func (x *WorkerRunLimits) String() string {
 func (*WorkerRunLimits) ProtoMessage() {}
 
 func (x *WorkerRunLimits) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[103]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[106]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7344,7 +7541,7 @@ func (x *WorkerRunLimits) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkerRunLimits.ProtoReflect.Descriptor instead.
 func (*WorkerRunLimits) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{103}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{106}
 }
 
 func (x *WorkerRunLimits) GetMemoryBytes() int64 {
@@ -7372,7 +7569,7 @@ type RunSamples struct {
 
 func (x *RunSamples) Reset() {
 	*x = RunSamples{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[104]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[107]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7384,7 +7581,7 @@ func (x *RunSamples) String() string {
 func (*RunSamples) ProtoMessage() {}
 
 func (x *RunSamples) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[104]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[107]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7397,7 +7594,7 @@ func (x *RunSamples) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunSamples.ProtoReflect.Descriptor instead.
 func (*RunSamples) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{104}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{107}
 }
 
 func (x *RunSamples) GetIntervalSeconds() int32 {
@@ -7431,7 +7628,7 @@ type RunUsageLimits struct {
 
 func (x *RunUsageLimits) Reset() {
 	*x = RunUsageLimits{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[105]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[108]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7443,7 +7640,7 @@ func (x *RunUsageLimits) String() string {
 func (*RunUsageLimits) ProtoMessage() {}
 
 func (x *RunUsageLimits) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[105]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[108]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7456,7 +7653,7 @@ func (x *RunUsageLimits) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunUsageLimits.ProtoReflect.Descriptor instead.
 func (*RunUsageLimits) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{105}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{108}
 }
 
 func (x *RunUsageLimits) GetMemoryBytes() int64 {
@@ -7485,7 +7682,7 @@ type RunUsageSample struct {
 
 func (x *RunUsageSample) Reset() {
 	*x = RunUsageSample{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[106]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[109]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7497,7 +7694,7 @@ func (x *RunUsageSample) String() string {
 func (*RunUsageSample) ProtoMessage() {}
 
 func (x *RunUsageSample) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[106]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[109]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7510,7 +7707,7 @@ func (x *RunUsageSample) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunUsageSample.ProtoReflect.Descriptor instead.
 func (*RunUsageSample) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{106}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{109}
 }
 
 func (x *RunUsageSample) GetAt() *timestamppb.Timestamp {
@@ -7555,7 +7752,7 @@ type WorkerUsage struct {
 
 func (x *WorkerUsage) Reset() {
 	*x = WorkerUsage{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[107]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[110]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7567,7 +7764,7 @@ func (x *WorkerUsage) String() string {
 func (*WorkerUsage) ProtoMessage() {}
 
 func (x *WorkerUsage) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[107]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[110]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7580,7 +7777,7 @@ func (x *WorkerUsage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkerUsage.ProtoReflect.Descriptor instead.
 func (*WorkerUsage) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{107}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{110}
 }
 
 func (x *WorkerUsage) GetMemoryBytes() int64 {
@@ -7635,7 +7832,7 @@ type WorkerSlots struct {
 
 func (x *WorkerSlots) Reset() {
 	*x = WorkerSlots{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[108]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[111]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7647,7 +7844,7 @@ func (x *WorkerSlots) String() string {
 func (*WorkerSlots) ProtoMessage() {}
 
 func (x *WorkerSlots) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[108]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[111]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7660,7 +7857,7 @@ func (x *WorkerSlots) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkerSlots.ProtoReflect.Descriptor instead.
 func (*WorkerSlots) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{108}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{111}
 }
 
 func (x *WorkerSlots) GetActive() int32 {
@@ -7687,7 +7884,7 @@ type GetCompletionsRequest struct {
 
 func (x *GetCompletionsRequest) Reset() {
 	*x = GetCompletionsRequest{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[109]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[112]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7699,7 +7896,7 @@ func (x *GetCompletionsRequest) String() string {
 func (*GetCompletionsRequest) ProtoMessage() {}
 
 func (x *GetCompletionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[109]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[112]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7712,7 +7909,7 @@ func (x *GetCompletionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCompletionsRequest.ProtoReflect.Descriptor instead.
 func (*GetCompletionsRequest) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{109}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{112}
 }
 
 func (x *GetCompletionsRequest) GetImage() string {
@@ -7732,7 +7929,7 @@ type Completions struct {
 
 func (x *Completions) Reset() {
 	*x = Completions{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[110]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[113]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7744,7 +7941,7 @@ func (x *Completions) String() string {
 func (*Completions) ProtoMessage() {}
 
 func (x *Completions) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[110]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[113]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7757,7 +7954,7 @@ func (x *Completions) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Completions.ProtoReflect.Descriptor instead.
 func (*Completions) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{110}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{113}
 }
 
 func (x *Completions) GetSha256() string {
@@ -7784,7 +7981,7 @@ type RuntimeCompletions struct {
 
 func (x *RuntimeCompletions) Reset() {
 	*x = RuntimeCompletions{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[111]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[114]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7796,7 +7993,7 @@ func (x *RuntimeCompletions) String() string {
 func (*RuntimeCompletions) ProtoMessage() {}
 
 func (x *RuntimeCompletions) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[111]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[114]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7809,7 +8006,7 @@ func (x *RuntimeCompletions) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RuntimeCompletions.ProtoReflect.Descriptor instead.
 func (*RuntimeCompletions) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{111}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{114}
 }
 
 func (x *RuntimeCompletions) GetSha256() string {
@@ -7843,7 +8040,7 @@ type CreateRunRequest struct {
 
 func (x *CreateRunRequest) Reset() {
 	*x = CreateRunRequest{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[112]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[115]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7855,7 +8052,7 @@ func (x *CreateRunRequest) String() string {
 func (*CreateRunRequest) ProtoMessage() {}
 
 func (x *CreateRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[112]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[115]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7868,7 +8065,7 @@ func (x *CreateRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateRunRequest.ProtoReflect.Descriptor instead.
 func (*CreateRunRequest) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{112}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{115}
 }
 
 func (x *CreateRunRequest) GetSpaceId() string {
@@ -7943,7 +8140,7 @@ type ListRunsRequest struct {
 
 func (x *ListRunsRequest) Reset() {
 	*x = ListRunsRequest{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[113]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[116]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7955,7 +8152,7 @@ func (x *ListRunsRequest) String() string {
 func (*ListRunsRequest) ProtoMessage() {}
 
 func (x *ListRunsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[113]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[116]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7968,7 +8165,7 @@ func (x *ListRunsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRunsRequest.ProtoReflect.Descriptor instead.
 func (*ListRunsRequest) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{113}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{116}
 }
 
 func (x *ListRunsRequest) GetSpaceId() string {
@@ -8037,7 +8234,7 @@ type ListRunsResponse struct {
 
 func (x *ListRunsResponse) Reset() {
 	*x = ListRunsResponse{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[114]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[117]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8049,7 +8246,7 @@ func (x *ListRunsResponse) String() string {
 func (*ListRunsResponse) ProtoMessage() {}
 
 func (x *ListRunsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[114]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[117]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8062,7 +8259,7 @@ func (x *ListRunsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRunsResponse.ProtoReflect.Descriptor instead.
 func (*ListRunsResponse) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{114}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{117}
 }
 
 func (x *ListRunsResponse) GetItems() []*Run {
@@ -8089,7 +8286,7 @@ type GetRunRequest struct {
 
 func (x *GetRunRequest) Reset() {
 	*x = GetRunRequest{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[115]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[118]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8101,7 +8298,7 @@ func (x *GetRunRequest) String() string {
 func (*GetRunRequest) ProtoMessage() {}
 
 func (x *GetRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[115]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[118]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8114,7 +8311,7 @@ func (x *GetRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRunRequest.ProtoReflect.Descriptor instead.
 func (*GetRunRequest) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{115}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{118}
 }
 
 func (x *GetRunRequest) GetSpaceId() string {
@@ -8142,7 +8339,7 @@ type CancelRunRequest struct {
 
 func (x *CancelRunRequest) Reset() {
 	*x = CancelRunRequest{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[116]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[119]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8154,7 +8351,7 @@ func (x *CancelRunRequest) String() string {
 func (*CancelRunRequest) ProtoMessage() {}
 
 func (x *CancelRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[116]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[119]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8167,7 +8364,7 @@ func (x *CancelRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelRunRequest.ProtoReflect.Descriptor instead.
 func (*CancelRunRequest) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{116}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{119}
 }
 
 func (x *CancelRunRequest) GetSpaceId() string {
@@ -8202,7 +8399,7 @@ type GetRunResultRequest struct {
 
 func (x *GetRunResultRequest) Reset() {
 	*x = GetRunResultRequest{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[117]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[120]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8214,7 +8411,7 @@ func (x *GetRunResultRequest) String() string {
 func (*GetRunResultRequest) ProtoMessage() {}
 
 func (x *GetRunResultRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[117]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[120]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8227,7 +8424,7 @@ func (x *GetRunResultRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRunResultRequest.ProtoReflect.Descriptor instead.
 func (*GetRunResultRequest) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{117}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{120}
 }
 
 func (x *GetRunResultRequest) GetSpaceId() string {
@@ -8261,7 +8458,7 @@ type DeleteRunRequest struct {
 
 func (x *DeleteRunRequest) Reset() {
 	*x = DeleteRunRequest{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[118]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[121]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8273,7 +8470,7 @@ func (x *DeleteRunRequest) String() string {
 func (*DeleteRunRequest) ProtoMessage() {}
 
 func (x *DeleteRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[118]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[121]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8286,7 +8483,7 @@ func (x *DeleteRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteRunRequest.ProtoReflect.Descriptor instead.
 func (*DeleteRunRequest) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{118}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{121}
 }
 
 func (x *DeleteRunRequest) GetSpaceId() string {
@@ -8311,7 +8508,7 @@ type DeleteRunResponse struct {
 
 func (x *DeleteRunResponse) Reset() {
 	*x = DeleteRunResponse{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[119]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[122]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8323,7 +8520,7 @@ func (x *DeleteRunResponse) String() string {
 func (*DeleteRunResponse) ProtoMessage() {}
 
 func (x *DeleteRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[119]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[122]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8336,7 +8533,7 @@ func (x *DeleteRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteRunResponse.ProtoReflect.Descriptor instead.
 func (*DeleteRunResponse) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{119}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{122}
 }
 
 type GetRunFileRequest struct {
@@ -8349,7 +8546,7 @@ type GetRunFileRequest struct {
 
 func (x *GetRunFileRequest) Reset() {
 	*x = GetRunFileRequest{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[120]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[123]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8361,7 +8558,7 @@ func (x *GetRunFileRequest) String() string {
 func (*GetRunFileRequest) ProtoMessage() {}
 
 func (x *GetRunFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[120]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[123]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8374,7 +8571,7 @@ func (x *GetRunFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRunFileRequest.ProtoReflect.Descriptor instead.
 func (*GetRunFileRequest) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{120}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{123}
 }
 
 func (x *GetRunFileRequest) GetSpaceId() string {
@@ -8401,7 +8598,7 @@ type ListArtifactsRequest struct {
 
 func (x *ListArtifactsRequest) Reset() {
 	*x = ListArtifactsRequest{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[121]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[124]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8413,7 +8610,7 @@ func (x *ListArtifactsRequest) String() string {
 func (*ListArtifactsRequest) ProtoMessage() {}
 
 func (x *ListArtifactsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[121]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[124]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8426,7 +8623,7 @@ func (x *ListArtifactsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListArtifactsRequest.ProtoReflect.Descriptor instead.
 func (*ListArtifactsRequest) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{121}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{124}
 }
 
 func (x *ListArtifactsRequest) GetSpaceId() string {
@@ -8452,7 +8649,7 @@ type ListArtifactsResponse struct {
 
 func (x *ListArtifactsResponse) Reset() {
 	*x = ListArtifactsResponse{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[122]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[125]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8464,7 +8661,7 @@ func (x *ListArtifactsResponse) String() string {
 func (*ListArtifactsResponse) ProtoMessage() {}
 
 func (x *ListArtifactsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[122]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[125]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8477,7 +8674,7 @@ func (x *ListArtifactsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListArtifactsResponse.ProtoReflect.Descriptor instead.
 func (*ListArtifactsResponse) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{122}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{125}
 }
 
 func (x *ListArtifactsResponse) GetItems() []*File {
@@ -8498,7 +8695,7 @@ type GetArtifactRequest struct {
 
 func (x *GetArtifactRequest) Reset() {
 	*x = GetArtifactRequest{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[123]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[126]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8510,7 +8707,7 @@ func (x *GetArtifactRequest) String() string {
 func (*GetArtifactRequest) ProtoMessage() {}
 
 func (x *GetArtifactRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[123]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[126]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8523,7 +8720,7 @@ func (x *GetArtifactRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetArtifactRequest.ProtoReflect.Descriptor instead.
 func (*GetArtifactRequest) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{123}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{126}
 }
 
 func (x *GetArtifactRequest) GetSpaceId() string {
@@ -8559,7 +8756,7 @@ type PromoteArtifactRequest struct {
 
 func (x *PromoteArtifactRequest) Reset() {
 	*x = PromoteArtifactRequest{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[124]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[127]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8571,7 +8768,7 @@ func (x *PromoteArtifactRequest) String() string {
 func (*PromoteArtifactRequest) ProtoMessage() {}
 
 func (x *PromoteArtifactRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[124]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[127]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8584,7 +8781,7 @@ func (x *PromoteArtifactRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PromoteArtifactRequest.ProtoReflect.Descriptor instead.
 func (*PromoteArtifactRequest) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{124}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{127}
 }
 
 func (x *PromoteArtifactRequest) GetSpaceId() string {
@@ -8626,7 +8823,7 @@ type FollowRunLogRequest struct {
 
 func (x *FollowRunLogRequest) Reset() {
 	*x = FollowRunLogRequest{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[125]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[128]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8638,7 +8835,7 @@ func (x *FollowRunLogRequest) String() string {
 func (*FollowRunLogRequest) ProtoMessage() {}
 
 func (x *FollowRunLogRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[125]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[128]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8651,7 +8848,7 @@ func (x *FollowRunLogRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FollowRunLogRequest.ProtoReflect.Descriptor instead.
 func (*FollowRunLogRequest) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{125}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{128}
 }
 
 func (x *FollowRunLogRequest) GetSpaceId() string {
@@ -8688,7 +8885,7 @@ type LogEvent struct {
 
 func (x *LogEvent) Reset() {
 	*x = LogEvent{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[126]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[129]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8700,7 +8897,7 @@ func (x *LogEvent) String() string {
 func (*LogEvent) ProtoMessage() {}
 
 func (x *LogEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[126]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[129]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8713,7 +8910,7 @@ func (x *LogEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LogEvent.ProtoReflect.Descriptor instead.
 func (*LogEvent) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{126}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{129}
 }
 
 func (x *LogEvent) GetEvent() isLogEvent_Event {
@@ -8767,7 +8964,7 @@ type LogLine struct {
 
 func (x *LogLine) Reset() {
 	*x = LogLine{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[127]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[130]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8779,7 +8976,7 @@ func (x *LogLine) String() string {
 func (*LogLine) ProtoMessage() {}
 
 func (x *LogLine) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[127]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[130]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8792,7 +8989,7 @@ func (x *LogLine) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LogLine.ProtoReflect.Descriptor instead.
 func (*LogLine) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{127}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{130}
 }
 
 func (x *LogLine) GetSeq() int64 {
@@ -8820,7 +9017,7 @@ type LogEnd struct {
 
 func (x *LogEnd) Reset() {
 	*x = LogEnd{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[128]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[131]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8832,7 +9029,7 @@ func (x *LogEnd) String() string {
 func (*LogEnd) ProtoMessage() {}
 
 func (x *LogEnd) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[128]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[131]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8845,7 +9042,7 @@ func (x *LogEnd) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LogEnd.ProtoReflect.Descriptor instead.
 func (*LogEnd) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{128}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{131}
 }
 
 func (x *LogEnd) GetStatus() string {
@@ -8881,7 +9078,7 @@ type FollowRunEventsRequest struct {
 
 func (x *FollowRunEventsRequest) Reset() {
 	*x = FollowRunEventsRequest{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[129]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[132]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8893,7 +9090,7 @@ func (x *FollowRunEventsRequest) String() string {
 func (*FollowRunEventsRequest) ProtoMessage() {}
 
 func (x *FollowRunEventsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[129]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[132]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8906,7 +9103,7 @@ func (x *FollowRunEventsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FollowRunEventsRequest.ProtoReflect.Descriptor instead.
 func (*FollowRunEventsRequest) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{129}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{132}
 }
 
 func (x *FollowRunEventsRequest) GetSpaceId() string {
@@ -8949,7 +9146,7 @@ type FollowSpaceEventsRequest struct {
 
 func (x *FollowSpaceEventsRequest) Reset() {
 	*x = FollowSpaceEventsRequest{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[130]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[133]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8961,7 +9158,7 @@ func (x *FollowSpaceEventsRequest) String() string {
 func (*FollowSpaceEventsRequest) ProtoMessage() {}
 
 func (x *FollowSpaceEventsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[130]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[133]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8974,7 +9171,7 @@ func (x *FollowSpaceEventsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FollowSpaceEventsRequest.ProtoReflect.Descriptor instead.
 func (*FollowSpaceEventsRequest) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{130}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{133}
 }
 
 func (x *FollowSpaceEventsRequest) GetSpaceId() string {
@@ -9017,7 +9214,7 @@ type FollowRunResultRequest struct {
 
 func (x *FollowRunResultRequest) Reset() {
 	*x = FollowRunResultRequest{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[131]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[134]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9029,7 +9226,7 @@ func (x *FollowRunResultRequest) String() string {
 func (*FollowRunResultRequest) ProtoMessage() {}
 
 func (x *FollowRunResultRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[131]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[134]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9042,7 +9239,7 @@ func (x *FollowRunResultRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FollowRunResultRequest.ProtoReflect.Descriptor instead.
 func (*FollowRunResultRequest) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{131}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{134}
 }
 
 func (x *FollowRunResultRequest) GetSpaceId() string {
@@ -9087,7 +9284,7 @@ type ResultEvent struct {
 
 func (x *ResultEvent) Reset() {
 	*x = ResultEvent{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[132]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[135]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9099,7 +9296,7 @@ func (x *ResultEvent) String() string {
 func (*ResultEvent) ProtoMessage() {}
 
 func (x *ResultEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[132]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[135]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9112,7 +9309,7 @@ func (x *ResultEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResultEvent.ProtoReflect.Descriptor instead.
 func (*ResultEvent) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{132}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{135}
 }
 
 func (x *ResultEvent) GetEvent() isResultEvent_Event {
@@ -9187,7 +9384,7 @@ type ResultItem struct {
 
 func (x *ResultItem) Reset() {
 	*x = ResultItem{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[133]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[136]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9199,7 +9396,7 @@ func (x *ResultItem) String() string {
 func (*ResultItem) ProtoMessage() {}
 
 func (x *ResultItem) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[133]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[136]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9212,7 +9409,7 @@ func (x *ResultItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResultItem.ProtoReflect.Descriptor instead.
 func (*ResultItem) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{133}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{136}
 }
 
 func (x *ResultItem) GetRunId() string {
@@ -9292,7 +9489,7 @@ type RunEvent struct {
 
 func (x *RunEvent) Reset() {
 	*x = RunEvent{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[134]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[137]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9304,7 +9501,7 @@ func (x *RunEvent) String() string {
 func (*RunEvent) ProtoMessage() {}
 
 func (x *RunEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[134]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[137]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9317,7 +9514,7 @@ func (x *RunEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunEvent.ProtoReflect.Descriptor instead.
 func (*RunEvent) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{134}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{137}
 }
 
 func (x *RunEvent) GetSeq() int64 {
@@ -9446,7 +9643,7 @@ type Session struct {
 
 func (x *Session) Reset() {
 	*x = Session{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[135]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[138]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9458,7 +9655,7 @@ func (x *Session) String() string {
 func (*Session) ProtoMessage() {}
 
 func (x *Session) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[135]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[138]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9471,7 +9668,7 @@ func (x *Session) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Session.ProtoReflect.Descriptor instead.
 func (*Session) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{135}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{138}
 }
 
 func (x *Session) GetId() string {
@@ -9576,7 +9773,7 @@ type SessionUsageSummary struct {
 
 func (x *SessionUsageSummary) Reset() {
 	*x = SessionUsageSummary{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[136]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[139]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9588,7 +9785,7 @@ func (x *SessionUsageSummary) String() string {
 func (*SessionUsageSummary) ProtoMessage() {}
 
 func (x *SessionUsageSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[136]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[139]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9601,7 +9798,7 @@ func (x *SessionUsageSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionUsageSummary.ProtoReflect.Descriptor instead.
 func (*SessionUsageSummary) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{136}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{139}
 }
 
 func (x *SessionUsageSummary) GetCpuSeconds() float64 {
@@ -9636,7 +9833,7 @@ type SessionUsage struct {
 
 func (x *SessionUsage) Reset() {
 	*x = SessionUsage{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[137]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[140]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9648,7 +9845,7 @@ func (x *SessionUsage) String() string {
 func (*SessionUsage) ProtoMessage() {}
 
 func (x *SessionUsage) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[137]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[140]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9661,7 +9858,7 @@ func (x *SessionUsage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionUsage.ProtoReflect.Descriptor instead.
 func (*SessionUsage) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{137}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{140}
 }
 
 func (x *SessionUsage) GetCpuSeconds() float64 {
@@ -9699,7 +9896,7 @@ type OpenSessionRequest struct {
 
 func (x *OpenSessionRequest) Reset() {
 	*x = OpenSessionRequest{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[138]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[141]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9711,7 +9908,7 @@ func (x *OpenSessionRequest) String() string {
 func (*OpenSessionRequest) ProtoMessage() {}
 
 func (x *OpenSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[138]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[141]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9724,7 +9921,7 @@ func (x *OpenSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenSessionRequest.ProtoReflect.Descriptor instead.
 func (*OpenSessionRequest) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{138}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{141}
 }
 
 func (x *OpenSessionRequest) GetSpaceId() string {
@@ -9774,7 +9971,7 @@ type ReplaceSessionCredentialRequest struct {
 
 func (x *ReplaceSessionCredentialRequest) Reset() {
 	*x = ReplaceSessionCredentialRequest{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[139]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[142]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9786,7 +9983,7 @@ func (x *ReplaceSessionCredentialRequest) String() string {
 func (*ReplaceSessionCredentialRequest) ProtoMessage() {}
 
 func (x *ReplaceSessionCredentialRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[139]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[142]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9799,7 +9996,7 @@ func (x *ReplaceSessionCredentialRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReplaceSessionCredentialRequest.ProtoReflect.Descriptor instead.
 func (*ReplaceSessionCredentialRequest) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{139}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{142}
 }
 
 func (x *ReplaceSessionCredentialRequest) GetSpaceId() string {
@@ -9842,7 +10039,7 @@ type ListSessionsRequest struct {
 
 func (x *ListSessionsRequest) Reset() {
 	*x = ListSessionsRequest{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[140]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[143]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9854,7 +10051,7 @@ func (x *ListSessionsRequest) String() string {
 func (*ListSessionsRequest) ProtoMessage() {}
 
 func (x *ListSessionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[140]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[143]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9867,7 +10064,7 @@ func (x *ListSessionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSessionsRequest.ProtoReflect.Descriptor instead.
 func (*ListSessionsRequest) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{140}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{143}
 }
 
 func (x *ListSessionsRequest) GetSpaceId() string {
@@ -9908,7 +10105,7 @@ type ListSessionsResponse struct {
 
 func (x *ListSessionsResponse) Reset() {
 	*x = ListSessionsResponse{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[141]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[144]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9920,7 +10117,7 @@ func (x *ListSessionsResponse) String() string {
 func (*ListSessionsResponse) ProtoMessage() {}
 
 func (x *ListSessionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[141]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[144]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9933,7 +10130,7 @@ func (x *ListSessionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSessionsResponse.ProtoReflect.Descriptor instead.
 func (*ListSessionsResponse) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{141}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{144}
 }
 
 func (x *ListSessionsResponse) GetItems() []*Session {
@@ -9960,7 +10157,7 @@ type GetSessionRequest struct {
 
 func (x *GetSessionRequest) Reset() {
 	*x = GetSessionRequest{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[142]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[145]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9972,7 +10169,7 @@ func (x *GetSessionRequest) String() string {
 func (*GetSessionRequest) ProtoMessage() {}
 
 func (x *GetSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[142]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[145]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9985,7 +10182,7 @@ func (x *GetSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSessionRequest.ProtoReflect.Descriptor instead.
 func (*GetSessionRequest) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{142}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{145}
 }
 
 func (x *GetSessionRequest) GetSpaceId() string {
@@ -10011,7 +10208,7 @@ type SessionActionResponse struct {
 
 func (x *SessionActionResponse) Reset() {
 	*x = SessionActionResponse{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[143]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[146]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10023,7 +10220,7 @@ func (x *SessionActionResponse) String() string {
 func (*SessionActionResponse) ProtoMessage() {}
 
 func (x *SessionActionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[143]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[146]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10036,7 +10233,7 @@ func (x *SessionActionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionActionResponse.ProtoReflect.Descriptor instead.
 func (*SessionActionResponse) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{143}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{146}
 }
 
 func (x *SessionActionResponse) GetOk() bool {
@@ -10056,7 +10253,7 @@ type SyncConflict struct {
 
 func (x *SyncConflict) Reset() {
 	*x = SyncConflict{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[144]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[147]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10068,7 +10265,7 @@ func (x *SyncConflict) String() string {
 func (*SyncConflict) ProtoMessage() {}
 
 func (x *SyncConflict) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[144]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[147]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10081,7 +10278,7 @@ func (x *SyncConflict) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SyncConflict.ProtoReflect.Descriptor instead.
 func (*SyncConflict) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{144}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{147}
 }
 
 func (x *SyncConflict) GetPath() string {
@@ -10107,7 +10304,7 @@ type SyncSessionResponse struct {
 
 func (x *SyncSessionResponse) Reset() {
 	*x = SyncSessionResponse{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[145]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[148]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10119,7 +10316,7 @@ func (x *SyncSessionResponse) String() string {
 func (*SyncSessionResponse) ProtoMessage() {}
 
 func (x *SyncSessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[145]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[148]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10132,7 +10329,7 @@ func (x *SyncSessionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SyncSessionResponse.ProtoReflect.Descriptor instead.
 func (*SyncSessionResponse) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{145}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{148}
 }
 
 func (x *SyncSessionResponse) GetConflicts() []*SyncConflict {
@@ -10153,7 +10350,7 @@ type SessionChannelRequest struct {
 
 func (x *SessionChannelRequest) Reset() {
 	*x = SessionChannelRequest{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[146]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[149]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10165,7 +10362,7 @@ func (x *SessionChannelRequest) String() string {
 func (*SessionChannelRequest) ProtoMessage() {}
 
 func (x *SessionChannelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[146]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[149]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10178,7 +10375,7 @@ func (x *SessionChannelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionChannelRequest.ProtoReflect.Descriptor instead.
 func (*SessionChannelRequest) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{146}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{149}
 }
 
 func (x *SessionChannelRequest) GetSpaceId() string {
@@ -10211,7 +10408,7 @@ type SessionMessage struct {
 
 func (x *SessionMessage) Reset() {
 	*x = SessionMessage{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[147]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[150]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10223,7 +10420,7 @@ func (x *SessionMessage) String() string {
 func (*SessionMessage) ProtoMessage() {}
 
 func (x *SessionMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[147]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[150]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10236,7 +10433,7 @@ func (x *SessionMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionMessage.ProtoReflect.Descriptor instead.
 func (*SessionMessage) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{147}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{150}
 }
 
 func (x *SessionMessage) GetJson() string {
@@ -10255,7 +10452,7 @@ type AdminListSessionsRequest struct {
 
 func (x *AdminListSessionsRequest) Reset() {
 	*x = AdminListSessionsRequest{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[148]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[151]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10267,7 +10464,7 @@ func (x *AdminListSessionsRequest) String() string {
 func (*AdminListSessionsRequest) ProtoMessage() {}
 
 func (x *AdminListSessionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[148]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[151]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10280,7 +10477,7 @@ func (x *AdminListSessionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminListSessionsRequest.ProtoReflect.Descriptor instead.
 func (*AdminListSessionsRequest) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{148}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{151}
 }
 
 func (x *AdminListSessionsRequest) GetWorker() string {
@@ -10300,7 +10497,7 @@ type AdminEndSessionRequest struct {
 
 func (x *AdminEndSessionRequest) Reset() {
 	*x = AdminEndSessionRequest{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[149]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[152]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10312,7 +10509,7 @@ func (x *AdminEndSessionRequest) String() string {
 func (*AdminEndSessionRequest) ProtoMessage() {}
 
 func (x *AdminEndSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[149]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[152]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10325,7 +10522,7 @@ func (x *AdminEndSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminEndSessionRequest.ProtoReflect.Descriptor instead.
 func (*AdminEndSessionRequest) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{149}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{152}
 }
 
 func (x *AdminEndSessionRequest) GetSessionId() string {
@@ -10358,7 +10555,7 @@ type ConnectionSecretInput struct {
 
 func (x *ConnectionSecretInput) Reset() {
 	*x = ConnectionSecretInput{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[150]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[153]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10370,7 +10567,7 @@ func (x *ConnectionSecretInput) String() string {
 func (*ConnectionSecretInput) ProtoMessage() {}
 
 func (x *ConnectionSecretInput) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[150]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[153]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10383,7 +10580,7 @@ func (x *ConnectionSecretInput) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConnectionSecretInput.ProtoReflect.Descriptor instead.
 func (*ConnectionSecretInput) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{150}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{153}
 }
 
 func (x *ConnectionSecretInput) GetKind() isConnectionSecretInput_Kind {
@@ -10463,7 +10660,7 @@ type CreateConnectionRequest struct {
 
 func (x *CreateConnectionRequest) Reset() {
 	*x = CreateConnectionRequest{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[151]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[154]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10475,7 +10672,7 @@ func (x *CreateConnectionRequest) String() string {
 func (*CreateConnectionRequest) ProtoMessage() {}
 
 func (x *CreateConnectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[151]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[154]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10488,7 +10685,7 @@ func (x *CreateConnectionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateConnectionRequest.ProtoReflect.Descriptor instead.
 func (*CreateConnectionRequest) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{151}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{154}
 }
 
 func (x *CreateConnectionRequest) GetName() string {
@@ -10566,7 +10763,7 @@ type ConnectionSecret struct {
 
 func (x *ConnectionSecret) Reset() {
 	*x = ConnectionSecret{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[152]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[155]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10578,7 +10775,7 @@ func (x *ConnectionSecret) String() string {
 func (*ConnectionSecret) ProtoMessage() {}
 
 func (x *ConnectionSecret) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[152]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[155]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10591,7 +10788,7 @@ func (x *ConnectionSecret) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConnectionSecret.ProtoReflect.Descriptor instead.
 func (*ConnectionSecret) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{152}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{155}
 }
 
 func (x *ConnectionSecret) GetMode() string {
@@ -10627,7 +10824,7 @@ type ConnectionUse struct {
 
 func (x *ConnectionUse) Reset() {
 	*x = ConnectionUse{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[153]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[156]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10639,7 +10836,7 @@ func (x *ConnectionUse) String() string {
 func (*ConnectionUse) ProtoMessage() {}
 
 func (x *ConnectionUse) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[153]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[156]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10652,7 +10849,7 @@ func (x *ConnectionUse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConnectionUse.ProtoReflect.Descriptor instead.
 func (*ConnectionUse) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{153}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{156}
 }
 
 func (x *ConnectionUse) GetSpaceId() string {
@@ -10704,7 +10901,7 @@ type Connection struct {
 
 func (x *Connection) Reset() {
 	*x = Connection{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[154]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[157]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10716,7 +10913,7 @@ func (x *Connection) String() string {
 func (*Connection) ProtoMessage() {}
 
 func (x *Connection) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[154]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[157]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10729,7 +10926,7 @@ func (x *Connection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Connection.ProtoReflect.Descriptor instead.
 func (*Connection) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{154}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{157}
 }
 
 func (x *Connection) GetId() string {
@@ -10831,7 +11028,7 @@ type ListConnectionsRequest struct {
 
 func (x *ListConnectionsRequest) Reset() {
 	*x = ListConnectionsRequest{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[155]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[158]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10843,7 +11040,7 @@ func (x *ListConnectionsRequest) String() string {
 func (*ListConnectionsRequest) ProtoMessage() {}
 
 func (x *ListConnectionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[155]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[158]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10856,7 +11053,7 @@ func (x *ListConnectionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListConnectionsRequest.ProtoReflect.Descriptor instead.
 func (*ListConnectionsRequest) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{155}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{158}
 }
 
 type ListDefinedConnectionsRequest struct {
@@ -10867,7 +11064,7 @@ type ListDefinedConnectionsRequest struct {
 
 func (x *ListDefinedConnectionsRequest) Reset() {
 	*x = ListDefinedConnectionsRequest{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[156]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[159]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10879,7 +11076,7 @@ func (x *ListDefinedConnectionsRequest) String() string {
 func (*ListDefinedConnectionsRequest) ProtoMessage() {}
 
 func (x *ListDefinedConnectionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[156]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[159]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10892,7 +11089,7 @@ func (x *ListDefinedConnectionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDefinedConnectionsRequest.ProtoReflect.Descriptor instead.
 func (*ListDefinedConnectionsRequest) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{156}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{159}
 }
 
 type ListDefinedConnectionsResponse struct {
@@ -10904,7 +11101,7 @@ type ListDefinedConnectionsResponse struct {
 
 func (x *ListDefinedConnectionsResponse) Reset() {
 	*x = ListDefinedConnectionsResponse{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[157]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[160]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10916,7 +11113,7 @@ func (x *ListDefinedConnectionsResponse) String() string {
 func (*ListDefinedConnectionsResponse) ProtoMessage() {}
 
 func (x *ListDefinedConnectionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[157]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[160]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10929,7 +11126,7 @@ func (x *ListDefinedConnectionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDefinedConnectionsResponse.ProtoReflect.Descriptor instead.
 func (*ListDefinedConnectionsResponse) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{157}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{160}
 }
 
 func (x *ListDefinedConnectionsResponse) GetItems() []*DefinedConnection {
@@ -10950,7 +11147,7 @@ type DefinedConnection struct {
 
 func (x *DefinedConnection) Reset() {
 	*x = DefinedConnection{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[158]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[161]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10962,7 +11159,7 @@ func (x *DefinedConnection) String() string {
 func (*DefinedConnection) ProtoMessage() {}
 
 func (x *DefinedConnection) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[158]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[161]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10975,7 +11172,7 @@ func (x *DefinedConnection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DefinedConnection.ProtoReflect.Descriptor instead.
 func (*DefinedConnection) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{158}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{161}
 }
 
 func (x *DefinedConnection) GetName() string {
@@ -11008,7 +11205,7 @@ type ListConnectionsResponse struct {
 
 func (x *ListConnectionsResponse) Reset() {
 	*x = ListConnectionsResponse{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[159]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[162]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11020,7 +11217,7 @@ func (x *ListConnectionsResponse) String() string {
 func (*ListConnectionsResponse) ProtoMessage() {}
 
 func (x *ListConnectionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[159]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[162]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11033,7 +11230,7 @@ func (x *ListConnectionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListConnectionsResponse.ProtoReflect.Descriptor instead.
 func (*ListConnectionsResponse) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{159}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{162}
 }
 
 func (x *ListConnectionsResponse) GetItems() []*Connection {
@@ -11052,7 +11249,7 @@ type GetConnectionRequest struct {
 
 func (x *GetConnectionRequest) Reset() {
 	*x = GetConnectionRequest{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[160]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[163]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11064,7 +11261,7 @@ func (x *GetConnectionRequest) String() string {
 func (*GetConnectionRequest) ProtoMessage() {}
 
 func (x *GetConnectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[160]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[163]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11077,7 +11274,7 @@ func (x *GetConnectionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetConnectionRequest.ProtoReflect.Descriptor instead.
 func (*GetConnectionRequest) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{160}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{163}
 }
 
 func (x *GetConnectionRequest) GetConnectionId() string {
@@ -11104,7 +11301,7 @@ type UpdateConnectionRequest struct {
 
 func (x *UpdateConnectionRequest) Reset() {
 	*x = UpdateConnectionRequest{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[161]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[164]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11116,7 +11313,7 @@ func (x *UpdateConnectionRequest) String() string {
 func (*UpdateConnectionRequest) ProtoMessage() {}
 
 func (x *UpdateConnectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[161]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[164]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11129,7 +11326,7 @@ func (x *UpdateConnectionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateConnectionRequest.ProtoReflect.Descriptor instead.
 func (*UpdateConnectionRequest) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{161}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{164}
 }
 
 func (x *UpdateConnectionRequest) GetConnectionId() string {
@@ -11205,7 +11402,7 @@ type WriteTables struct {
 
 func (x *WriteTables) Reset() {
 	*x = WriteTables{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[162]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[165]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11217,7 +11414,7 @@ func (x *WriteTables) String() string {
 func (*WriteTables) ProtoMessage() {}
 
 func (x *WriteTables) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[162]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[165]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11230,7 +11427,7 @@ func (x *WriteTables) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WriteTables.ProtoReflect.Descriptor instead.
 func (*WriteTables) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{162}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{165}
 }
 
 func (x *WriteTables) GetTables() []string {
@@ -11250,7 +11447,7 @@ type CreateSchemas struct {
 
 func (x *CreateSchemas) Reset() {
 	*x = CreateSchemas{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[163]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[166]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11262,7 +11459,7 @@ func (x *CreateSchemas) String() string {
 func (*CreateSchemas) ProtoMessage() {}
 
 func (x *CreateSchemas) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[163]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[166]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11275,7 +11472,7 @@ func (x *CreateSchemas) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateSchemas.ProtoReflect.Descriptor instead.
 func (*CreateSchemas) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{163}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{166}
 }
 
 func (x *CreateSchemas) GetSchemas() []string {
@@ -11293,7 +11490,7 @@ type DeleteConnectionResponse struct {
 
 func (x *DeleteConnectionResponse) Reset() {
 	*x = DeleteConnectionResponse{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[164]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[167]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11305,7 +11502,7 @@ func (x *DeleteConnectionResponse) String() string {
 func (*DeleteConnectionResponse) ProtoMessage() {}
 
 func (x *DeleteConnectionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[164]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[167]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11318,7 +11515,7 @@ func (x *DeleteConnectionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteConnectionResponse.ProtoReflect.Descriptor instead.
 func (*DeleteConnectionResponse) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{164}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{167}
 }
 
 type GetSpaceConnectionsRequest struct {
@@ -11330,7 +11527,7 @@ type GetSpaceConnectionsRequest struct {
 
 func (x *GetSpaceConnectionsRequest) Reset() {
 	*x = GetSpaceConnectionsRequest{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[165]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[168]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11342,7 +11539,7 @@ func (x *GetSpaceConnectionsRequest) String() string {
 func (*GetSpaceConnectionsRequest) ProtoMessage() {}
 
 func (x *GetSpaceConnectionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[165]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[168]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11355,7 +11552,7 @@ func (x *GetSpaceConnectionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSpaceConnectionsRequest.ProtoReflect.Descriptor instead.
 func (*GetSpaceConnectionsRequest) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{165}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{168}
 }
 
 func (x *GetSpaceConnectionsRequest) GetSpaceId() string {
@@ -11375,7 +11572,7 @@ type EnvironmentBindings struct {
 
 func (x *EnvironmentBindings) Reset() {
 	*x = EnvironmentBindings{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[166]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[169]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11387,7 +11584,7 @@ func (x *EnvironmentBindings) String() string {
 func (*EnvironmentBindings) ProtoMessage() {}
 
 func (x *EnvironmentBindings) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[166]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[169]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11400,7 +11597,7 @@ func (x *EnvironmentBindings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnvironmentBindings.ProtoReflect.Descriptor instead.
 func (*EnvironmentBindings) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{166}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{169}
 }
 
 func (x *EnvironmentBindings) GetNames() map[string]string {
@@ -11421,7 +11618,7 @@ type SetSpaceConnectionsRequest struct {
 
 func (x *SetSpaceConnectionsRequest) Reset() {
 	*x = SetSpaceConnectionsRequest{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[167]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[170]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11433,7 +11630,7 @@ func (x *SetSpaceConnectionsRequest) String() string {
 func (*SetSpaceConnectionsRequest) ProtoMessage() {}
 
 func (x *SetSpaceConnectionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[167]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[170]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11446,7 +11643,7 @@ func (x *SetSpaceConnectionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSpaceConnectionsRequest.ProtoReflect.Descriptor instead.
 func (*SetSpaceConnectionsRequest) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{167}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{170}
 }
 
 func (x *SetSpaceConnectionsRequest) GetSpaceId() string {
@@ -11481,7 +11678,7 @@ type BoundConnection struct {
 
 func (x *BoundConnection) Reset() {
 	*x = BoundConnection{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[168]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[171]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11493,7 +11690,7 @@ func (x *BoundConnection) String() string {
 func (*BoundConnection) ProtoMessage() {}
 
 func (x *BoundConnection) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[168]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[171]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11506,7 +11703,7 @@ func (x *BoundConnection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BoundConnection.ProtoReflect.Descriptor instead.
 func (*BoundConnection) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{168}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{171}
 }
 
 func (x *BoundConnection) GetId() string {
@@ -11539,7 +11736,7 @@ type BoundEnvironment struct {
 
 func (x *BoundEnvironment) Reset() {
 	*x = BoundEnvironment{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[169]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[172]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11551,7 +11748,7 @@ func (x *BoundEnvironment) String() string {
 func (*BoundEnvironment) ProtoMessage() {}
 
 func (x *BoundEnvironment) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[169]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[172]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11564,7 +11761,7 @@ func (x *BoundEnvironment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BoundEnvironment.ProtoReflect.Descriptor instead.
 func (*BoundEnvironment) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{169}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{172}
 }
 
 func (x *BoundEnvironment) GetNames() map[string]*BoundConnection {
@@ -11585,7 +11782,7 @@ type SpaceConnections struct {
 
 func (x *SpaceConnections) Reset() {
 	*x = SpaceConnections{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[170]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[173]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11597,7 +11794,7 @@ func (x *SpaceConnections) String() string {
 func (*SpaceConnections) ProtoMessage() {}
 
 func (x *SpaceConnections) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[170]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[173]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11610,7 +11807,7 @@ func (x *SpaceConnections) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SpaceConnections.ProtoReflect.Descriptor instead.
 func (*SpaceConnections) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{170}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{173}
 }
 
 func (x *SpaceConnections) GetDefaultEnvironment() string {
@@ -11643,7 +11840,7 @@ type NameList struct {
 
 func (x *NameList) Reset() {
 	*x = NameList{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[171]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[174]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11655,7 +11852,7 @@ func (x *NameList) String() string {
 func (*NameList) ProtoMessage() {}
 
 func (x *NameList) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[171]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[174]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11668,7 +11865,7 @@ func (x *NameList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NameList.ProtoReflect.Descriptor instead.
 func (*NameList) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{171}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{174}
 }
 
 func (x *NameList) GetNames() []string {
@@ -11687,7 +11884,7 @@ type GetSpaceNamesRequest struct {
 
 func (x *GetSpaceNamesRequest) Reset() {
 	*x = GetSpaceNamesRequest{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[172]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[175]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11699,7 +11896,7 @@ func (x *GetSpaceNamesRequest) String() string {
 func (*GetSpaceNamesRequest) ProtoMessage() {}
 
 func (x *GetSpaceNamesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[172]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[175]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11712,7 +11909,7 @@ func (x *GetSpaceNamesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSpaceNamesRequest.ProtoReflect.Descriptor instead.
 func (*GetSpaceNamesRequest) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{172}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{175}
 }
 
 func (x *GetSpaceNamesRequest) GetSpaceId() string {
@@ -11734,7 +11931,7 @@ type SetSpaceNamesRequest struct {
 
 func (x *SetSpaceNamesRequest) Reset() {
 	*x = SetSpaceNamesRequest{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[173]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[176]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11746,7 +11943,7 @@ func (x *SetSpaceNamesRequest) String() string {
 func (*SetSpaceNamesRequest) ProtoMessage() {}
 
 func (x *SetSpaceNamesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[173]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[176]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11759,7 +11956,7 @@ func (x *SetSpaceNamesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSpaceNamesRequest.ProtoReflect.Descriptor instead.
 func (*SetSpaceNamesRequest) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{173}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{176}
 }
 
 func (x *SetSpaceNamesRequest) GetSpaceId() string {
@@ -11803,7 +12000,7 @@ type SpaceNames struct {
 
 func (x *SpaceNames) Reset() {
 	*x = SpaceNames{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[174]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[177]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11815,7 +12012,7 @@ func (x *SpaceNames) String() string {
 func (*SpaceNames) ProtoMessage() {}
 
 func (x *SpaceNames) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[174]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[177]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11828,7 +12025,7 @@ func (x *SpaceNames) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SpaceNames.ProtoReflect.Descriptor instead.
 func (*SpaceNames) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{174}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{177}
 }
 
 func (x *SpaceNames) GetDefaultEnvironment() string {
@@ -11868,7 +12065,7 @@ type MemberBound struct {
 
 func (x *MemberBound) Reset() {
 	*x = MemberBound{}
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[175]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[178]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11880,7 +12077,7 @@ func (x *MemberBound) String() string {
 func (*MemberBound) ProtoMessage() {}
 
 func (x *MemberBound) ProtoReflect() protoreflect.Message {
-	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[175]
+	mi := &file_nbsandbox_v1_nbsandbox_proto_msgTypes[178]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11893,7 +12090,7 @@ func (x *MemberBound) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemberBound.ProtoReflect.Descriptor instead.
 func (*MemberBound) Descriptor() ([]byte, []int) {
-	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{175}
+	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{178}
 }
 
 func (x *MemberBound) GetEnvironments() map[string]*NameList {
@@ -12514,7 +12711,22 @@ const file_nbsandbox_v1_nbsandbox_proto_rawDesc = "" +
 	"\vcompletions\x18\b \x01(\v2 .nbsandbox.v1.RuntimeCompletionsR\vcompletions\x1a;\n" +
 	"\rPackagesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"g\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x13\n" +
+	"\x11ListImagesRequest\"F\n" +
+	"\x12ListImagesResponse\x120\n" +
+	"\x05items\x18\x01 \x03(\v2\x1a.nbsandbox.v1.CatalogImageR\x05items\"\x93\x02\n" +
+	"\fCatalogImage\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
+	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x18\n" +
+	"\adefault\x18\x03 \x01(\bR\adefault\x12\x10\n" +
+	"\x03ref\x18\x04 \x01(\tR\x03ref\x12\x14\n" +
+	"\x05scope\x18\x05 \x01(\tR\x05scope\x12\x16\n" +
+	"\x06usable\x18\x06 \x01(\bR\x06usable\x12\x16\n" +
+	"\x06status\x18\a \x01(\tR\x06status\x12\x18\n" +
+	"\amessage\x18\b \x01(\tR\amessage\x12%\n" +
+	"\x0epython_version\x18\t \x01(\tR\rpythonVersion\x12\x1a\n" +
+	"\bpackages\x18\n" +
+	" \x01(\x05R\bpackages\"g\n" +
 	"\fRuntimeImage\x12\x10\n" +
 	"\x03ref\x18\x01 \x01(\tR\x03ref\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12!\n" +
@@ -12989,11 +13201,13 @@ const file_nbsandbox_v1_nbsandbox_proto_rawDesc = "" +
 	"\rPauseSchedule\x12\".nbsandbox.v1.PauseScheduleRequest\x1a\x16.nbsandbox.v1.Schedule\x12M\n" +
 	"\x0eResumeSchedule\x12#.nbsandbox.v1.ResumeScheduleRequest\x1a\x16.nbsandbox.v1.Schedule\x12M\n" +
 	"\fFireSchedule\x12!.nbsandbox.v1.FireScheduleRequest\x1a\x1a.nbsandbox.v1.ScheduleFire\x12d\n" +
-	"\x11ListScheduleFires\x12&.nbsandbox.v1.ListScheduleFiresRequest\x1a'.nbsandbox.v1.ListScheduleFiresResponse2\x80\f\n" +
+	"\x11ListScheduleFires\x12&.nbsandbox.v1.ListScheduleFiresRequest\x1a'.nbsandbox.v1.ListScheduleFiresResponse2\xd1\f\n" +
 	"\n" +
 	"RunService\x12D\n" +
 	"\n" +
-	"GetRuntime\x12\x1f.nbsandbox.v1.GetRuntimeRequest\x1a\x15.nbsandbox.v1.Runtime\x12P\n" +
+	"GetRuntime\x12\x1f.nbsandbox.v1.GetRuntimeRequest\x1a\x15.nbsandbox.v1.Runtime\x12O\n" +
+	"\n" +
+	"ListImages\x12\x1f.nbsandbox.v1.ListImagesRequest\x1a .nbsandbox.v1.ListImagesResponse\x12P\n" +
 	"\x0eGetCompletions\x12#.nbsandbox.v1.GetCompletionsRequest\x1a\x19.nbsandbox.v1.Completions\x12R\n" +
 	"\vListWorkers\x12 .nbsandbox.v1.ListWorkersRequest\x1a!.nbsandbox.v1.ListWorkersResponse\x12>\n" +
 	"\tCreateRun\x12\x1e.nbsandbox.v1.CreateRunRequest\x1a\x11.nbsandbox.v1.Run\x12I\n" +
@@ -13051,7 +13265,7 @@ func file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP() []byte {
 	return file_nbsandbox_v1_nbsandbox_proto_rawDescData
 }
 
-var file_nbsandbox_v1_nbsandbox_proto_msgTypes = make([]protoimpl.MessageInfo, 191)
+var file_nbsandbox_v1_nbsandbox_proto_msgTypes = make([]protoimpl.MessageInfo, 194)
 var file_nbsandbox_v1_nbsandbox_proto_goTypes = []any{
 	(*Space)(nil),                           // 0: nbsandbox.v1.Space
 	(*Member)(nil),                          // 1: nbsandbox.v1.Member
@@ -13149,435 +13363,441 @@ var file_nbsandbox_v1_nbsandbox_proto_goTypes = []any{
 	(*ResultError)(nil),                     // 93: nbsandbox.v1.ResultError
 	(*RunOrResult)(nil),                     // 94: nbsandbox.v1.RunOrResult
 	(*Runtime)(nil),                         // 95: nbsandbox.v1.Runtime
-	(*RuntimeImage)(nil),                    // 96: nbsandbox.v1.RuntimeImage
-	(*RuntimeLimits)(nil),                   // 97: nbsandbox.v1.RuntimeLimits
-	(*RuntimeDocker)(nil),                   // 98: nbsandbox.v1.RuntimeDocker
-	(*GetRuntimeRequest)(nil),               // 99: nbsandbox.v1.GetRuntimeRequest
-	(*ListWorkersRequest)(nil),              // 100: nbsandbox.v1.ListWorkersRequest
-	(*ListWorkersResponse)(nil),             // 101: nbsandbox.v1.ListWorkersResponse
-	(*Worker)(nil),                          // 102: nbsandbox.v1.Worker
-	(*WorkerRunLimits)(nil),                 // 103: nbsandbox.v1.WorkerRunLimits
-	(*RunSamples)(nil),                      // 104: nbsandbox.v1.RunSamples
-	(*RunUsageLimits)(nil),                  // 105: nbsandbox.v1.RunUsageLimits
-	(*RunUsageSample)(nil),                  // 106: nbsandbox.v1.RunUsageSample
-	(*WorkerUsage)(nil),                     // 107: nbsandbox.v1.WorkerUsage
-	(*WorkerSlots)(nil),                     // 108: nbsandbox.v1.WorkerSlots
-	(*GetCompletionsRequest)(nil),           // 109: nbsandbox.v1.GetCompletionsRequest
-	(*Completions)(nil),                     // 110: nbsandbox.v1.Completions
-	(*RuntimeCompletions)(nil),              // 111: nbsandbox.v1.RuntimeCompletions
-	(*CreateRunRequest)(nil),                // 112: nbsandbox.v1.CreateRunRequest
-	(*ListRunsRequest)(nil),                 // 113: nbsandbox.v1.ListRunsRequest
-	(*ListRunsResponse)(nil),                // 114: nbsandbox.v1.ListRunsResponse
-	(*GetRunRequest)(nil),                   // 115: nbsandbox.v1.GetRunRequest
-	(*CancelRunRequest)(nil),                // 116: nbsandbox.v1.CancelRunRequest
-	(*GetRunResultRequest)(nil),             // 117: nbsandbox.v1.GetRunResultRequest
-	(*DeleteRunRequest)(nil),                // 118: nbsandbox.v1.DeleteRunRequest
-	(*DeleteRunResponse)(nil),               // 119: nbsandbox.v1.DeleteRunResponse
-	(*GetRunFileRequest)(nil),               // 120: nbsandbox.v1.GetRunFileRequest
-	(*ListArtifactsRequest)(nil),            // 121: nbsandbox.v1.ListArtifactsRequest
-	(*ListArtifactsResponse)(nil),           // 122: nbsandbox.v1.ListArtifactsResponse
-	(*GetArtifactRequest)(nil),              // 123: nbsandbox.v1.GetArtifactRequest
-	(*PromoteArtifactRequest)(nil),          // 124: nbsandbox.v1.PromoteArtifactRequest
-	(*FollowRunLogRequest)(nil),             // 125: nbsandbox.v1.FollowRunLogRequest
-	(*LogEvent)(nil),                        // 126: nbsandbox.v1.LogEvent
-	(*LogLine)(nil),                         // 127: nbsandbox.v1.LogLine
-	(*LogEnd)(nil),                          // 128: nbsandbox.v1.LogEnd
-	(*FollowRunEventsRequest)(nil),          // 129: nbsandbox.v1.FollowRunEventsRequest
-	(*FollowSpaceEventsRequest)(nil),        // 130: nbsandbox.v1.FollowSpaceEventsRequest
-	(*FollowRunResultRequest)(nil),          // 131: nbsandbox.v1.FollowRunResultRequest
-	(*ResultEvent)(nil),                     // 132: nbsandbox.v1.ResultEvent
-	(*ResultItem)(nil),                      // 133: nbsandbox.v1.ResultItem
-	(*RunEvent)(nil),                        // 134: nbsandbox.v1.RunEvent
-	(*Session)(nil),                         // 135: nbsandbox.v1.Session
-	(*SessionUsageSummary)(nil),             // 136: nbsandbox.v1.SessionUsageSummary
-	(*SessionUsage)(nil),                    // 137: nbsandbox.v1.SessionUsage
-	(*OpenSessionRequest)(nil),              // 138: nbsandbox.v1.OpenSessionRequest
-	(*ReplaceSessionCredentialRequest)(nil), // 139: nbsandbox.v1.ReplaceSessionCredentialRequest
-	(*ListSessionsRequest)(nil),             // 140: nbsandbox.v1.ListSessionsRequest
-	(*ListSessionsResponse)(nil),            // 141: nbsandbox.v1.ListSessionsResponse
-	(*GetSessionRequest)(nil),               // 142: nbsandbox.v1.GetSessionRequest
-	(*SessionActionResponse)(nil),           // 143: nbsandbox.v1.SessionActionResponse
-	(*SyncConflict)(nil),                    // 144: nbsandbox.v1.SyncConflict
-	(*SyncSessionResponse)(nil),             // 145: nbsandbox.v1.SyncSessionResponse
-	(*SessionChannelRequest)(nil),           // 146: nbsandbox.v1.SessionChannelRequest
-	(*SessionMessage)(nil),                  // 147: nbsandbox.v1.SessionMessage
-	(*AdminListSessionsRequest)(nil),        // 148: nbsandbox.v1.AdminListSessionsRequest
-	(*AdminEndSessionRequest)(nil),          // 149: nbsandbox.v1.AdminEndSessionRequest
-	(*ConnectionSecretInput)(nil),           // 150: nbsandbox.v1.ConnectionSecretInput
-	(*CreateConnectionRequest)(nil),         // 151: nbsandbox.v1.CreateConnectionRequest
-	(*ConnectionSecret)(nil),                // 152: nbsandbox.v1.ConnectionSecret
-	(*ConnectionUse)(nil),                   // 153: nbsandbox.v1.ConnectionUse
-	(*Connection)(nil),                      // 154: nbsandbox.v1.Connection
-	(*ListConnectionsRequest)(nil),          // 155: nbsandbox.v1.ListConnectionsRequest
-	(*ListDefinedConnectionsRequest)(nil),   // 156: nbsandbox.v1.ListDefinedConnectionsRequest
-	(*ListDefinedConnectionsResponse)(nil),  // 157: nbsandbox.v1.ListDefinedConnectionsResponse
-	(*DefinedConnection)(nil),               // 158: nbsandbox.v1.DefinedConnection
-	(*ListConnectionsResponse)(nil),         // 159: nbsandbox.v1.ListConnectionsResponse
-	(*GetConnectionRequest)(nil),            // 160: nbsandbox.v1.GetConnectionRequest
-	(*UpdateConnectionRequest)(nil),         // 161: nbsandbox.v1.UpdateConnectionRequest
-	(*WriteTables)(nil),                     // 162: nbsandbox.v1.WriteTables
-	(*CreateSchemas)(nil),                   // 163: nbsandbox.v1.CreateSchemas
-	(*DeleteConnectionResponse)(nil),        // 164: nbsandbox.v1.DeleteConnectionResponse
-	(*GetSpaceConnectionsRequest)(nil),      // 165: nbsandbox.v1.GetSpaceConnectionsRequest
-	(*EnvironmentBindings)(nil),             // 166: nbsandbox.v1.EnvironmentBindings
-	(*SetSpaceConnectionsRequest)(nil),      // 167: nbsandbox.v1.SetSpaceConnectionsRequest
-	(*BoundConnection)(nil),                 // 168: nbsandbox.v1.BoundConnection
-	(*BoundEnvironment)(nil),                // 169: nbsandbox.v1.BoundEnvironment
-	(*SpaceConnections)(nil),                // 170: nbsandbox.v1.SpaceConnections
-	(*NameList)(nil),                        // 171: nbsandbox.v1.NameList
-	(*GetSpaceNamesRequest)(nil),            // 172: nbsandbox.v1.GetSpaceNamesRequest
-	(*SetSpaceNamesRequest)(nil),            // 173: nbsandbox.v1.SetSpaceNamesRequest
-	(*SpaceNames)(nil),                      // 174: nbsandbox.v1.SpaceNames
-	(*MemberBound)(nil),                     // 175: nbsandbox.v1.MemberBound
-	nil,                                     // 176: nbsandbox.v1.FunctionVersion.ConnectionsEntry
-	nil,                                     // 177: nbsandbox.v1.InvokeFunctionRequest.ConnectionCredentialsEntry
-	nil,                                     // 178: nbsandbox.v1.RunUsage.PhasesSecondsEntry
-	nil,                                     // 179: nbsandbox.v1.Runtime.PackagesEntry
-	nil,                                     // 180: nbsandbox.v1.CreateRunRequest.ConnectionCredentialsEntry
-	nil,                                     // 181: nbsandbox.v1.OpenSessionRequest.ConnectionCredentialsEntry
-	nil,                                     // 182: nbsandbox.v1.EnvironmentBindings.NamesEntry
-	nil,                                     // 183: nbsandbox.v1.SetSpaceConnectionsRequest.EnvironmentsEntry
-	nil,                                     // 184: nbsandbox.v1.BoundEnvironment.NamesEntry
-	nil,                                     // 185: nbsandbox.v1.SpaceConnections.EnvironmentsEntry
-	nil,                                     // 186: nbsandbox.v1.SpaceConnections.MissingEntry
-	nil,                                     // 187: nbsandbox.v1.SetSpaceNamesRequest.NamesEntry
-	nil,                                     // 188: nbsandbox.v1.SpaceNames.NamesEntry
-	nil,                                     // 189: nbsandbox.v1.SpaceNames.BoundEntry
-	nil,                                     // 190: nbsandbox.v1.MemberBound.EnvironmentsEntry
-	(*timestamppb.Timestamp)(nil),           // 191: google.protobuf.Timestamp
-	(*structpb.Value)(nil),                  // 192: google.protobuf.Value
-	(*structpb.Struct)(nil),                 // 193: google.protobuf.Struct
+	(*ListImagesRequest)(nil),               // 96: nbsandbox.v1.ListImagesRequest
+	(*ListImagesResponse)(nil),              // 97: nbsandbox.v1.ListImagesResponse
+	(*CatalogImage)(nil),                    // 98: nbsandbox.v1.CatalogImage
+	(*RuntimeImage)(nil),                    // 99: nbsandbox.v1.RuntimeImage
+	(*RuntimeLimits)(nil),                   // 100: nbsandbox.v1.RuntimeLimits
+	(*RuntimeDocker)(nil),                   // 101: nbsandbox.v1.RuntimeDocker
+	(*GetRuntimeRequest)(nil),               // 102: nbsandbox.v1.GetRuntimeRequest
+	(*ListWorkersRequest)(nil),              // 103: nbsandbox.v1.ListWorkersRequest
+	(*ListWorkersResponse)(nil),             // 104: nbsandbox.v1.ListWorkersResponse
+	(*Worker)(nil),                          // 105: nbsandbox.v1.Worker
+	(*WorkerRunLimits)(nil),                 // 106: nbsandbox.v1.WorkerRunLimits
+	(*RunSamples)(nil),                      // 107: nbsandbox.v1.RunSamples
+	(*RunUsageLimits)(nil),                  // 108: nbsandbox.v1.RunUsageLimits
+	(*RunUsageSample)(nil),                  // 109: nbsandbox.v1.RunUsageSample
+	(*WorkerUsage)(nil),                     // 110: nbsandbox.v1.WorkerUsage
+	(*WorkerSlots)(nil),                     // 111: nbsandbox.v1.WorkerSlots
+	(*GetCompletionsRequest)(nil),           // 112: nbsandbox.v1.GetCompletionsRequest
+	(*Completions)(nil),                     // 113: nbsandbox.v1.Completions
+	(*RuntimeCompletions)(nil),              // 114: nbsandbox.v1.RuntimeCompletions
+	(*CreateRunRequest)(nil),                // 115: nbsandbox.v1.CreateRunRequest
+	(*ListRunsRequest)(nil),                 // 116: nbsandbox.v1.ListRunsRequest
+	(*ListRunsResponse)(nil),                // 117: nbsandbox.v1.ListRunsResponse
+	(*GetRunRequest)(nil),                   // 118: nbsandbox.v1.GetRunRequest
+	(*CancelRunRequest)(nil),                // 119: nbsandbox.v1.CancelRunRequest
+	(*GetRunResultRequest)(nil),             // 120: nbsandbox.v1.GetRunResultRequest
+	(*DeleteRunRequest)(nil),                // 121: nbsandbox.v1.DeleteRunRequest
+	(*DeleteRunResponse)(nil),               // 122: nbsandbox.v1.DeleteRunResponse
+	(*GetRunFileRequest)(nil),               // 123: nbsandbox.v1.GetRunFileRequest
+	(*ListArtifactsRequest)(nil),            // 124: nbsandbox.v1.ListArtifactsRequest
+	(*ListArtifactsResponse)(nil),           // 125: nbsandbox.v1.ListArtifactsResponse
+	(*GetArtifactRequest)(nil),              // 126: nbsandbox.v1.GetArtifactRequest
+	(*PromoteArtifactRequest)(nil),          // 127: nbsandbox.v1.PromoteArtifactRequest
+	(*FollowRunLogRequest)(nil),             // 128: nbsandbox.v1.FollowRunLogRequest
+	(*LogEvent)(nil),                        // 129: nbsandbox.v1.LogEvent
+	(*LogLine)(nil),                         // 130: nbsandbox.v1.LogLine
+	(*LogEnd)(nil),                          // 131: nbsandbox.v1.LogEnd
+	(*FollowRunEventsRequest)(nil),          // 132: nbsandbox.v1.FollowRunEventsRequest
+	(*FollowSpaceEventsRequest)(nil),        // 133: nbsandbox.v1.FollowSpaceEventsRequest
+	(*FollowRunResultRequest)(nil),          // 134: nbsandbox.v1.FollowRunResultRequest
+	(*ResultEvent)(nil),                     // 135: nbsandbox.v1.ResultEvent
+	(*ResultItem)(nil),                      // 136: nbsandbox.v1.ResultItem
+	(*RunEvent)(nil),                        // 137: nbsandbox.v1.RunEvent
+	(*Session)(nil),                         // 138: nbsandbox.v1.Session
+	(*SessionUsageSummary)(nil),             // 139: nbsandbox.v1.SessionUsageSummary
+	(*SessionUsage)(nil),                    // 140: nbsandbox.v1.SessionUsage
+	(*OpenSessionRequest)(nil),              // 141: nbsandbox.v1.OpenSessionRequest
+	(*ReplaceSessionCredentialRequest)(nil), // 142: nbsandbox.v1.ReplaceSessionCredentialRequest
+	(*ListSessionsRequest)(nil),             // 143: nbsandbox.v1.ListSessionsRequest
+	(*ListSessionsResponse)(nil),            // 144: nbsandbox.v1.ListSessionsResponse
+	(*GetSessionRequest)(nil),               // 145: nbsandbox.v1.GetSessionRequest
+	(*SessionActionResponse)(nil),           // 146: nbsandbox.v1.SessionActionResponse
+	(*SyncConflict)(nil),                    // 147: nbsandbox.v1.SyncConflict
+	(*SyncSessionResponse)(nil),             // 148: nbsandbox.v1.SyncSessionResponse
+	(*SessionChannelRequest)(nil),           // 149: nbsandbox.v1.SessionChannelRequest
+	(*SessionMessage)(nil),                  // 150: nbsandbox.v1.SessionMessage
+	(*AdminListSessionsRequest)(nil),        // 151: nbsandbox.v1.AdminListSessionsRequest
+	(*AdminEndSessionRequest)(nil),          // 152: nbsandbox.v1.AdminEndSessionRequest
+	(*ConnectionSecretInput)(nil),           // 153: nbsandbox.v1.ConnectionSecretInput
+	(*CreateConnectionRequest)(nil),         // 154: nbsandbox.v1.CreateConnectionRequest
+	(*ConnectionSecret)(nil),                // 155: nbsandbox.v1.ConnectionSecret
+	(*ConnectionUse)(nil),                   // 156: nbsandbox.v1.ConnectionUse
+	(*Connection)(nil),                      // 157: nbsandbox.v1.Connection
+	(*ListConnectionsRequest)(nil),          // 158: nbsandbox.v1.ListConnectionsRequest
+	(*ListDefinedConnectionsRequest)(nil),   // 159: nbsandbox.v1.ListDefinedConnectionsRequest
+	(*ListDefinedConnectionsResponse)(nil),  // 160: nbsandbox.v1.ListDefinedConnectionsResponse
+	(*DefinedConnection)(nil),               // 161: nbsandbox.v1.DefinedConnection
+	(*ListConnectionsResponse)(nil),         // 162: nbsandbox.v1.ListConnectionsResponse
+	(*GetConnectionRequest)(nil),            // 163: nbsandbox.v1.GetConnectionRequest
+	(*UpdateConnectionRequest)(nil),         // 164: nbsandbox.v1.UpdateConnectionRequest
+	(*WriteTables)(nil),                     // 165: nbsandbox.v1.WriteTables
+	(*CreateSchemas)(nil),                   // 166: nbsandbox.v1.CreateSchemas
+	(*DeleteConnectionResponse)(nil),        // 167: nbsandbox.v1.DeleteConnectionResponse
+	(*GetSpaceConnectionsRequest)(nil),      // 168: nbsandbox.v1.GetSpaceConnectionsRequest
+	(*EnvironmentBindings)(nil),             // 169: nbsandbox.v1.EnvironmentBindings
+	(*SetSpaceConnectionsRequest)(nil),      // 170: nbsandbox.v1.SetSpaceConnectionsRequest
+	(*BoundConnection)(nil),                 // 171: nbsandbox.v1.BoundConnection
+	(*BoundEnvironment)(nil),                // 172: nbsandbox.v1.BoundEnvironment
+	(*SpaceConnections)(nil),                // 173: nbsandbox.v1.SpaceConnections
+	(*NameList)(nil),                        // 174: nbsandbox.v1.NameList
+	(*GetSpaceNamesRequest)(nil),            // 175: nbsandbox.v1.GetSpaceNamesRequest
+	(*SetSpaceNamesRequest)(nil),            // 176: nbsandbox.v1.SetSpaceNamesRequest
+	(*SpaceNames)(nil),                      // 177: nbsandbox.v1.SpaceNames
+	(*MemberBound)(nil),                     // 178: nbsandbox.v1.MemberBound
+	nil,                                     // 179: nbsandbox.v1.FunctionVersion.ConnectionsEntry
+	nil,                                     // 180: nbsandbox.v1.InvokeFunctionRequest.ConnectionCredentialsEntry
+	nil,                                     // 181: nbsandbox.v1.RunUsage.PhasesSecondsEntry
+	nil,                                     // 182: nbsandbox.v1.Runtime.PackagesEntry
+	nil,                                     // 183: nbsandbox.v1.CreateRunRequest.ConnectionCredentialsEntry
+	nil,                                     // 184: nbsandbox.v1.OpenSessionRequest.ConnectionCredentialsEntry
+	nil,                                     // 185: nbsandbox.v1.EnvironmentBindings.NamesEntry
+	nil,                                     // 186: nbsandbox.v1.SetSpaceConnectionsRequest.EnvironmentsEntry
+	nil,                                     // 187: nbsandbox.v1.BoundEnvironment.NamesEntry
+	nil,                                     // 188: nbsandbox.v1.SpaceConnections.EnvironmentsEntry
+	nil,                                     // 189: nbsandbox.v1.SpaceConnections.MissingEntry
+	nil,                                     // 190: nbsandbox.v1.SetSpaceNamesRequest.NamesEntry
+	nil,                                     // 191: nbsandbox.v1.SpaceNames.NamesEntry
+	nil,                                     // 192: nbsandbox.v1.SpaceNames.BoundEntry
+	nil,                                     // 193: nbsandbox.v1.MemberBound.EnvironmentsEntry
+	(*timestamppb.Timestamp)(nil),           // 194: google.protobuf.Timestamp
+	(*structpb.Value)(nil),                  // 195: google.protobuf.Value
+	(*structpb.Struct)(nil),                 // 196: google.protobuf.Struct
 }
 var file_nbsandbox_v1_nbsandbox_proto_depIdxs = []int32{
-	191, // 0: nbsandbox.v1.Space.created_at:type_name -> google.protobuf.Timestamp
-	191, // 1: nbsandbox.v1.Space.updated_at:type_name -> google.protobuf.Timestamp
+	194, // 0: nbsandbox.v1.Space.created_at:type_name -> google.protobuf.Timestamp
+	194, // 1: nbsandbox.v1.Space.updated_at:type_name -> google.protobuf.Timestamp
 	8,   // 2: nbsandbox.v1.Space.usage:type_name -> nbsandbox.v1.Usage
-	191, // 3: nbsandbox.v1.Space.expires_at:type_name -> google.protobuf.Timestamp
-	191, // 4: nbsandbox.v1.Member.granted_at:type_name -> google.protobuf.Timestamp
+	194, // 3: nbsandbox.v1.Space.expires_at:type_name -> google.protobuf.Timestamp
+	194, // 4: nbsandbox.v1.Member.granted_at:type_name -> google.protobuf.Timestamp
 	1,   // 5: nbsandbox.v1.ListMembersResponse.items:type_name -> nbsandbox.v1.Member
 	10,  // 6: nbsandbox.v1.CreateSpaceRequest.members:type_name -> nbsandbox.v1.Grant
 	0,   // 7: nbsandbox.v1.ListSpacesResponse.items:type_name -> nbsandbox.v1.Space
-	191, // 8: nbsandbox.v1.File.modified:type_name -> google.protobuf.Timestamp
+	194, // 8: nbsandbox.v1.File.modified:type_name -> google.protobuf.Timestamp
 	19,  // 9: nbsandbox.v1.UploadFilesRequest.target:type_name -> nbsandbox.v1.UploadTarget
 	17,  // 10: nbsandbox.v1.UploadFilesResponse.files:type_name -> nbsandbox.v1.File
 	17,  // 11: nbsandbox.v1.ListFilesResponse.items:type_name -> nbsandbox.v1.File
 	17,  // 12: nbsandbox.v1.FileChunk.file:type_name -> nbsandbox.v1.File
 	26,  // 13: nbsandbox.v1.PutFileRequest.target:type_name -> nbsandbox.v1.PutTarget
 	17,  // 14: nbsandbox.v1.PutFileResponse.file:type_name -> nbsandbox.v1.File
-	191, // 15: nbsandbox.v1.AdminSpace.created_at:type_name -> google.protobuf.Timestamp
-	191, // 16: nbsandbox.v1.AdminSpace.updated_at:type_name -> google.protobuf.Timestamp
+	194, // 15: nbsandbox.v1.AdminSpace.created_at:type_name -> google.protobuf.Timestamp
+	194, // 16: nbsandbox.v1.AdminSpace.updated_at:type_name -> google.protobuf.Timestamp
 	8,   // 17: nbsandbox.v1.AdminSpace.usage:type_name -> nbsandbox.v1.Usage
 	32,  // 18: nbsandbox.v1.AdminListSpacesResponse.items:type_name -> nbsandbox.v1.AdminSpace
 	41,  // 19: nbsandbox.v1.SpacePackages.installed:type_name -> nbsandbox.v1.InstalledPackage
-	191, // 20: nbsandbox.v1.SpacePackages.built_at:type_name -> google.protobuf.Timestamp
+	194, // 20: nbsandbox.v1.SpacePackages.built_at:type_name -> google.protobuf.Timestamp
 	83,  // 21: nbsandbox.v1.AdminRun.run:type_name -> nbsandbox.v1.Run
 	42,  // 22: nbsandbox.v1.AdminListRunsResponse.items:type_name -> nbsandbox.v1.AdminRun
-	191, // 23: nbsandbox.v1.DrainState.since:type_name -> google.protobuf.Timestamp
-	191, // 24: nbsandbox.v1.AuditEvent.at:type_name -> google.protobuf.Timestamp
-	191, // 25: nbsandbox.v1.AdminListAuditRequest.since:type_name -> google.protobuf.Timestamp
-	191, // 26: nbsandbox.v1.AdminListAuditRequest.until:type_name -> google.protobuf.Timestamp
+	194, // 23: nbsandbox.v1.DrainState.since:type_name -> google.protobuf.Timestamp
+	194, // 24: nbsandbox.v1.AuditEvent.at:type_name -> google.protobuf.Timestamp
+	194, // 25: nbsandbox.v1.AdminListAuditRequest.since:type_name -> google.protobuf.Timestamp
+	194, // 26: nbsandbox.v1.AdminListAuditRequest.until:type_name -> google.protobuf.Timestamp
 	50,  // 27: nbsandbox.v1.AdminListAuditResponse.items:type_name -> nbsandbox.v1.AuditEvent
-	191, // 28: nbsandbox.v1.Function.created_at:type_name -> google.protobuf.Timestamp
-	191, // 29: nbsandbox.v1.Function.updated_at:type_name -> google.protobuf.Timestamp
+	194, // 28: nbsandbox.v1.Function.created_at:type_name -> google.protobuf.Timestamp
+	194, // 29: nbsandbox.v1.Function.updated_at:type_name -> google.protobuf.Timestamp
 	54,  // 30: nbsandbox.v1.Function.versions:type_name -> nbsandbox.v1.FunctionVersion
-	191, // 31: nbsandbox.v1.FunctionVersion.created_at:type_name -> google.protobuf.Timestamp
+	194, // 31: nbsandbox.v1.FunctionVersion.created_at:type_name -> google.protobuf.Timestamp
 	56,  // 32: nbsandbox.v1.FunctionVersion.contract:type_name -> nbsandbox.v1.Contract
-	176, // 33: nbsandbox.v1.FunctionVersion.connections:type_name -> nbsandbox.v1.FunctionVersion.ConnectionsEntry
+	179, // 33: nbsandbox.v1.FunctionVersion.connections:type_name -> nbsandbox.v1.FunctionVersion.ConnectionsEntry
 	55,  // 34: nbsandbox.v1.FunctionVersion.image:type_name -> nbsandbox.v1.VersionImage
-	192, // 35: nbsandbox.v1.Contract.input:type_name -> google.protobuf.Value
-	192, // 36: nbsandbox.v1.Contract.output:type_name -> google.protobuf.Value
-	192, // 37: nbsandbox.v1.Contract.item:type_name -> google.protobuf.Value
-	192, // 38: nbsandbox.v1.ContractSpec.input:type_name -> google.protobuf.Value
-	192, // 39: nbsandbox.v1.ContractSpec.output:type_name -> google.protobuf.Value
+	195, // 35: nbsandbox.v1.Contract.input:type_name -> google.protobuf.Value
+	195, // 36: nbsandbox.v1.Contract.output:type_name -> google.protobuf.Value
+	195, // 37: nbsandbox.v1.Contract.item:type_name -> google.protobuf.Value
+	195, // 38: nbsandbox.v1.ContractSpec.input:type_name -> google.protobuf.Value
+	195, // 39: nbsandbox.v1.ContractSpec.output:type_name -> google.protobuf.Value
 	53,  // 40: nbsandbox.v1.ListFunctionsResponse.items:type_name -> nbsandbox.v1.Function
 	57,  // 41: nbsandbox.v1.PublishFunctionRequest.contract:type_name -> nbsandbox.v1.ContractSpec
-	192, // 42: nbsandbox.v1.InvokeFunctionRequest.parameters:type_name -> google.protobuf.Value
-	177, // 43: nbsandbox.v1.InvokeFunctionRequest.connection_credentials:type_name -> nbsandbox.v1.InvokeFunctionRequest.ConnectionCredentialsEntry
-	191, // 44: nbsandbox.v1.ConnectionCredential.expires_at:type_name -> google.protobuf.Timestamp
-	192, // 45: nbsandbox.v1.Schedule.parameters:type_name -> google.protobuf.Value
+	195, // 42: nbsandbox.v1.InvokeFunctionRequest.parameters:type_name -> google.protobuf.Value
+	180, // 43: nbsandbox.v1.InvokeFunctionRequest.connection_credentials:type_name -> nbsandbox.v1.InvokeFunctionRequest.ConnectionCredentialsEntry
+	194, // 44: nbsandbox.v1.ConnectionCredential.expires_at:type_name -> google.protobuf.Timestamp
+	195, // 45: nbsandbox.v1.Schedule.parameters:type_name -> google.protobuf.Value
 	69,  // 46: nbsandbox.v1.Schedule.paused:type_name -> nbsandbox.v1.SchedulePause
-	191, // 47: nbsandbox.v1.Schedule.next_fires:type_name -> google.protobuf.Timestamp
+	194, // 47: nbsandbox.v1.Schedule.next_fires:type_name -> google.protobuf.Timestamp
 	70,  // 48: nbsandbox.v1.Schedule.last_fire:type_name -> nbsandbox.v1.ScheduleFire
-	191, // 49: nbsandbox.v1.Schedule.created_at:type_name -> google.protobuf.Timestamp
-	191, // 50: nbsandbox.v1.Schedule.updated_at:type_name -> google.protobuf.Timestamp
-	191, // 51: nbsandbox.v1.SchedulePause.at:type_name -> google.protobuf.Timestamp
-	191, // 52: nbsandbox.v1.ScheduleFire.fire_time:type_name -> google.protobuf.Timestamp
-	191, // 53: nbsandbox.v1.ScheduleFire.decided_at:type_name -> google.protobuf.Timestamp
+	194, // 49: nbsandbox.v1.Schedule.created_at:type_name -> google.protobuf.Timestamp
+	194, // 50: nbsandbox.v1.Schedule.updated_at:type_name -> google.protobuf.Timestamp
+	194, // 51: nbsandbox.v1.SchedulePause.at:type_name -> google.protobuf.Timestamp
+	194, // 52: nbsandbox.v1.ScheduleFire.fire_time:type_name -> google.protobuf.Timestamp
+	194, // 53: nbsandbox.v1.ScheduleFire.decided_at:type_name -> google.protobuf.Timestamp
 	68,  // 54: nbsandbox.v1.ListSchedulesResponse.items:type_name -> nbsandbox.v1.Schedule
-	192, // 55: nbsandbox.v1.CreateScheduleRequest.parameters:type_name -> google.protobuf.Value
-	192, // 56: nbsandbox.v1.UpdateScheduleRequest.parameters:type_name -> google.protobuf.Value
+	195, // 55: nbsandbox.v1.CreateScheduleRequest.parameters:type_name -> google.protobuf.Value
+	195, // 56: nbsandbox.v1.UpdateScheduleRequest.parameters:type_name -> google.protobuf.Value
 	70,  // 57: nbsandbox.v1.ListScheduleFiresResponse.items:type_name -> nbsandbox.v1.ScheduleFire
-	192, // 58: nbsandbox.v1.Run.parameters:type_name -> google.protobuf.Value
+	195, // 58: nbsandbox.v1.Run.parameters:type_name -> google.protobuf.Value
 	86,  // 59: nbsandbox.v1.Run.dependency_warnings:type_name -> nbsandbox.v1.DependencyWarning
-	191, // 60: nbsandbox.v1.Run.created_at:type_name -> google.protobuf.Timestamp
-	191, // 61: nbsandbox.v1.Run.started_at:type_name -> google.protobuf.Timestamp
-	191, // 62: nbsandbox.v1.Run.finished_at:type_name -> google.protobuf.Timestamp
+	194, // 60: nbsandbox.v1.Run.created_at:type_name -> google.protobuf.Timestamp
+	194, // 61: nbsandbox.v1.Run.started_at:type_name -> google.protobuf.Timestamp
+	194, // 62: nbsandbox.v1.Run.finished_at:type_name -> google.protobuf.Timestamp
 	87,  // 63: nbsandbox.v1.Run.result:type_name -> nbsandbox.v1.RunRecord
 	85,  // 64: nbsandbox.v1.Run.schedule:type_name -> nbsandbox.v1.ScheduleRef
-	191, // 65: nbsandbox.v1.Run.fire_time:type_name -> google.protobuf.Timestamp
+	194, // 65: nbsandbox.v1.Run.fire_time:type_name -> google.protobuf.Timestamp
 	84,  // 66: nbsandbox.v1.Run.writes:type_name -> nbsandbox.v1.RunWrite
-	191, // 67: nbsandbox.v1.RunWrite.at:type_name -> google.protobuf.Timestamp
-	192, // 68: nbsandbox.v1.RunRecord.parameters:type_name -> google.protobuf.Value
+	194, // 67: nbsandbox.v1.RunWrite.at:type_name -> google.protobuf.Timestamp
+	195, // 68: nbsandbox.v1.RunRecord.parameters:type_name -> google.protobuf.Value
 	88,  // 69: nbsandbox.v1.RunRecord.error:type_name -> nbsandbox.v1.CellError
-	192, // 70: nbsandbox.v1.RunRecord.output:type_name -> google.protobuf.Value
+	195, // 70: nbsandbox.v1.RunRecord.output:type_name -> google.protobuf.Value
 	86,  // 71: nbsandbox.v1.RunRecord.dependency_warnings:type_name -> nbsandbox.v1.DependencyWarning
 	89,  // 72: nbsandbox.v1.RunRecord.usage:type_name -> nbsandbox.v1.RunUsage
 	90,  // 73: nbsandbox.v1.RunRecord.limits:type_name -> nbsandbox.v1.RunLimits
 	91,  // 74: nbsandbox.v1.RunRecord.image:type_name -> nbsandbox.v1.RunImage
-	191, // 75: nbsandbox.v1.RunRecord.created_at:type_name -> google.protobuf.Timestamp
-	191, // 76: nbsandbox.v1.RunRecord.started_at:type_name -> google.protobuf.Timestamp
-	191, // 77: nbsandbox.v1.RunRecord.finished_at:type_name -> google.protobuf.Timestamp
-	178, // 78: nbsandbox.v1.RunUsage.phases_seconds:type_name -> nbsandbox.v1.RunUsage.PhasesSecondsEntry
-	192, // 79: nbsandbox.v1.Result.output:type_name -> google.protobuf.Value
+	194, // 75: nbsandbox.v1.RunRecord.created_at:type_name -> google.protobuf.Timestamp
+	194, // 76: nbsandbox.v1.RunRecord.started_at:type_name -> google.protobuf.Timestamp
+	194, // 77: nbsandbox.v1.RunRecord.finished_at:type_name -> google.protobuf.Timestamp
+	181, // 78: nbsandbox.v1.RunUsage.phases_seconds:type_name -> nbsandbox.v1.RunUsage.PhasesSecondsEntry
+	195, // 79: nbsandbox.v1.Result.output:type_name -> google.protobuf.Value
 	93,  // 80: nbsandbox.v1.Result.error:type_name -> nbsandbox.v1.ResultError
 	92,  // 81: nbsandbox.v1.RunOrResult.result:type_name -> nbsandbox.v1.Result
 	83,  // 82: nbsandbox.v1.RunOrResult.run:type_name -> nbsandbox.v1.Run
-	96,  // 83: nbsandbox.v1.Runtime.image:type_name -> nbsandbox.v1.RuntimeImage
-	179, // 84: nbsandbox.v1.Runtime.packages:type_name -> nbsandbox.v1.Runtime.PackagesEntry
-	97,  // 85: nbsandbox.v1.Runtime.limits:type_name -> nbsandbox.v1.RuntimeLimits
-	98,  // 86: nbsandbox.v1.Runtime.docker:type_name -> nbsandbox.v1.RuntimeDocker
-	111, // 87: nbsandbox.v1.Runtime.completions:type_name -> nbsandbox.v1.RuntimeCompletions
-	102, // 88: nbsandbox.v1.ListWorkersResponse.items:type_name -> nbsandbox.v1.Worker
-	191, // 89: nbsandbox.v1.Worker.started_at:type_name -> google.protobuf.Timestamp
-	191, // 90: nbsandbox.v1.Worker.seen_at:type_name -> google.protobuf.Timestamp
-	103, // 91: nbsandbox.v1.Worker.run_limits:type_name -> nbsandbox.v1.WorkerRunLimits
-	108, // 92: nbsandbox.v1.Worker.runs:type_name -> nbsandbox.v1.WorkerSlots
-	108, // 93: nbsandbox.v1.Worker.sessions:type_name -> nbsandbox.v1.WorkerSlots
-	107, // 94: nbsandbox.v1.Worker.usage:type_name -> nbsandbox.v1.WorkerUsage
-	105, // 95: nbsandbox.v1.RunSamples.limits:type_name -> nbsandbox.v1.RunUsageLimits
-	106, // 96: nbsandbox.v1.RunSamples.samples:type_name -> nbsandbox.v1.RunUsageSample
-	191, // 97: nbsandbox.v1.RunUsageSample.at:type_name -> google.protobuf.Timestamp
-	191, // 98: nbsandbox.v1.WorkerUsage.sampled_at:type_name -> google.protobuf.Timestamp
-	192, // 99: nbsandbox.v1.CreateRunRequest.parameters:type_name -> google.protobuf.Value
-	180, // 100: nbsandbox.v1.CreateRunRequest.connection_credentials:type_name -> nbsandbox.v1.CreateRunRequest.ConnectionCredentialsEntry
-	191, // 101: nbsandbox.v1.ListRunsRequest.created_after:type_name -> google.protobuf.Timestamp
-	191, // 102: nbsandbox.v1.ListRunsRequest.created_before:type_name -> google.protobuf.Timestamp
-	83,  // 103: nbsandbox.v1.ListRunsResponse.items:type_name -> nbsandbox.v1.Run
-	17,  // 104: nbsandbox.v1.ListArtifactsResponse.items:type_name -> nbsandbox.v1.File
-	127, // 105: nbsandbox.v1.LogEvent.line:type_name -> nbsandbox.v1.LogLine
-	128, // 106: nbsandbox.v1.LogEvent.end:type_name -> nbsandbox.v1.LogEnd
-	133, // 107: nbsandbox.v1.ResultEvent.item:type_name -> nbsandbox.v1.ResultItem
-	134, // 108: nbsandbox.v1.ResultEvent.progress:type_name -> nbsandbox.v1.RunEvent
-	92,  // 109: nbsandbox.v1.ResultEvent.result:type_name -> nbsandbox.v1.Result
-	192, // 110: nbsandbox.v1.ResultItem.item:type_name -> google.protobuf.Value
-	92,  // 111: nbsandbox.v1.RunEvent.result:type_name -> nbsandbox.v1.Result
-	191, // 112: nbsandbox.v1.Session.created_at:type_name -> google.protobuf.Timestamp
-	191, // 113: nbsandbox.v1.Session.ended_at:type_name -> google.protobuf.Timestamp
-	136, // 114: nbsandbox.v1.Session.usage:type_name -> nbsandbox.v1.SessionUsageSummary
-	106, // 115: nbsandbox.v1.SessionUsage.samples:type_name -> nbsandbox.v1.RunUsageSample
-	181, // 116: nbsandbox.v1.OpenSessionRequest.connection_credentials:type_name -> nbsandbox.v1.OpenSessionRequest.ConnectionCredentialsEntry
-	67,  // 117: nbsandbox.v1.ReplaceSessionCredentialRequest.credential:type_name -> nbsandbox.v1.ConnectionCredential
-	135, // 118: nbsandbox.v1.ListSessionsResponse.items:type_name -> nbsandbox.v1.Session
-	144, // 119: nbsandbox.v1.SyncSessionResponse.conflicts:type_name -> nbsandbox.v1.SyncConflict
-	193, // 120: nbsandbox.v1.CreateConnectionRequest.settings:type_name -> google.protobuf.Struct
-	150, // 121: nbsandbox.v1.CreateConnectionRequest.secret:type_name -> nbsandbox.v1.ConnectionSecretInput
-	193, // 122: nbsandbox.v1.Connection.settings:type_name -> google.protobuf.Struct
-	152, // 123: nbsandbox.v1.Connection.secret:type_name -> nbsandbox.v1.ConnectionSecret
-	191, // 124: nbsandbox.v1.Connection.created_at:type_name -> google.protobuf.Timestamp
-	191, // 125: nbsandbox.v1.Connection.updated_at:type_name -> google.protobuf.Timestamp
-	153, // 126: nbsandbox.v1.Connection.used_by:type_name -> nbsandbox.v1.ConnectionUse
-	158, // 127: nbsandbox.v1.ListDefinedConnectionsResponse.items:type_name -> nbsandbox.v1.DefinedConnection
-	154, // 128: nbsandbox.v1.ListConnectionsResponse.items:type_name -> nbsandbox.v1.Connection
-	193, // 129: nbsandbox.v1.UpdateConnectionRequest.settings:type_name -> google.protobuf.Struct
-	150, // 130: nbsandbox.v1.UpdateConnectionRequest.secret:type_name -> nbsandbox.v1.ConnectionSecretInput
-	162, // 131: nbsandbox.v1.UpdateConnectionRequest.write_tables:type_name -> nbsandbox.v1.WriteTables
-	162, // 132: nbsandbox.v1.UpdateConnectionRequest.upsert_tables:type_name -> nbsandbox.v1.WriteTables
-	163, // 133: nbsandbox.v1.UpdateConnectionRequest.create_schemas:type_name -> nbsandbox.v1.CreateSchemas
-	182, // 134: nbsandbox.v1.EnvironmentBindings.names:type_name -> nbsandbox.v1.EnvironmentBindings.NamesEntry
-	183, // 135: nbsandbox.v1.SetSpaceConnectionsRequest.environments:type_name -> nbsandbox.v1.SetSpaceConnectionsRequest.EnvironmentsEntry
-	184, // 136: nbsandbox.v1.BoundEnvironment.names:type_name -> nbsandbox.v1.BoundEnvironment.NamesEntry
-	185, // 137: nbsandbox.v1.SpaceConnections.environments:type_name -> nbsandbox.v1.SpaceConnections.EnvironmentsEntry
-	186, // 138: nbsandbox.v1.SpaceConnections.missing:type_name -> nbsandbox.v1.SpaceConnections.MissingEntry
-	187, // 139: nbsandbox.v1.SetSpaceNamesRequest.names:type_name -> nbsandbox.v1.SetSpaceNamesRequest.NamesEntry
-	188, // 140: nbsandbox.v1.SpaceNames.names:type_name -> nbsandbox.v1.SpaceNames.NamesEntry
-	189, // 141: nbsandbox.v1.SpaceNames.bound:type_name -> nbsandbox.v1.SpaceNames.BoundEntry
-	190, // 142: nbsandbox.v1.MemberBound.environments:type_name -> nbsandbox.v1.MemberBound.EnvironmentsEntry
-	67,  // 143: nbsandbox.v1.InvokeFunctionRequest.ConnectionCredentialsEntry.value:type_name -> nbsandbox.v1.ConnectionCredential
-	67,  // 144: nbsandbox.v1.CreateRunRequest.ConnectionCredentialsEntry.value:type_name -> nbsandbox.v1.ConnectionCredential
-	67,  // 145: nbsandbox.v1.OpenSessionRequest.ConnectionCredentialsEntry.value:type_name -> nbsandbox.v1.ConnectionCredential
-	166, // 146: nbsandbox.v1.SetSpaceConnectionsRequest.EnvironmentsEntry.value:type_name -> nbsandbox.v1.EnvironmentBindings
-	168, // 147: nbsandbox.v1.BoundEnvironment.NamesEntry.value:type_name -> nbsandbox.v1.BoundConnection
-	169, // 148: nbsandbox.v1.SpaceConnections.EnvironmentsEntry.value:type_name -> nbsandbox.v1.BoundEnvironment
-	171, // 149: nbsandbox.v1.SpaceConnections.MissingEntry.value:type_name -> nbsandbox.v1.NameList
-	175, // 150: nbsandbox.v1.SpaceNames.BoundEntry.value:type_name -> nbsandbox.v1.MemberBound
-	171, // 151: nbsandbox.v1.MemberBound.EnvironmentsEntry.value:type_name -> nbsandbox.v1.NameList
-	9,   // 152: nbsandbox.v1.SpaceService.CreateSpace:input_type -> nbsandbox.v1.CreateSpaceRequest
-	11,  // 153: nbsandbox.v1.SpaceService.ListSpaces:input_type -> nbsandbox.v1.ListSpacesRequest
-	13,  // 154: nbsandbox.v1.SpaceService.GetSpace:input_type -> nbsandbox.v1.GetSpaceRequest
-	14,  // 155: nbsandbox.v1.SpaceService.UpdateSpace:input_type -> nbsandbox.v1.UpdateSpaceRequest
-	15,  // 156: nbsandbox.v1.SpaceService.DeleteSpace:input_type -> nbsandbox.v1.DeleteSpaceRequest
-	2,   // 157: nbsandbox.v1.SpaceService.ListMembers:input_type -> nbsandbox.v1.ListMembersRequest
-	4,   // 158: nbsandbox.v1.SpaceService.PutMember:input_type -> nbsandbox.v1.PutMemberRequest
-	5,   // 159: nbsandbox.v1.SpaceService.DeleteMember:input_type -> nbsandbox.v1.DeleteMemberRequest
-	7,   // 160: nbsandbox.v1.SpaceService.TransferSpace:input_type -> nbsandbox.v1.TransferSpaceRequest
-	18,  // 161: nbsandbox.v1.SpaceService.UploadFiles:input_type -> nbsandbox.v1.UploadFilesRequest
-	21,  // 162: nbsandbox.v1.SpaceService.ListFiles:input_type -> nbsandbox.v1.ListFilesRequest
-	23,  // 163: nbsandbox.v1.SpaceService.GetFile:input_type -> nbsandbox.v1.GetFileRequest
-	25,  // 164: nbsandbox.v1.SpaceService.PutFile:input_type -> nbsandbox.v1.PutFileRequest
-	28,  // 165: nbsandbox.v1.SpaceService.MoveFile:input_type -> nbsandbox.v1.MoveFileRequest
-	29,  // 166: nbsandbox.v1.SpaceService.DeleteFile:input_type -> nbsandbox.v1.DeleteFileRequest
-	31,  // 167: nbsandbox.v1.SpaceService.CreateFolder:input_type -> nbsandbox.v1.CreateFolderRequest
-	38,  // 168: nbsandbox.v1.SpaceService.GetSpacePackages:input_type -> nbsandbox.v1.GetSpacePackagesRequest
-	39,  // 169: nbsandbox.v1.SpaceService.BuildSpacePackages:input_type -> nbsandbox.v1.BuildSpacePackagesRequest
-	33,  // 170: nbsandbox.v1.AdminService.AdminListSpaces:input_type -> nbsandbox.v1.AdminListSpacesRequest
-	35,  // 171: nbsandbox.v1.AdminService.AdminUpdateSpace:input_type -> nbsandbox.v1.AdminUpdateSpaceRequest
-	36,  // 172: nbsandbox.v1.AdminService.AdminDeleteSpace:input_type -> nbsandbox.v1.AdminDeleteSpaceRequest
-	43,  // 173: nbsandbox.v1.AdminService.AdminListRuns:input_type -> nbsandbox.v1.AdminListRunsRequest
-	45,  // 174: nbsandbox.v1.AdminService.AdminCancelRun:input_type -> nbsandbox.v1.AdminCancelRunRequest
-	48,  // 175: nbsandbox.v1.AdminService.AdminGetDrain:input_type -> nbsandbox.v1.AdminGetDrainRequest
-	49,  // 176: nbsandbox.v1.AdminService.AdminSetDrain:input_type -> nbsandbox.v1.AdminSetDrainRequest
-	51,  // 177: nbsandbox.v1.AdminService.AdminListAudit:input_type -> nbsandbox.v1.AdminListAuditRequest
-	148, // 178: nbsandbox.v1.AdminService.AdminListSessions:input_type -> nbsandbox.v1.AdminListSessionsRequest
-	149, // 179: nbsandbox.v1.AdminService.AdminEndSession:input_type -> nbsandbox.v1.AdminEndSessionRequest
-	46,  // 180: nbsandbox.v1.AdminService.AdminPauseSchedule:input_type -> nbsandbox.v1.AdminPauseScheduleRequest
-	58,  // 181: nbsandbox.v1.FunctionService.ListFunctions:input_type -> nbsandbox.v1.ListFunctionsRequest
-	60,  // 182: nbsandbox.v1.FunctionService.GetFunction:input_type -> nbsandbox.v1.GetFunctionRequest
-	61,  // 183: nbsandbox.v1.FunctionService.DeleteFunction:input_type -> nbsandbox.v1.DeleteFunctionRequest
-	63,  // 184: nbsandbox.v1.FunctionService.PublishFunction:input_type -> nbsandbox.v1.PublishFunctionRequest
-	64,  // 185: nbsandbox.v1.FunctionService.GetFunctionVersion:input_type -> nbsandbox.v1.GetFunctionVersionRequest
-	65,  // 186: nbsandbox.v1.FunctionService.GetFunctionContract:input_type -> nbsandbox.v1.GetFunctionContractRequest
-	66,  // 187: nbsandbox.v1.FunctionService.InvokeFunction:input_type -> nbsandbox.v1.InvokeFunctionRequest
-	66,  // 188: nbsandbox.v1.FunctionService.InvokeFunctionStream:input_type -> nbsandbox.v1.InvokeFunctionRequest
-	71,  // 189: nbsandbox.v1.ScheduleService.ListSchedules:input_type -> nbsandbox.v1.ListSchedulesRequest
-	73,  // 190: nbsandbox.v1.ScheduleService.CreateSchedule:input_type -> nbsandbox.v1.CreateScheduleRequest
-	74,  // 191: nbsandbox.v1.ScheduleService.GetSchedule:input_type -> nbsandbox.v1.GetScheduleRequest
-	75,  // 192: nbsandbox.v1.ScheduleService.UpdateSchedule:input_type -> nbsandbox.v1.UpdateScheduleRequest
-	76,  // 193: nbsandbox.v1.ScheduleService.DeleteSchedule:input_type -> nbsandbox.v1.DeleteScheduleRequest
-	78,  // 194: nbsandbox.v1.ScheduleService.PauseSchedule:input_type -> nbsandbox.v1.PauseScheduleRequest
-	79,  // 195: nbsandbox.v1.ScheduleService.ResumeSchedule:input_type -> nbsandbox.v1.ResumeScheduleRequest
-	80,  // 196: nbsandbox.v1.ScheduleService.FireSchedule:input_type -> nbsandbox.v1.FireScheduleRequest
-	81,  // 197: nbsandbox.v1.ScheduleService.ListScheduleFires:input_type -> nbsandbox.v1.ListScheduleFiresRequest
-	99,  // 198: nbsandbox.v1.RunService.GetRuntime:input_type -> nbsandbox.v1.GetRuntimeRequest
-	109, // 199: nbsandbox.v1.RunService.GetCompletions:input_type -> nbsandbox.v1.GetCompletionsRequest
-	100, // 200: nbsandbox.v1.RunService.ListWorkers:input_type -> nbsandbox.v1.ListWorkersRequest
-	112, // 201: nbsandbox.v1.RunService.CreateRun:input_type -> nbsandbox.v1.CreateRunRequest
-	113, // 202: nbsandbox.v1.RunService.ListRuns:input_type -> nbsandbox.v1.ListRunsRequest
-	115, // 203: nbsandbox.v1.RunService.GetRun:input_type -> nbsandbox.v1.GetRunRequest
-	116, // 204: nbsandbox.v1.RunService.CancelRun:input_type -> nbsandbox.v1.CancelRunRequest
-	117, // 205: nbsandbox.v1.RunService.GetRunResult:input_type -> nbsandbox.v1.GetRunResultRequest
-	118, // 206: nbsandbox.v1.RunService.DeleteRun:input_type -> nbsandbox.v1.DeleteRunRequest
-	120, // 207: nbsandbox.v1.RunService.GetRunNotebook:input_type -> nbsandbox.v1.GetRunFileRequest
-	120, // 208: nbsandbox.v1.RunService.GetRunHTML:input_type -> nbsandbox.v1.GetRunFileRequest
-	120, // 209: nbsandbox.v1.RunService.GetRunLog:input_type -> nbsandbox.v1.GetRunFileRequest
-	115, // 210: nbsandbox.v1.RunService.GetRunUsage:input_type -> nbsandbox.v1.GetRunRequest
-	121, // 211: nbsandbox.v1.RunService.ListArtifacts:input_type -> nbsandbox.v1.ListArtifactsRequest
-	123, // 212: nbsandbox.v1.RunService.GetArtifact:input_type -> nbsandbox.v1.GetArtifactRequest
-	124, // 213: nbsandbox.v1.RunService.PromoteArtifact:input_type -> nbsandbox.v1.PromoteArtifactRequest
-	125, // 214: nbsandbox.v1.RunService.FollowRunLog:input_type -> nbsandbox.v1.FollowRunLogRequest
-	131, // 215: nbsandbox.v1.RunService.FollowRunResult:input_type -> nbsandbox.v1.FollowRunResultRequest
-	129, // 216: nbsandbox.v1.RunService.FollowRunEvents:input_type -> nbsandbox.v1.FollowRunEventsRequest
-	130, // 217: nbsandbox.v1.RunService.FollowSpaceEvents:input_type -> nbsandbox.v1.FollowSpaceEventsRequest
-	138, // 218: nbsandbox.v1.SessionService.OpenSession:input_type -> nbsandbox.v1.OpenSessionRequest
-	140, // 219: nbsandbox.v1.SessionService.ListSessions:input_type -> nbsandbox.v1.ListSessionsRequest
-	142, // 220: nbsandbox.v1.SessionService.GetSession:input_type -> nbsandbox.v1.GetSessionRequest
-	142, // 221: nbsandbox.v1.SessionService.GetSessionUsage:input_type -> nbsandbox.v1.GetSessionRequest
-	142, // 222: nbsandbox.v1.SessionService.EndSession:input_type -> nbsandbox.v1.GetSessionRequest
-	142, // 223: nbsandbox.v1.SessionService.InterruptSession:input_type -> nbsandbox.v1.GetSessionRequest
-	139, // 224: nbsandbox.v1.SessionService.ReplaceSessionCredential:input_type -> nbsandbox.v1.ReplaceSessionCredentialRequest
-	142, // 225: nbsandbox.v1.SessionService.RestartSession:input_type -> nbsandbox.v1.GetSessionRequest
-	142, // 226: nbsandbox.v1.SessionService.SyncSession:input_type -> nbsandbox.v1.GetSessionRequest
-	146, // 227: nbsandbox.v1.SessionService.SessionChannel:input_type -> nbsandbox.v1.SessionChannelRequest
-	151, // 228: nbsandbox.v1.ConnectionService.CreateConnection:input_type -> nbsandbox.v1.CreateConnectionRequest
-	155, // 229: nbsandbox.v1.ConnectionService.ListConnections:input_type -> nbsandbox.v1.ListConnectionsRequest
-	156, // 230: nbsandbox.v1.ConnectionService.ListDefinedConnections:input_type -> nbsandbox.v1.ListDefinedConnectionsRequest
-	160, // 231: nbsandbox.v1.ConnectionService.GetConnection:input_type -> nbsandbox.v1.GetConnectionRequest
-	161, // 232: nbsandbox.v1.ConnectionService.UpdateConnection:input_type -> nbsandbox.v1.UpdateConnectionRequest
-	160, // 233: nbsandbox.v1.ConnectionService.DeleteConnection:input_type -> nbsandbox.v1.GetConnectionRequest
-	165, // 234: nbsandbox.v1.ConnectionService.GetSpaceConnections:input_type -> nbsandbox.v1.GetSpaceConnectionsRequest
-	167, // 235: nbsandbox.v1.ConnectionService.SetSpaceConnections:input_type -> nbsandbox.v1.SetSpaceConnectionsRequest
-	172, // 236: nbsandbox.v1.ConnectionService.GetSpaceNames:input_type -> nbsandbox.v1.GetSpaceNamesRequest
-	173, // 237: nbsandbox.v1.ConnectionService.SetSpaceNames:input_type -> nbsandbox.v1.SetSpaceNamesRequest
-	0,   // 238: nbsandbox.v1.SpaceService.CreateSpace:output_type -> nbsandbox.v1.Space
-	12,  // 239: nbsandbox.v1.SpaceService.ListSpaces:output_type -> nbsandbox.v1.ListSpacesResponse
-	0,   // 240: nbsandbox.v1.SpaceService.GetSpace:output_type -> nbsandbox.v1.Space
-	0,   // 241: nbsandbox.v1.SpaceService.UpdateSpace:output_type -> nbsandbox.v1.Space
-	16,  // 242: nbsandbox.v1.SpaceService.DeleteSpace:output_type -> nbsandbox.v1.DeleteSpaceResponse
-	3,   // 243: nbsandbox.v1.SpaceService.ListMembers:output_type -> nbsandbox.v1.ListMembersResponse
-	1,   // 244: nbsandbox.v1.SpaceService.PutMember:output_type -> nbsandbox.v1.Member
-	6,   // 245: nbsandbox.v1.SpaceService.DeleteMember:output_type -> nbsandbox.v1.DeleteMemberResponse
-	0,   // 246: nbsandbox.v1.SpaceService.TransferSpace:output_type -> nbsandbox.v1.Space
-	20,  // 247: nbsandbox.v1.SpaceService.UploadFiles:output_type -> nbsandbox.v1.UploadFilesResponse
-	22,  // 248: nbsandbox.v1.SpaceService.ListFiles:output_type -> nbsandbox.v1.ListFilesResponse
-	24,  // 249: nbsandbox.v1.SpaceService.GetFile:output_type -> nbsandbox.v1.FileChunk
-	27,  // 250: nbsandbox.v1.SpaceService.PutFile:output_type -> nbsandbox.v1.PutFileResponse
-	17,  // 251: nbsandbox.v1.SpaceService.MoveFile:output_type -> nbsandbox.v1.File
-	30,  // 252: nbsandbox.v1.SpaceService.DeleteFile:output_type -> nbsandbox.v1.DeleteFileResponse
-	17,  // 253: nbsandbox.v1.SpaceService.CreateFolder:output_type -> nbsandbox.v1.File
-	40,  // 254: nbsandbox.v1.SpaceService.GetSpacePackages:output_type -> nbsandbox.v1.SpacePackages
-	40,  // 255: nbsandbox.v1.SpaceService.BuildSpacePackages:output_type -> nbsandbox.v1.SpacePackages
-	34,  // 256: nbsandbox.v1.AdminService.AdminListSpaces:output_type -> nbsandbox.v1.AdminListSpacesResponse
-	32,  // 257: nbsandbox.v1.AdminService.AdminUpdateSpace:output_type -> nbsandbox.v1.AdminSpace
-	37,  // 258: nbsandbox.v1.AdminService.AdminDeleteSpace:output_type -> nbsandbox.v1.AdminDeleteSpaceResponse
-	44,  // 259: nbsandbox.v1.AdminService.AdminListRuns:output_type -> nbsandbox.v1.AdminListRunsResponse
-	42,  // 260: nbsandbox.v1.AdminService.AdminCancelRun:output_type -> nbsandbox.v1.AdminRun
-	47,  // 261: nbsandbox.v1.AdminService.AdminGetDrain:output_type -> nbsandbox.v1.DrainState
-	47,  // 262: nbsandbox.v1.AdminService.AdminSetDrain:output_type -> nbsandbox.v1.DrainState
-	52,  // 263: nbsandbox.v1.AdminService.AdminListAudit:output_type -> nbsandbox.v1.AdminListAuditResponse
-	141, // 264: nbsandbox.v1.AdminService.AdminListSessions:output_type -> nbsandbox.v1.ListSessionsResponse
-	135, // 265: nbsandbox.v1.AdminService.AdminEndSession:output_type -> nbsandbox.v1.Session
-	68,  // 266: nbsandbox.v1.AdminService.AdminPauseSchedule:output_type -> nbsandbox.v1.Schedule
-	59,  // 267: nbsandbox.v1.FunctionService.ListFunctions:output_type -> nbsandbox.v1.ListFunctionsResponse
-	53,  // 268: nbsandbox.v1.FunctionService.GetFunction:output_type -> nbsandbox.v1.Function
-	62,  // 269: nbsandbox.v1.FunctionService.DeleteFunction:output_type -> nbsandbox.v1.DeleteFunctionResponse
-	54,  // 270: nbsandbox.v1.FunctionService.PublishFunction:output_type -> nbsandbox.v1.FunctionVersion
-	54,  // 271: nbsandbox.v1.FunctionService.GetFunctionVersion:output_type -> nbsandbox.v1.FunctionVersion
-	56,  // 272: nbsandbox.v1.FunctionService.GetFunctionContract:output_type -> nbsandbox.v1.Contract
-	94,  // 273: nbsandbox.v1.FunctionService.InvokeFunction:output_type -> nbsandbox.v1.RunOrResult
-	132, // 274: nbsandbox.v1.FunctionService.InvokeFunctionStream:output_type -> nbsandbox.v1.ResultEvent
-	72,  // 275: nbsandbox.v1.ScheduleService.ListSchedules:output_type -> nbsandbox.v1.ListSchedulesResponse
-	68,  // 276: nbsandbox.v1.ScheduleService.CreateSchedule:output_type -> nbsandbox.v1.Schedule
-	68,  // 277: nbsandbox.v1.ScheduleService.GetSchedule:output_type -> nbsandbox.v1.Schedule
-	68,  // 278: nbsandbox.v1.ScheduleService.UpdateSchedule:output_type -> nbsandbox.v1.Schedule
-	77,  // 279: nbsandbox.v1.ScheduleService.DeleteSchedule:output_type -> nbsandbox.v1.DeleteScheduleResponse
-	68,  // 280: nbsandbox.v1.ScheduleService.PauseSchedule:output_type -> nbsandbox.v1.Schedule
-	68,  // 281: nbsandbox.v1.ScheduleService.ResumeSchedule:output_type -> nbsandbox.v1.Schedule
-	70,  // 282: nbsandbox.v1.ScheduleService.FireSchedule:output_type -> nbsandbox.v1.ScheduleFire
-	82,  // 283: nbsandbox.v1.ScheduleService.ListScheduleFires:output_type -> nbsandbox.v1.ListScheduleFiresResponse
-	95,  // 284: nbsandbox.v1.RunService.GetRuntime:output_type -> nbsandbox.v1.Runtime
-	110, // 285: nbsandbox.v1.RunService.GetCompletions:output_type -> nbsandbox.v1.Completions
-	101, // 286: nbsandbox.v1.RunService.ListWorkers:output_type -> nbsandbox.v1.ListWorkersResponse
-	83,  // 287: nbsandbox.v1.RunService.CreateRun:output_type -> nbsandbox.v1.Run
-	114, // 288: nbsandbox.v1.RunService.ListRuns:output_type -> nbsandbox.v1.ListRunsResponse
-	83,  // 289: nbsandbox.v1.RunService.GetRun:output_type -> nbsandbox.v1.Run
-	83,  // 290: nbsandbox.v1.RunService.CancelRun:output_type -> nbsandbox.v1.Run
-	94,  // 291: nbsandbox.v1.RunService.GetRunResult:output_type -> nbsandbox.v1.RunOrResult
-	119, // 292: nbsandbox.v1.RunService.DeleteRun:output_type -> nbsandbox.v1.DeleteRunResponse
-	24,  // 293: nbsandbox.v1.RunService.GetRunNotebook:output_type -> nbsandbox.v1.FileChunk
-	24,  // 294: nbsandbox.v1.RunService.GetRunHTML:output_type -> nbsandbox.v1.FileChunk
-	24,  // 295: nbsandbox.v1.RunService.GetRunLog:output_type -> nbsandbox.v1.FileChunk
-	104, // 296: nbsandbox.v1.RunService.GetRunUsage:output_type -> nbsandbox.v1.RunSamples
-	122, // 297: nbsandbox.v1.RunService.ListArtifacts:output_type -> nbsandbox.v1.ListArtifactsResponse
-	24,  // 298: nbsandbox.v1.RunService.GetArtifact:output_type -> nbsandbox.v1.FileChunk
-	17,  // 299: nbsandbox.v1.RunService.PromoteArtifact:output_type -> nbsandbox.v1.File
-	126, // 300: nbsandbox.v1.RunService.FollowRunLog:output_type -> nbsandbox.v1.LogEvent
-	132, // 301: nbsandbox.v1.RunService.FollowRunResult:output_type -> nbsandbox.v1.ResultEvent
-	134, // 302: nbsandbox.v1.RunService.FollowRunEvents:output_type -> nbsandbox.v1.RunEvent
-	134, // 303: nbsandbox.v1.RunService.FollowSpaceEvents:output_type -> nbsandbox.v1.RunEvent
-	135, // 304: nbsandbox.v1.SessionService.OpenSession:output_type -> nbsandbox.v1.Session
-	141, // 305: nbsandbox.v1.SessionService.ListSessions:output_type -> nbsandbox.v1.ListSessionsResponse
-	135, // 306: nbsandbox.v1.SessionService.GetSession:output_type -> nbsandbox.v1.Session
-	137, // 307: nbsandbox.v1.SessionService.GetSessionUsage:output_type -> nbsandbox.v1.SessionUsage
-	135, // 308: nbsandbox.v1.SessionService.EndSession:output_type -> nbsandbox.v1.Session
-	143, // 309: nbsandbox.v1.SessionService.InterruptSession:output_type -> nbsandbox.v1.SessionActionResponse
-	143, // 310: nbsandbox.v1.SessionService.ReplaceSessionCredential:output_type -> nbsandbox.v1.SessionActionResponse
-	143, // 311: nbsandbox.v1.SessionService.RestartSession:output_type -> nbsandbox.v1.SessionActionResponse
-	145, // 312: nbsandbox.v1.SessionService.SyncSession:output_type -> nbsandbox.v1.SyncSessionResponse
-	147, // 313: nbsandbox.v1.SessionService.SessionChannel:output_type -> nbsandbox.v1.SessionMessage
-	154, // 314: nbsandbox.v1.ConnectionService.CreateConnection:output_type -> nbsandbox.v1.Connection
-	159, // 315: nbsandbox.v1.ConnectionService.ListConnections:output_type -> nbsandbox.v1.ListConnectionsResponse
-	157, // 316: nbsandbox.v1.ConnectionService.ListDefinedConnections:output_type -> nbsandbox.v1.ListDefinedConnectionsResponse
-	154, // 317: nbsandbox.v1.ConnectionService.GetConnection:output_type -> nbsandbox.v1.Connection
-	154, // 318: nbsandbox.v1.ConnectionService.UpdateConnection:output_type -> nbsandbox.v1.Connection
-	164, // 319: nbsandbox.v1.ConnectionService.DeleteConnection:output_type -> nbsandbox.v1.DeleteConnectionResponse
-	170, // 320: nbsandbox.v1.ConnectionService.GetSpaceConnections:output_type -> nbsandbox.v1.SpaceConnections
-	170, // 321: nbsandbox.v1.ConnectionService.SetSpaceConnections:output_type -> nbsandbox.v1.SpaceConnections
-	174, // 322: nbsandbox.v1.ConnectionService.GetSpaceNames:output_type -> nbsandbox.v1.SpaceNames
-	174, // 323: nbsandbox.v1.ConnectionService.SetSpaceNames:output_type -> nbsandbox.v1.SpaceNames
-	238, // [238:324] is the sub-list for method output_type
-	152, // [152:238] is the sub-list for method input_type
-	152, // [152:152] is the sub-list for extension type_name
-	152, // [152:152] is the sub-list for extension extendee
-	0,   // [0:152] is the sub-list for field type_name
+	99,  // 83: nbsandbox.v1.Runtime.image:type_name -> nbsandbox.v1.RuntimeImage
+	182, // 84: nbsandbox.v1.Runtime.packages:type_name -> nbsandbox.v1.Runtime.PackagesEntry
+	100, // 85: nbsandbox.v1.Runtime.limits:type_name -> nbsandbox.v1.RuntimeLimits
+	101, // 86: nbsandbox.v1.Runtime.docker:type_name -> nbsandbox.v1.RuntimeDocker
+	114, // 87: nbsandbox.v1.Runtime.completions:type_name -> nbsandbox.v1.RuntimeCompletions
+	98,  // 88: nbsandbox.v1.ListImagesResponse.items:type_name -> nbsandbox.v1.CatalogImage
+	105, // 89: nbsandbox.v1.ListWorkersResponse.items:type_name -> nbsandbox.v1.Worker
+	194, // 90: nbsandbox.v1.Worker.started_at:type_name -> google.protobuf.Timestamp
+	194, // 91: nbsandbox.v1.Worker.seen_at:type_name -> google.protobuf.Timestamp
+	106, // 92: nbsandbox.v1.Worker.run_limits:type_name -> nbsandbox.v1.WorkerRunLimits
+	111, // 93: nbsandbox.v1.Worker.runs:type_name -> nbsandbox.v1.WorkerSlots
+	111, // 94: nbsandbox.v1.Worker.sessions:type_name -> nbsandbox.v1.WorkerSlots
+	110, // 95: nbsandbox.v1.Worker.usage:type_name -> nbsandbox.v1.WorkerUsage
+	108, // 96: nbsandbox.v1.RunSamples.limits:type_name -> nbsandbox.v1.RunUsageLimits
+	109, // 97: nbsandbox.v1.RunSamples.samples:type_name -> nbsandbox.v1.RunUsageSample
+	194, // 98: nbsandbox.v1.RunUsageSample.at:type_name -> google.protobuf.Timestamp
+	194, // 99: nbsandbox.v1.WorkerUsage.sampled_at:type_name -> google.protobuf.Timestamp
+	195, // 100: nbsandbox.v1.CreateRunRequest.parameters:type_name -> google.protobuf.Value
+	183, // 101: nbsandbox.v1.CreateRunRequest.connection_credentials:type_name -> nbsandbox.v1.CreateRunRequest.ConnectionCredentialsEntry
+	194, // 102: nbsandbox.v1.ListRunsRequest.created_after:type_name -> google.protobuf.Timestamp
+	194, // 103: nbsandbox.v1.ListRunsRequest.created_before:type_name -> google.protobuf.Timestamp
+	83,  // 104: nbsandbox.v1.ListRunsResponse.items:type_name -> nbsandbox.v1.Run
+	17,  // 105: nbsandbox.v1.ListArtifactsResponse.items:type_name -> nbsandbox.v1.File
+	130, // 106: nbsandbox.v1.LogEvent.line:type_name -> nbsandbox.v1.LogLine
+	131, // 107: nbsandbox.v1.LogEvent.end:type_name -> nbsandbox.v1.LogEnd
+	136, // 108: nbsandbox.v1.ResultEvent.item:type_name -> nbsandbox.v1.ResultItem
+	137, // 109: nbsandbox.v1.ResultEvent.progress:type_name -> nbsandbox.v1.RunEvent
+	92,  // 110: nbsandbox.v1.ResultEvent.result:type_name -> nbsandbox.v1.Result
+	195, // 111: nbsandbox.v1.ResultItem.item:type_name -> google.protobuf.Value
+	92,  // 112: nbsandbox.v1.RunEvent.result:type_name -> nbsandbox.v1.Result
+	194, // 113: nbsandbox.v1.Session.created_at:type_name -> google.protobuf.Timestamp
+	194, // 114: nbsandbox.v1.Session.ended_at:type_name -> google.protobuf.Timestamp
+	139, // 115: nbsandbox.v1.Session.usage:type_name -> nbsandbox.v1.SessionUsageSummary
+	109, // 116: nbsandbox.v1.SessionUsage.samples:type_name -> nbsandbox.v1.RunUsageSample
+	184, // 117: nbsandbox.v1.OpenSessionRequest.connection_credentials:type_name -> nbsandbox.v1.OpenSessionRequest.ConnectionCredentialsEntry
+	67,  // 118: nbsandbox.v1.ReplaceSessionCredentialRequest.credential:type_name -> nbsandbox.v1.ConnectionCredential
+	138, // 119: nbsandbox.v1.ListSessionsResponse.items:type_name -> nbsandbox.v1.Session
+	147, // 120: nbsandbox.v1.SyncSessionResponse.conflicts:type_name -> nbsandbox.v1.SyncConflict
+	196, // 121: nbsandbox.v1.CreateConnectionRequest.settings:type_name -> google.protobuf.Struct
+	153, // 122: nbsandbox.v1.CreateConnectionRequest.secret:type_name -> nbsandbox.v1.ConnectionSecretInput
+	196, // 123: nbsandbox.v1.Connection.settings:type_name -> google.protobuf.Struct
+	155, // 124: nbsandbox.v1.Connection.secret:type_name -> nbsandbox.v1.ConnectionSecret
+	194, // 125: nbsandbox.v1.Connection.created_at:type_name -> google.protobuf.Timestamp
+	194, // 126: nbsandbox.v1.Connection.updated_at:type_name -> google.protobuf.Timestamp
+	156, // 127: nbsandbox.v1.Connection.used_by:type_name -> nbsandbox.v1.ConnectionUse
+	161, // 128: nbsandbox.v1.ListDefinedConnectionsResponse.items:type_name -> nbsandbox.v1.DefinedConnection
+	157, // 129: nbsandbox.v1.ListConnectionsResponse.items:type_name -> nbsandbox.v1.Connection
+	196, // 130: nbsandbox.v1.UpdateConnectionRequest.settings:type_name -> google.protobuf.Struct
+	153, // 131: nbsandbox.v1.UpdateConnectionRequest.secret:type_name -> nbsandbox.v1.ConnectionSecretInput
+	165, // 132: nbsandbox.v1.UpdateConnectionRequest.write_tables:type_name -> nbsandbox.v1.WriteTables
+	165, // 133: nbsandbox.v1.UpdateConnectionRequest.upsert_tables:type_name -> nbsandbox.v1.WriteTables
+	166, // 134: nbsandbox.v1.UpdateConnectionRequest.create_schemas:type_name -> nbsandbox.v1.CreateSchemas
+	185, // 135: nbsandbox.v1.EnvironmentBindings.names:type_name -> nbsandbox.v1.EnvironmentBindings.NamesEntry
+	186, // 136: nbsandbox.v1.SetSpaceConnectionsRequest.environments:type_name -> nbsandbox.v1.SetSpaceConnectionsRequest.EnvironmentsEntry
+	187, // 137: nbsandbox.v1.BoundEnvironment.names:type_name -> nbsandbox.v1.BoundEnvironment.NamesEntry
+	188, // 138: nbsandbox.v1.SpaceConnections.environments:type_name -> nbsandbox.v1.SpaceConnections.EnvironmentsEntry
+	189, // 139: nbsandbox.v1.SpaceConnections.missing:type_name -> nbsandbox.v1.SpaceConnections.MissingEntry
+	190, // 140: nbsandbox.v1.SetSpaceNamesRequest.names:type_name -> nbsandbox.v1.SetSpaceNamesRequest.NamesEntry
+	191, // 141: nbsandbox.v1.SpaceNames.names:type_name -> nbsandbox.v1.SpaceNames.NamesEntry
+	192, // 142: nbsandbox.v1.SpaceNames.bound:type_name -> nbsandbox.v1.SpaceNames.BoundEntry
+	193, // 143: nbsandbox.v1.MemberBound.environments:type_name -> nbsandbox.v1.MemberBound.EnvironmentsEntry
+	67,  // 144: nbsandbox.v1.InvokeFunctionRequest.ConnectionCredentialsEntry.value:type_name -> nbsandbox.v1.ConnectionCredential
+	67,  // 145: nbsandbox.v1.CreateRunRequest.ConnectionCredentialsEntry.value:type_name -> nbsandbox.v1.ConnectionCredential
+	67,  // 146: nbsandbox.v1.OpenSessionRequest.ConnectionCredentialsEntry.value:type_name -> nbsandbox.v1.ConnectionCredential
+	169, // 147: nbsandbox.v1.SetSpaceConnectionsRequest.EnvironmentsEntry.value:type_name -> nbsandbox.v1.EnvironmentBindings
+	171, // 148: nbsandbox.v1.BoundEnvironment.NamesEntry.value:type_name -> nbsandbox.v1.BoundConnection
+	172, // 149: nbsandbox.v1.SpaceConnections.EnvironmentsEntry.value:type_name -> nbsandbox.v1.BoundEnvironment
+	174, // 150: nbsandbox.v1.SpaceConnections.MissingEntry.value:type_name -> nbsandbox.v1.NameList
+	178, // 151: nbsandbox.v1.SpaceNames.BoundEntry.value:type_name -> nbsandbox.v1.MemberBound
+	174, // 152: nbsandbox.v1.MemberBound.EnvironmentsEntry.value:type_name -> nbsandbox.v1.NameList
+	9,   // 153: nbsandbox.v1.SpaceService.CreateSpace:input_type -> nbsandbox.v1.CreateSpaceRequest
+	11,  // 154: nbsandbox.v1.SpaceService.ListSpaces:input_type -> nbsandbox.v1.ListSpacesRequest
+	13,  // 155: nbsandbox.v1.SpaceService.GetSpace:input_type -> nbsandbox.v1.GetSpaceRequest
+	14,  // 156: nbsandbox.v1.SpaceService.UpdateSpace:input_type -> nbsandbox.v1.UpdateSpaceRequest
+	15,  // 157: nbsandbox.v1.SpaceService.DeleteSpace:input_type -> nbsandbox.v1.DeleteSpaceRequest
+	2,   // 158: nbsandbox.v1.SpaceService.ListMembers:input_type -> nbsandbox.v1.ListMembersRequest
+	4,   // 159: nbsandbox.v1.SpaceService.PutMember:input_type -> nbsandbox.v1.PutMemberRequest
+	5,   // 160: nbsandbox.v1.SpaceService.DeleteMember:input_type -> nbsandbox.v1.DeleteMemberRequest
+	7,   // 161: nbsandbox.v1.SpaceService.TransferSpace:input_type -> nbsandbox.v1.TransferSpaceRequest
+	18,  // 162: nbsandbox.v1.SpaceService.UploadFiles:input_type -> nbsandbox.v1.UploadFilesRequest
+	21,  // 163: nbsandbox.v1.SpaceService.ListFiles:input_type -> nbsandbox.v1.ListFilesRequest
+	23,  // 164: nbsandbox.v1.SpaceService.GetFile:input_type -> nbsandbox.v1.GetFileRequest
+	25,  // 165: nbsandbox.v1.SpaceService.PutFile:input_type -> nbsandbox.v1.PutFileRequest
+	28,  // 166: nbsandbox.v1.SpaceService.MoveFile:input_type -> nbsandbox.v1.MoveFileRequest
+	29,  // 167: nbsandbox.v1.SpaceService.DeleteFile:input_type -> nbsandbox.v1.DeleteFileRequest
+	31,  // 168: nbsandbox.v1.SpaceService.CreateFolder:input_type -> nbsandbox.v1.CreateFolderRequest
+	38,  // 169: nbsandbox.v1.SpaceService.GetSpacePackages:input_type -> nbsandbox.v1.GetSpacePackagesRequest
+	39,  // 170: nbsandbox.v1.SpaceService.BuildSpacePackages:input_type -> nbsandbox.v1.BuildSpacePackagesRequest
+	33,  // 171: nbsandbox.v1.AdminService.AdminListSpaces:input_type -> nbsandbox.v1.AdminListSpacesRequest
+	35,  // 172: nbsandbox.v1.AdminService.AdminUpdateSpace:input_type -> nbsandbox.v1.AdminUpdateSpaceRequest
+	36,  // 173: nbsandbox.v1.AdminService.AdminDeleteSpace:input_type -> nbsandbox.v1.AdminDeleteSpaceRequest
+	43,  // 174: nbsandbox.v1.AdminService.AdminListRuns:input_type -> nbsandbox.v1.AdminListRunsRequest
+	45,  // 175: nbsandbox.v1.AdminService.AdminCancelRun:input_type -> nbsandbox.v1.AdminCancelRunRequest
+	48,  // 176: nbsandbox.v1.AdminService.AdminGetDrain:input_type -> nbsandbox.v1.AdminGetDrainRequest
+	49,  // 177: nbsandbox.v1.AdminService.AdminSetDrain:input_type -> nbsandbox.v1.AdminSetDrainRequest
+	51,  // 178: nbsandbox.v1.AdminService.AdminListAudit:input_type -> nbsandbox.v1.AdminListAuditRequest
+	151, // 179: nbsandbox.v1.AdminService.AdminListSessions:input_type -> nbsandbox.v1.AdminListSessionsRequest
+	152, // 180: nbsandbox.v1.AdminService.AdminEndSession:input_type -> nbsandbox.v1.AdminEndSessionRequest
+	46,  // 181: nbsandbox.v1.AdminService.AdminPauseSchedule:input_type -> nbsandbox.v1.AdminPauseScheduleRequest
+	58,  // 182: nbsandbox.v1.FunctionService.ListFunctions:input_type -> nbsandbox.v1.ListFunctionsRequest
+	60,  // 183: nbsandbox.v1.FunctionService.GetFunction:input_type -> nbsandbox.v1.GetFunctionRequest
+	61,  // 184: nbsandbox.v1.FunctionService.DeleteFunction:input_type -> nbsandbox.v1.DeleteFunctionRequest
+	63,  // 185: nbsandbox.v1.FunctionService.PublishFunction:input_type -> nbsandbox.v1.PublishFunctionRequest
+	64,  // 186: nbsandbox.v1.FunctionService.GetFunctionVersion:input_type -> nbsandbox.v1.GetFunctionVersionRequest
+	65,  // 187: nbsandbox.v1.FunctionService.GetFunctionContract:input_type -> nbsandbox.v1.GetFunctionContractRequest
+	66,  // 188: nbsandbox.v1.FunctionService.InvokeFunction:input_type -> nbsandbox.v1.InvokeFunctionRequest
+	66,  // 189: nbsandbox.v1.FunctionService.InvokeFunctionStream:input_type -> nbsandbox.v1.InvokeFunctionRequest
+	71,  // 190: nbsandbox.v1.ScheduleService.ListSchedules:input_type -> nbsandbox.v1.ListSchedulesRequest
+	73,  // 191: nbsandbox.v1.ScheduleService.CreateSchedule:input_type -> nbsandbox.v1.CreateScheduleRequest
+	74,  // 192: nbsandbox.v1.ScheduleService.GetSchedule:input_type -> nbsandbox.v1.GetScheduleRequest
+	75,  // 193: nbsandbox.v1.ScheduleService.UpdateSchedule:input_type -> nbsandbox.v1.UpdateScheduleRequest
+	76,  // 194: nbsandbox.v1.ScheduleService.DeleteSchedule:input_type -> nbsandbox.v1.DeleteScheduleRequest
+	78,  // 195: nbsandbox.v1.ScheduleService.PauseSchedule:input_type -> nbsandbox.v1.PauseScheduleRequest
+	79,  // 196: nbsandbox.v1.ScheduleService.ResumeSchedule:input_type -> nbsandbox.v1.ResumeScheduleRequest
+	80,  // 197: nbsandbox.v1.ScheduleService.FireSchedule:input_type -> nbsandbox.v1.FireScheduleRequest
+	81,  // 198: nbsandbox.v1.ScheduleService.ListScheduleFires:input_type -> nbsandbox.v1.ListScheduleFiresRequest
+	102, // 199: nbsandbox.v1.RunService.GetRuntime:input_type -> nbsandbox.v1.GetRuntimeRequest
+	96,  // 200: nbsandbox.v1.RunService.ListImages:input_type -> nbsandbox.v1.ListImagesRequest
+	112, // 201: nbsandbox.v1.RunService.GetCompletions:input_type -> nbsandbox.v1.GetCompletionsRequest
+	103, // 202: nbsandbox.v1.RunService.ListWorkers:input_type -> nbsandbox.v1.ListWorkersRequest
+	115, // 203: nbsandbox.v1.RunService.CreateRun:input_type -> nbsandbox.v1.CreateRunRequest
+	116, // 204: nbsandbox.v1.RunService.ListRuns:input_type -> nbsandbox.v1.ListRunsRequest
+	118, // 205: nbsandbox.v1.RunService.GetRun:input_type -> nbsandbox.v1.GetRunRequest
+	119, // 206: nbsandbox.v1.RunService.CancelRun:input_type -> nbsandbox.v1.CancelRunRequest
+	120, // 207: nbsandbox.v1.RunService.GetRunResult:input_type -> nbsandbox.v1.GetRunResultRequest
+	121, // 208: nbsandbox.v1.RunService.DeleteRun:input_type -> nbsandbox.v1.DeleteRunRequest
+	123, // 209: nbsandbox.v1.RunService.GetRunNotebook:input_type -> nbsandbox.v1.GetRunFileRequest
+	123, // 210: nbsandbox.v1.RunService.GetRunHTML:input_type -> nbsandbox.v1.GetRunFileRequest
+	123, // 211: nbsandbox.v1.RunService.GetRunLog:input_type -> nbsandbox.v1.GetRunFileRequest
+	118, // 212: nbsandbox.v1.RunService.GetRunUsage:input_type -> nbsandbox.v1.GetRunRequest
+	124, // 213: nbsandbox.v1.RunService.ListArtifacts:input_type -> nbsandbox.v1.ListArtifactsRequest
+	126, // 214: nbsandbox.v1.RunService.GetArtifact:input_type -> nbsandbox.v1.GetArtifactRequest
+	127, // 215: nbsandbox.v1.RunService.PromoteArtifact:input_type -> nbsandbox.v1.PromoteArtifactRequest
+	128, // 216: nbsandbox.v1.RunService.FollowRunLog:input_type -> nbsandbox.v1.FollowRunLogRequest
+	134, // 217: nbsandbox.v1.RunService.FollowRunResult:input_type -> nbsandbox.v1.FollowRunResultRequest
+	132, // 218: nbsandbox.v1.RunService.FollowRunEvents:input_type -> nbsandbox.v1.FollowRunEventsRequest
+	133, // 219: nbsandbox.v1.RunService.FollowSpaceEvents:input_type -> nbsandbox.v1.FollowSpaceEventsRequest
+	141, // 220: nbsandbox.v1.SessionService.OpenSession:input_type -> nbsandbox.v1.OpenSessionRequest
+	143, // 221: nbsandbox.v1.SessionService.ListSessions:input_type -> nbsandbox.v1.ListSessionsRequest
+	145, // 222: nbsandbox.v1.SessionService.GetSession:input_type -> nbsandbox.v1.GetSessionRequest
+	145, // 223: nbsandbox.v1.SessionService.GetSessionUsage:input_type -> nbsandbox.v1.GetSessionRequest
+	145, // 224: nbsandbox.v1.SessionService.EndSession:input_type -> nbsandbox.v1.GetSessionRequest
+	145, // 225: nbsandbox.v1.SessionService.InterruptSession:input_type -> nbsandbox.v1.GetSessionRequest
+	142, // 226: nbsandbox.v1.SessionService.ReplaceSessionCredential:input_type -> nbsandbox.v1.ReplaceSessionCredentialRequest
+	145, // 227: nbsandbox.v1.SessionService.RestartSession:input_type -> nbsandbox.v1.GetSessionRequest
+	145, // 228: nbsandbox.v1.SessionService.SyncSession:input_type -> nbsandbox.v1.GetSessionRequest
+	149, // 229: nbsandbox.v1.SessionService.SessionChannel:input_type -> nbsandbox.v1.SessionChannelRequest
+	154, // 230: nbsandbox.v1.ConnectionService.CreateConnection:input_type -> nbsandbox.v1.CreateConnectionRequest
+	158, // 231: nbsandbox.v1.ConnectionService.ListConnections:input_type -> nbsandbox.v1.ListConnectionsRequest
+	159, // 232: nbsandbox.v1.ConnectionService.ListDefinedConnections:input_type -> nbsandbox.v1.ListDefinedConnectionsRequest
+	163, // 233: nbsandbox.v1.ConnectionService.GetConnection:input_type -> nbsandbox.v1.GetConnectionRequest
+	164, // 234: nbsandbox.v1.ConnectionService.UpdateConnection:input_type -> nbsandbox.v1.UpdateConnectionRequest
+	163, // 235: nbsandbox.v1.ConnectionService.DeleteConnection:input_type -> nbsandbox.v1.GetConnectionRequest
+	168, // 236: nbsandbox.v1.ConnectionService.GetSpaceConnections:input_type -> nbsandbox.v1.GetSpaceConnectionsRequest
+	170, // 237: nbsandbox.v1.ConnectionService.SetSpaceConnections:input_type -> nbsandbox.v1.SetSpaceConnectionsRequest
+	175, // 238: nbsandbox.v1.ConnectionService.GetSpaceNames:input_type -> nbsandbox.v1.GetSpaceNamesRequest
+	176, // 239: nbsandbox.v1.ConnectionService.SetSpaceNames:input_type -> nbsandbox.v1.SetSpaceNamesRequest
+	0,   // 240: nbsandbox.v1.SpaceService.CreateSpace:output_type -> nbsandbox.v1.Space
+	12,  // 241: nbsandbox.v1.SpaceService.ListSpaces:output_type -> nbsandbox.v1.ListSpacesResponse
+	0,   // 242: nbsandbox.v1.SpaceService.GetSpace:output_type -> nbsandbox.v1.Space
+	0,   // 243: nbsandbox.v1.SpaceService.UpdateSpace:output_type -> nbsandbox.v1.Space
+	16,  // 244: nbsandbox.v1.SpaceService.DeleteSpace:output_type -> nbsandbox.v1.DeleteSpaceResponse
+	3,   // 245: nbsandbox.v1.SpaceService.ListMembers:output_type -> nbsandbox.v1.ListMembersResponse
+	1,   // 246: nbsandbox.v1.SpaceService.PutMember:output_type -> nbsandbox.v1.Member
+	6,   // 247: nbsandbox.v1.SpaceService.DeleteMember:output_type -> nbsandbox.v1.DeleteMemberResponse
+	0,   // 248: nbsandbox.v1.SpaceService.TransferSpace:output_type -> nbsandbox.v1.Space
+	20,  // 249: nbsandbox.v1.SpaceService.UploadFiles:output_type -> nbsandbox.v1.UploadFilesResponse
+	22,  // 250: nbsandbox.v1.SpaceService.ListFiles:output_type -> nbsandbox.v1.ListFilesResponse
+	24,  // 251: nbsandbox.v1.SpaceService.GetFile:output_type -> nbsandbox.v1.FileChunk
+	27,  // 252: nbsandbox.v1.SpaceService.PutFile:output_type -> nbsandbox.v1.PutFileResponse
+	17,  // 253: nbsandbox.v1.SpaceService.MoveFile:output_type -> nbsandbox.v1.File
+	30,  // 254: nbsandbox.v1.SpaceService.DeleteFile:output_type -> nbsandbox.v1.DeleteFileResponse
+	17,  // 255: nbsandbox.v1.SpaceService.CreateFolder:output_type -> nbsandbox.v1.File
+	40,  // 256: nbsandbox.v1.SpaceService.GetSpacePackages:output_type -> nbsandbox.v1.SpacePackages
+	40,  // 257: nbsandbox.v1.SpaceService.BuildSpacePackages:output_type -> nbsandbox.v1.SpacePackages
+	34,  // 258: nbsandbox.v1.AdminService.AdminListSpaces:output_type -> nbsandbox.v1.AdminListSpacesResponse
+	32,  // 259: nbsandbox.v1.AdminService.AdminUpdateSpace:output_type -> nbsandbox.v1.AdminSpace
+	37,  // 260: nbsandbox.v1.AdminService.AdminDeleteSpace:output_type -> nbsandbox.v1.AdminDeleteSpaceResponse
+	44,  // 261: nbsandbox.v1.AdminService.AdminListRuns:output_type -> nbsandbox.v1.AdminListRunsResponse
+	42,  // 262: nbsandbox.v1.AdminService.AdminCancelRun:output_type -> nbsandbox.v1.AdminRun
+	47,  // 263: nbsandbox.v1.AdminService.AdminGetDrain:output_type -> nbsandbox.v1.DrainState
+	47,  // 264: nbsandbox.v1.AdminService.AdminSetDrain:output_type -> nbsandbox.v1.DrainState
+	52,  // 265: nbsandbox.v1.AdminService.AdminListAudit:output_type -> nbsandbox.v1.AdminListAuditResponse
+	144, // 266: nbsandbox.v1.AdminService.AdminListSessions:output_type -> nbsandbox.v1.ListSessionsResponse
+	138, // 267: nbsandbox.v1.AdminService.AdminEndSession:output_type -> nbsandbox.v1.Session
+	68,  // 268: nbsandbox.v1.AdminService.AdminPauseSchedule:output_type -> nbsandbox.v1.Schedule
+	59,  // 269: nbsandbox.v1.FunctionService.ListFunctions:output_type -> nbsandbox.v1.ListFunctionsResponse
+	53,  // 270: nbsandbox.v1.FunctionService.GetFunction:output_type -> nbsandbox.v1.Function
+	62,  // 271: nbsandbox.v1.FunctionService.DeleteFunction:output_type -> nbsandbox.v1.DeleteFunctionResponse
+	54,  // 272: nbsandbox.v1.FunctionService.PublishFunction:output_type -> nbsandbox.v1.FunctionVersion
+	54,  // 273: nbsandbox.v1.FunctionService.GetFunctionVersion:output_type -> nbsandbox.v1.FunctionVersion
+	56,  // 274: nbsandbox.v1.FunctionService.GetFunctionContract:output_type -> nbsandbox.v1.Contract
+	94,  // 275: nbsandbox.v1.FunctionService.InvokeFunction:output_type -> nbsandbox.v1.RunOrResult
+	135, // 276: nbsandbox.v1.FunctionService.InvokeFunctionStream:output_type -> nbsandbox.v1.ResultEvent
+	72,  // 277: nbsandbox.v1.ScheduleService.ListSchedules:output_type -> nbsandbox.v1.ListSchedulesResponse
+	68,  // 278: nbsandbox.v1.ScheduleService.CreateSchedule:output_type -> nbsandbox.v1.Schedule
+	68,  // 279: nbsandbox.v1.ScheduleService.GetSchedule:output_type -> nbsandbox.v1.Schedule
+	68,  // 280: nbsandbox.v1.ScheduleService.UpdateSchedule:output_type -> nbsandbox.v1.Schedule
+	77,  // 281: nbsandbox.v1.ScheduleService.DeleteSchedule:output_type -> nbsandbox.v1.DeleteScheduleResponse
+	68,  // 282: nbsandbox.v1.ScheduleService.PauseSchedule:output_type -> nbsandbox.v1.Schedule
+	68,  // 283: nbsandbox.v1.ScheduleService.ResumeSchedule:output_type -> nbsandbox.v1.Schedule
+	70,  // 284: nbsandbox.v1.ScheduleService.FireSchedule:output_type -> nbsandbox.v1.ScheduleFire
+	82,  // 285: nbsandbox.v1.ScheduleService.ListScheduleFires:output_type -> nbsandbox.v1.ListScheduleFiresResponse
+	95,  // 286: nbsandbox.v1.RunService.GetRuntime:output_type -> nbsandbox.v1.Runtime
+	97,  // 287: nbsandbox.v1.RunService.ListImages:output_type -> nbsandbox.v1.ListImagesResponse
+	113, // 288: nbsandbox.v1.RunService.GetCompletions:output_type -> nbsandbox.v1.Completions
+	104, // 289: nbsandbox.v1.RunService.ListWorkers:output_type -> nbsandbox.v1.ListWorkersResponse
+	83,  // 290: nbsandbox.v1.RunService.CreateRun:output_type -> nbsandbox.v1.Run
+	117, // 291: nbsandbox.v1.RunService.ListRuns:output_type -> nbsandbox.v1.ListRunsResponse
+	83,  // 292: nbsandbox.v1.RunService.GetRun:output_type -> nbsandbox.v1.Run
+	83,  // 293: nbsandbox.v1.RunService.CancelRun:output_type -> nbsandbox.v1.Run
+	94,  // 294: nbsandbox.v1.RunService.GetRunResult:output_type -> nbsandbox.v1.RunOrResult
+	122, // 295: nbsandbox.v1.RunService.DeleteRun:output_type -> nbsandbox.v1.DeleteRunResponse
+	24,  // 296: nbsandbox.v1.RunService.GetRunNotebook:output_type -> nbsandbox.v1.FileChunk
+	24,  // 297: nbsandbox.v1.RunService.GetRunHTML:output_type -> nbsandbox.v1.FileChunk
+	24,  // 298: nbsandbox.v1.RunService.GetRunLog:output_type -> nbsandbox.v1.FileChunk
+	107, // 299: nbsandbox.v1.RunService.GetRunUsage:output_type -> nbsandbox.v1.RunSamples
+	125, // 300: nbsandbox.v1.RunService.ListArtifacts:output_type -> nbsandbox.v1.ListArtifactsResponse
+	24,  // 301: nbsandbox.v1.RunService.GetArtifact:output_type -> nbsandbox.v1.FileChunk
+	17,  // 302: nbsandbox.v1.RunService.PromoteArtifact:output_type -> nbsandbox.v1.File
+	129, // 303: nbsandbox.v1.RunService.FollowRunLog:output_type -> nbsandbox.v1.LogEvent
+	135, // 304: nbsandbox.v1.RunService.FollowRunResult:output_type -> nbsandbox.v1.ResultEvent
+	137, // 305: nbsandbox.v1.RunService.FollowRunEvents:output_type -> nbsandbox.v1.RunEvent
+	137, // 306: nbsandbox.v1.RunService.FollowSpaceEvents:output_type -> nbsandbox.v1.RunEvent
+	138, // 307: nbsandbox.v1.SessionService.OpenSession:output_type -> nbsandbox.v1.Session
+	144, // 308: nbsandbox.v1.SessionService.ListSessions:output_type -> nbsandbox.v1.ListSessionsResponse
+	138, // 309: nbsandbox.v1.SessionService.GetSession:output_type -> nbsandbox.v1.Session
+	140, // 310: nbsandbox.v1.SessionService.GetSessionUsage:output_type -> nbsandbox.v1.SessionUsage
+	138, // 311: nbsandbox.v1.SessionService.EndSession:output_type -> nbsandbox.v1.Session
+	146, // 312: nbsandbox.v1.SessionService.InterruptSession:output_type -> nbsandbox.v1.SessionActionResponse
+	146, // 313: nbsandbox.v1.SessionService.ReplaceSessionCredential:output_type -> nbsandbox.v1.SessionActionResponse
+	146, // 314: nbsandbox.v1.SessionService.RestartSession:output_type -> nbsandbox.v1.SessionActionResponse
+	148, // 315: nbsandbox.v1.SessionService.SyncSession:output_type -> nbsandbox.v1.SyncSessionResponse
+	150, // 316: nbsandbox.v1.SessionService.SessionChannel:output_type -> nbsandbox.v1.SessionMessage
+	157, // 317: nbsandbox.v1.ConnectionService.CreateConnection:output_type -> nbsandbox.v1.Connection
+	162, // 318: nbsandbox.v1.ConnectionService.ListConnections:output_type -> nbsandbox.v1.ListConnectionsResponse
+	160, // 319: nbsandbox.v1.ConnectionService.ListDefinedConnections:output_type -> nbsandbox.v1.ListDefinedConnectionsResponse
+	157, // 320: nbsandbox.v1.ConnectionService.GetConnection:output_type -> nbsandbox.v1.Connection
+	157, // 321: nbsandbox.v1.ConnectionService.UpdateConnection:output_type -> nbsandbox.v1.Connection
+	167, // 322: nbsandbox.v1.ConnectionService.DeleteConnection:output_type -> nbsandbox.v1.DeleteConnectionResponse
+	173, // 323: nbsandbox.v1.ConnectionService.GetSpaceConnections:output_type -> nbsandbox.v1.SpaceConnections
+	173, // 324: nbsandbox.v1.ConnectionService.SetSpaceConnections:output_type -> nbsandbox.v1.SpaceConnections
+	177, // 325: nbsandbox.v1.ConnectionService.GetSpaceNames:output_type -> nbsandbox.v1.SpaceNames
+	177, // 326: nbsandbox.v1.ConnectionService.SetSpaceNames:output_type -> nbsandbox.v1.SpaceNames
+	240, // [240:327] is the sub-list for method output_type
+	153, // [153:240] is the sub-list for method input_type
+	153, // [153:153] is the sub-list for extension type_name
+	153, // [153:153] is the sub-list for extension extendee
+	0,   // [0:153] is the sub-list for field type_name
 }
 
 func init() { file_nbsandbox_v1_nbsandbox_proto_init() }
@@ -13608,32 +13828,32 @@ func file_nbsandbox_v1_nbsandbox_proto_init() {
 		(*RunOrResult_Result)(nil),
 		(*RunOrResult_Run)(nil),
 	}
-	file_nbsandbox_v1_nbsandbox_proto_msgTypes[106].OneofWrappers = []any{}
-	file_nbsandbox_v1_nbsandbox_proto_msgTypes[107].OneofWrappers = []any{}
-	file_nbsandbox_v1_nbsandbox_proto_msgTypes[126].OneofWrappers = []any{
+	file_nbsandbox_v1_nbsandbox_proto_msgTypes[109].OneofWrappers = []any{}
+	file_nbsandbox_v1_nbsandbox_proto_msgTypes[110].OneofWrappers = []any{}
+	file_nbsandbox_v1_nbsandbox_proto_msgTypes[129].OneofWrappers = []any{
 		(*LogEvent_Line)(nil),
 		(*LogEvent_End)(nil),
 	}
-	file_nbsandbox_v1_nbsandbox_proto_msgTypes[132].OneofWrappers = []any{
+	file_nbsandbox_v1_nbsandbox_proto_msgTypes[135].OneofWrappers = []any{
 		(*ResultEvent_Item)(nil),
 		(*ResultEvent_Progress)(nil),
 		(*ResultEvent_Result)(nil),
 	}
-	file_nbsandbox_v1_nbsandbox_proto_msgTypes[133].OneofWrappers = []any{}
-	file_nbsandbox_v1_nbsandbox_proto_msgTypes[134].OneofWrappers = []any{}
-	file_nbsandbox_v1_nbsandbox_proto_msgTypes[150].OneofWrappers = []any{
+	file_nbsandbox_v1_nbsandbox_proto_msgTypes[136].OneofWrappers = []any{}
+	file_nbsandbox_v1_nbsandbox_proto_msgTypes[137].OneofWrappers = []any{}
+	file_nbsandbox_v1_nbsandbox_proto_msgTypes[153].OneofWrappers = []any{
 		(*ConnectionSecretInput_Value)(nil),
 		(*ConnectionSecretInput_Ref)(nil),
 		(*ConnectionSecretInput_None)(nil),
 	}
-	file_nbsandbox_v1_nbsandbox_proto_msgTypes[161].OneofWrappers = []any{}
+	file_nbsandbox_v1_nbsandbox_proto_msgTypes[164].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_nbsandbox_v1_nbsandbox_proto_rawDesc), len(file_nbsandbox_v1_nbsandbox_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   191,
+			NumMessages:   194,
 			NumExtensions: 0,
 			NumServices:   7,
 		},

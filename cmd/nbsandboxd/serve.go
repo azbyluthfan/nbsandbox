@@ -397,6 +397,7 @@ func run(ctx context.Context, args []string, opt serveOptions) error {
 		Sessions:   sess,
 		Shutdown:   shuttingDown,
 		Runtime:    runtime,
+		Images:     catalog,
 		Workers: func(ctx context.Context) ([]compute.Worker, error) {
 			return compute.Workers(ctx, db, 3*cfg.Runs.Lease, time.Now())
 		},
@@ -440,7 +441,7 @@ func run(ctx context.Context, args []string, opt serveOptions) error {
 		return nil
 	}
 	handler := withGRPC(api.NewHandler(deps), grpcapi.Handler(grpcapi.Deps{
-		Auth: authn, Spaces: spaceSvc, Runs: mgr, Runtime: runtime, Logger: logger, Shutdown: shuttingDown,
+		Auth: authn, Spaces: spaceSvc, Runs: mgr, Runtime: runtime, Images: catalog, Logger: logger, Shutdown: shuttingDown,
 		Completions: deps.Completions, Audit: recorder, Sessions: sess, Connections: conns, Workers: deps.Workers,
 		Schedules: sched,
 	}))

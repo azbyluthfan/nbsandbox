@@ -4,14 +4,44 @@
 package api
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"github.com/azbyluthfan/nbsandbox/internal/auth"
 	"github.com/azbyluthfan/nbsandbox/internal/images"
 )
+
+const testImageRef = "ghcr.io/acme/docs@sha256:d0c5"
+
+// GET /v1/images: the catalog, default first, each with whether the
+// caller may use it and its state on the workers.
+func TestListImages(t *testing.T) {
+	e := newEnv(t)
+	rec := e.req("GET", "/v1/images", "alice", nil, "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	var list struct{ Items []ImageInfo }
+	if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil {
+		t.Fatal(err)
+	}
+	if len(list.Items) != 2 || !list.Items[0].Default || list.Items[0].Name != "default" || list.Items[1].Name != "docs" ||
+		list.Items[1].Ref != testImageRef || list.Items[1].Scope != "nbsandbox.image.docs" || !list.Items[1].Usable ||
+		list.Items[1].Status != "ready" || list.Items[1].Packages != 1 || list.Items[1].Description != "Documents" {
+		t.Fatalf("%+v", list.Items)
+	}
+	// A token without the image's scope: listed, not usable.
+	items := ListImages(auth.WithPrincipal(context.Background(), auth.TokenPrincipal("alice", auth.ScopeRead)), e.deps.Images,
+		func(string) (RuntimeInfo, error) { return RuntimeInfo{}, errors.New("being pulled") })
+	if items[1].Usable || items[1].Status != "unavailable" || items[1].Message != "being pulled" || !items[0].Usable {
+		t.Fatalf("%+v", items)
+	}
+}
 
 // A space's image over REST: every view names it (default without one);
 // an image the catalog doesn't have is 400; an owner sets it back to

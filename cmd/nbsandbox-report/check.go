@@ -62,6 +62,7 @@ func runCheckCommand(args []string) int {
 	dataDir := fs.String("data-dir", "", "the server's data folder, if known: the probe also tries its paths")
 	skipSlow := fs.Bool("skip-slow", false, "skip time-limit, which takes the deployment's run timeout")
 	caFile := fs.String("ca-file", "", "trust this CA certificate (PEM) for the deployment's TLS")
+	image := fs.String("image", "", "run the checks in this catalog image (GET /v1/images) instead of the runner image")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -111,6 +112,7 @@ func runCheckCommand(args []string) int {
 		A:            a,
 		B:            b,
 		DataDir:      *dataDir,
+		Image:        *image,
 		ExtraTargets: targets,
 		Logf:         logf,
 	}

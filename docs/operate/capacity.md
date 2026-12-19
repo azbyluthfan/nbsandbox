@@ -7,7 +7,7 @@
 | Memory | `runs.worker_memory` (by default `runs.concurrency × limits.memory`) + 1 GB for the host and nbsandboxd; add sessions and fetchers if they are on | default 2 × 2 GB → 5 GB, so 8 GB hosts |
 | CPU | `runs.concurrency × limits.cpus` + 1 | each run is capped; a neighbour spinning every core slowed a run by at most 1.22× on Docker, 1.11× on Linux ([perf/runs-and-sessions.md](../perf/runs-and-sessions.md)) |
 | Disk: object store | `number of spaces × uploads.max_space` (500 MB default; includes run outputs and published function versions) at most; identical files are stored once | quota checked at upload, publish and submit, and every few seconds while a run writes (a run over quota is stopped) |
-| Disk: host | `runs.concurrency × uploads.max_space` for the working copies of active runs, + images (~1.5 GB) | a run's copy is removed when it ends |
+| Disk: host | `runs.concurrency × uploads.max_space` for the working copies of active runs, + images (~1.5 GB, and what each [catalog image](images.md#disk) adds) | a run's copy is removed when it ends |
 | Log volume | ≤ `limits.log_cap` (10 MB) per run in `log.txt`, plus at most 5 MB of output stored in `output.ipynb` | `endless-output` test |
 | Live viewers | thousands of lines per second per viewer; 100 viewers on one run were measured at about 60 k lines/s | [perf/runs-and-sessions.md](../perf/runs-and-sessions.md) |
 

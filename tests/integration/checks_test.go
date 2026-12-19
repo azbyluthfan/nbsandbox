@@ -48,7 +48,10 @@ func checkEnv(t *testing.T) *check.Env {
 		A:       &check.Identity{Name: "alice", Password: passwords["alice"]},
 		B:       &check.Identity{Name: "bob", Password: passwords["bob"]},
 		DataDir: envOr("NBSANDBOX_DATA_DIR", ""),
-		Logf:    t.Logf,
+		// NBSANDBOX_CHECK_IMAGE: the checks in a catalog image (the
+		// weekly run's derived test image).
+		Image: os.Getenv("NBSANDBOX_CHECK_IMAGE"),
+		Logf:  t.Logf,
 		RunLeft: func(context.Context, string) ([]string, error) {
 			return runContainers(t), nil
 		},

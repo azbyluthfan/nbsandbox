@@ -119,11 +119,19 @@ export class Api {
     return this.request("GET", "/spaces?limit=200").then((d) => d.items);
   }
 
-  createSpace(name) {
-    return this.request("POST", "/spaces", { name });
+  /** Creates a space; image: a name from images() (none or "default": the runner image). */
+  createSpace(name, image) {
+    const body = { name };
+    if (image && image !== "default") body.image = image;
+    return this.request("POST", "/spaces", body);
   }
 
-  /** Changes a space (owners): {name}, {expires_after} ("72h"; null removes it), or both. */
+  /** The runner images a space can use (GET /v1/images): default first. */
+  images() {
+    return this.request("GET", "/images").then((d) => d.items);
+  }
+
+  /** Changes a space (owners): {name}, {expires_after} ("72h"; null removes it), {image}, or several. */
   updateSpace(space, patch) {
     return this.request("PATCH", `/spaces/${enc(space)}`, patch);
   }
@@ -199,8 +207,9 @@ export class Api {
     return this.request("POST", `/spaces/${enc(space)}/packages`);
   }
 
-  runtime() {
-    return this.request("GET", "/runtime");
+  /** The runtime of an image (none or "default": the runner image). */
+  runtime(image) {
+    return this.request("GET", "/runtime" + imageQuery(image));
   }
 
   functions(space) {
@@ -375,4 +384,9 @@ export class Api {
     if (!r.ok) throw new ApiError(r.status, "", `cannot open ${path}`, null);
     return new Uint8Array(await r.arrayBuffer());
   }
+}
+
+/** ?image=<name> for a catalog image other than default ("" otherwise). */
+export function imageQuery(image) {
+  return image && image !== "default" ? `?image=${encodeURIComponent(image)}` : "";
 }

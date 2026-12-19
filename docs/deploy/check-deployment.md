@@ -28,6 +28,7 @@ It prints each finding as it goes and exits 0 only if every check ran and passed
 Useful flags:
 - `-target host:port` (repeatable): more addresses a run must not reach, for example a database or an internal service. Without a kubeconfig, add the Kubernetes API server here.
 - `-ca-file ca.pem`: trust a private CA for the deployment's TLS.
+- `-image documents`: run the checks in a catalog image instead of the runner image (its spaces use it; [operate/images.md](../operate/images.md)). Do it for each image you add: it carries software of its own next to the users' code.
 - `-findings dir`: keep the raw findings, in the layout `nbsandbox-report -in` renders again.
 
 ## What it does to the deployment
