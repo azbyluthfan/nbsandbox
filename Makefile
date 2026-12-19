@@ -578,9 +578,9 @@ IMAGES_TESTS ?= ^TestImages
 .PHONY: test-image
 test-image: ## Build the derived test image FROM the runner image (tests/images/derived: humanize and jq), and its second edition (Docker needed)
 	docker build -q --build-arg RUNNER=$(RUNNER_IMAGE) --build-arg BUILDER=$(BUILDER_IMAGE) -t $(TEST_IMAGE) tests/images/derived >/dev/null
-	@echo "built $(TEST_IMAGE) ($$(docker image inspect $(TEST_IMAGE) --format '{{index .RepoDigests 0}}'))"
+	@echo "built $(TEST_IMAGE) ($$(docker image inspect $(TEST_IMAGE) --format '{{.Id}}'))"
 	docker build -q --build-arg RUNNER=$(RUNNER_IMAGE) --build-arg BUILDER=$(BUILDER_IMAGE) --build-arg EDITION=2 -t $(TEST_IMAGE)2 tests/images/derived >/dev/null
-	@echo "built $(TEST_IMAGE)2 ($$(docker image inspect $(TEST_IMAGE)2 --format '{{index .RepoDigests 0}}'): the same, another digest"
+	@echo "built $(TEST_IMAGE)2 ($$(docker image inspect $(TEST_IMAGE)2 --format '{{.Id}}'): the same, another digest)"
 
 DOCUMENTS_IMAGE ?= nbsandbox-documents:dev
 
@@ -598,7 +598,8 @@ test-documents-image: dev-data runner-image documents-image ## The example docum
 	scripts/images-settings.sh $(DOCUMENTS_IMAGE) "$(NBSANDBOX_DOCKER_RUNTIME)" documents "LibreOffice and WeasyPrint, for PDFs from Office files and HTML" > bin/test-images/settings-documents.yaml
 	NBSANDBOX_SETTINGS=$(CURDIR)/bin/test-images/settings-documents.yaml NBSANDBOX_SESSIONS_PER_USER=0 $(COMPOSE) up -d --build --force-recreate nbsandboxd
 	NBSANDBOX_TEST_DOCUMENTS_IMAGE=1 $(GO) test -tags integration -count=1 -timeout 15m -run '^TestDocumentsImage' $(TESTFLAGS) ./tests/integration/; \
-		status=$$?; NBSANDBOX_SETTINGS= $(COMPOSE) up -d --force-recreate nbsandboxd; exit $$status
+		status=$$?; NBSANDBOX_SETTINGS= $(COMPOSE) up -d --force-recreate nbsandboxd; \
+		docker container rm -f -v nbsandbox-test-registry >/dev/null 2>&1; exit $$status
 
 .PHONY: test-images
 test-images: dev-data runner-image test-image ## Bring your own image end to end: the dev stack with the derived test image in its catalog (restarts the stack)
@@ -611,7 +612,8 @@ test-images: dev-data runner-image test-image ## Bring your own image end to end
 	NBSANDBOX_SETTINGS=$(CURDIR)/bin/test-images/settings.yaml NBSANDBOX_TEST_IMAGES_NEXT=$(CURDIR)/bin/test-images/settings-2.yaml \
 		NBSANDBOX_SESSIONS_PER_USER=0 NBSANDBOX_TEST_IMAGES=1 NBSANDBOX_CHECK_IMAGE=derived \
 		$(GO) test -tags integration -count=1 -timeout 30m -run '$(IMAGES_TESTS)' $(TESTFLAGS) ./tests/integration/; \
-		status=$$?; NBSANDBOX_SETTINGS= $(COMPOSE) up -d --force-recreate nbsandboxd; exit $$status
+		status=$$?; NBSANDBOX_SETTINGS= $(COMPOSE) up -d --force-recreate nbsandboxd; \
+		docker container rm -f -v nbsandbox-test-registry >/dev/null 2>&1; exit $$status
 
 .PHONY: test-connections
 test-connections: dev-data fetcher-image ## Reading external data, end to end: the dev stack with connections on, sources on the gateway's network
