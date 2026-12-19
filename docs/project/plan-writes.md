@@ -2,7 +2,7 @@
 
 # Plan: writes to external sources
 
-**Status:** released in v0.7.0 (2026-12-17) ([connect/writes.md](../connect/writes.md)); keyed appends and upserts, the second phase, are [below](#upserts-the-second-phase) (unreleased). Where the first phase's build differs from the plan below:
+**Status:** released in v0.7.0 (2026-12-17) ([connect/writes.md](../connect/writes.md)); keyed appends and upserts, the second phase, are [below](#upserts-the-second-phase), and creating tables, the third, [below that](#creating-tables-the-third-phase) (both unreleased). Where the first phase's build differs from the plan below:
 
 - **HTTP connections take no access,** so the operator's connections (`connections.defined`) and per-run credentials, which are HTTP only today, are not made writable either: a notebook's requests through its fetcher may already use any method, and the API's credential decides.
 - **The caller's role is checked when the run's fetcher starts,** not when the run is submitted; a refused write says why.
@@ -87,7 +87,7 @@ nbsandbox.append(df, "crm", "public.scores")
 
 ## Not in this plan
 
-Creating tables, updates, deletes and upserts (upserts and keyed appends: the second phase, below); Iceberg; writes through injected credentials; cross-write transactions (several appends committed together).
+Creating tables, updates, deletes and upserts (upserts and keyed appends: the second phase, below; creating tables: the third); Iceberg; writes through injected credentials; cross-write transactions (several appends committed together).
 
 ## Upserts: the second phase
 
@@ -144,4 +144,68 @@ One transaction per write (the DuckDB transaction the extension maps to one on t
 
 ### Not in this phase
 
-Creating or altering tables, deletes, Iceberg, cross-write transactions; binary columns in keyed writes.
+Creating or altering tables (creating them: the third phase, below), deletes, Iceberg, cross-write transactions; binary columns in keyed writes.
+
+## Creating tables: the third phase
+
+A run creates a table for its results, then fills it, as built ([connect/writes.md](../connect/writes.md#6-create-a-table)).
+
+### C1. The call
+
+```python
+nbsandbox.create_table(df, "crm", "reports.daily", key=["id"])   # {"created": true, "target", "columns": [{"name", "type"}], "key"}
+nbsandbox.append(df, "crm", "reports.daily")
+```
+
+- Databases only (PostgreSQL, MySQL, SQL Server). The table gets the data's columns: their names as they are (1 to 63 bytes, no control characters, no spaces at either end; at most 1,000 columns) and a type mapped from each one's Arrow type ([C3](#c3-types)). `key` (a column or a list of them, at most 32) makes those columns `NOT NULL` and the table's primary key.
+- It writes no rows. The runner sends the data's schema only (a `DoPut` with no batches); the fetcher refuses a stream with rows. A key column with nulls in the data is refused by the runner before it sends anything (those rows could never be appended); it is the only refusal not in the audit log.
+- No `DROP`, `ALTER`, `TRUNCATE` or replace mode.
+
+### C2. A table already there
+
+- The fetcher reads the table from the database's catalog first (PostgreSQL `pg_class`, `pg_attribute` and `pg_index`; MySQL `information_schema.TABLES` and `COLUMNS`; SQL Server `sys.objects`, `sys.columns` and the primary key's `sys.index_columns`).
+- Not there: one `CREATE TABLE` (names quoted for each database), in one transaction, through the extension's execute function (`postgres_execute`, `mysql_execute`, `mssql_exec`), as the upserts' statements are. Then the attachment's cached catalog is cleared (`pg_clear_cache`, `mysql_clear_cache`, `mssql_refresh_cache`), so an append in the same run finds the table.
+- There, as asked: nothing happens; `{"created": false}` with the table's own column types. "As asked" means the same column names (in any order), each column's type of the family the data's would map to (`int`, `float`, `bool`, `text`, `decimal`, `date`, `timestamp`, `timestamptz`, `binary`: any integer type for an integer, `varchar` for text), and the same primary key (none if no key was given). Nullability of other columns isn't compared.
+- There, differently (or not a table): refused, naming each difference.
+- A `CREATE TABLE` that fails is checked again: if the table is there now (another run made it meanwhile), it is compared as above; if not, the database's reason is the failure.
+
+### C3. Types
+
+| Family | Arrow | PostgreSQL | MySQL | SQL Server |
+|---|---|---|---|---|
+| int | int8–int64, uint8–uint32 | `smallint`, `integer`, `bigint` by width | `smallint`, `int`, `bigint` | `smallint`, `int`, `bigint` |
+| decimal | decimal(p, s); uint64 as (20, 0) | `numeric(p, s)`, p ≤ 1000 | `decimal(p, s)`, p ≤ 65 | `decimal(p, s)`, p ≤ 38 |
+| float | float16/32, float64 | `real`, `double precision` | `float`, `double` | `real`, `float` |
+| bool | bool | `boolean` | `boolean` (`tinyint(1)`) | `bit` |
+| text | string, large string (dictionaries: their values) | `text` | `longtext`; `varchar(255)` in a key | `nvarchar(max)`; `nvarchar(450)` in a key |
+| date | date32, date64 | `date` | `date` | `date` |
+| timestamp | timestamp | `timestamp` | `datetime(6)` | `datetime2` |
+| timestamptz | timestamp with a zone | `timestamptz` | `datetime(6)` (family timestamp: MySQL has none with a zone) | `datetimeoffset` |
+| binary | binary, large and fixed-size | `bytea` | `longblob`; `varbinary(255)` in a key | `varbinary(max)`; `varbinary(900)` in a key |
+
+Anything else (a null-typed column, lists, structs, durations, times of day) is refused, naming the column and its type. MySQL and SQL Server can't index a whole `longtext` or `nvarchar(max)`, hence the sized types for key columns.
+
+### C4. Permission
+
+- A writable database connection has `create_schemas`: exact schema names (letters, digits, `_` and `$`; at most 100), checked like `write_tables` (HTTP, gRPC `CreateSchemas`, the web UI's form, OpenAPI). `access: read` drops it; object storage refuses it.
+- A writable database needs `write_tables` or `create_schemas`, or both. A connection with `create_schemas` alone is attached writable for runs that may write.
+- A run may create tables only in those schemas. A table in one of them (created by a run or not) may be appended to, plainly or on a key, as if it were in `write_tables`, so a run can create a table and fill it. `upsert_tables` may name tables in `create_schemas` too: each must be in `write_tables` or in one of `create_schemas`, and a change that drops what an upsert table needs is refused.
+- The fetcher gets the schemas in its configuration (`write.create`). The caller's role, writes on, and read-only sessions decide as for every write.
+- The docs tell owners to grant `CREATE` on those schemas only (PostgreSQL `USAGE, CREATE ON SCHEMA`; MySQL `CREATE, SELECT, INSERT ON schema.*`; SQL Server `CREATE TABLE` and `ALTER` on the schema).
+
+### C5. Records
+
+- A write record with op `create_table`, the target, the key, `rows` 0, `bytes` 0, and `created` (true or false), signed as before; refusals and failures are recorded as for every write.
+- The run's `writes` (HTTP, gRPC `RunWrite.created`, MCP) carry `created` for this op only; nbsandboxd records a `create_table` with no rows, bytes or counts whatever the record says. The audit detail reads `create_table (key id) crm reports.daily: created`, or `…: there already, as asked (nothing changed)`.
+- Migration 31: `connections.create_schemas`, and on `run_writes` the `create_table` op and `created`.
+
+### C6. Tests
+
+- Fetcher unit tests: the types per database, the statements (quoting), the families read from each catalog, a table there as asked and each way it can differ, the race (created meanwhile, or a real failure), each refusal, the record.
+- Go unit tests: `create_schemas` validation and patches, upsert tables in a create schema, the fetcher's configuration, records and audit details of `create_table`, the store.
+- Runner unit tests: the schema sent without rows, a key column with nulls refused.
+- Integration (`make test-connections`): on PostgreSQL, MySQL and SQL Server, with `CREATE` on one schema only, a run creates a table, appends to it, creates it again (`created` false), appends on its key and upserts, and reads it back; the refusals (a schema not in `create_schemas`, a read-only connection, a table there that differs, a list column, a missing key column, a key with nulls), as isolation findings `connections-write_create_postgresql`, `…_mysql`, `…_sqlserver`.
+
+### Not in this phase
+
+Altering or dropping tables, indexes other than the primary key, column defaults and constraints, Iceberg, cross-write transactions.

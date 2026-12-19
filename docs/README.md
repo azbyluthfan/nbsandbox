@@ -51,7 +51,7 @@ Reading databases, object storage and HTTP APIs where the data lives. Index: [co
 - [Create a connection](connect/create.md): every type and its settings (PostgreSQL, MySQL, SQL Server, S3-compatible, Azure Blob Storage, HTTP), and encryption.
 - [Use a connection](connect/use.md): names in a space and environments, querying from a notebook, and reading in runs, sessions and function calls.
 - [Call an HTTP API](connect/http-apis.md): calling an API from notebook code through the fetcher, which adds the credential: paths, auth, OAuth 2.0, errors.
-- [Write to a source](connect/writes.md): making a connection writable, the grants to give the source, appending rows (once, on a key), upserting and writing files from a notebook, retries and what is recorded.
+- [Write to a source](connect/writes.md): making a connection writable, the grants to give the source, appending rows (once, on a key), upserting, creating tables and writing files from a notebook, retries and what is recorded.
 - [Per-run credentials](connect/per-run-credentials.md): passing a user's own token with each run, and connections the operator defines for every space.
 - [Turning connections on](connect/setup.md): for operators: settings, the egress gateway and the fetchers, on Kubernetes (Helm) and on Docker.
 - [Vault or OpenBao](connect/vault.md): for operators: keeping connections' secrets in Vault or OpenBao, and its roles and policies.
@@ -126,5 +126,5 @@ Releasing, and the plans each feature was built from. Index: [project/](project/
 - [Design: the compute view](project/plan-compute-view.md): workers and usage samples, and how users see them.
 - [Design: v0.6](project/plan-v0.6.md): session scopes, spaces for automation, run limits, per-run credentials, the operator's connections, run sizes, packages on Kubernetes.
 - [Design: scheduled runs](project/plan-scheduled-runs.md): running a notebook or function on a cron schedule, as the user who made it: firing once, skipping, missed fires, access checks.
-- [Design: writes to external sources](project/plan-writes.md): writing results back to databases and object storage through connections: writable connections and their targets, who can write, the notebook calls, retries, audit and limits; keyed appends and upserts.
+- [Design: writes to external sources](project/plan-writes.md): writing results back to databases and object storage through connections: writable connections and their targets, who can write, the notebook calls, retries, audit and limits; keyed appends and upserts; creating tables.
 - [Design: bring your own image](project/plan-images.md): images an operator offers beside the runner image, built `FROM` it: the catalog, choosing one per space, runtimes and trust, the contract.

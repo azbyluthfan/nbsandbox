@@ -2,7 +2,7 @@
 
 # Write to a source
 
-A notebook can write its results back where they belong: rows appended to a database table (or, on a key, written once or upserted), or a Parquet or CSV file written to a bucket or container. It writes through the same connections it reads, and the same rules hold. The notebook never holds the credential and never reaches the source itself. Its fetcher does the writing, to the targets the connection's owner listed and nowhere else.
+A notebook can write its results back where they belong: rows appended to a database table (or, on a key, written once or upserted), a new table created for them, or a Parquet or CSV file written to a bucket or container. It writes through the same connections it reads, and the same rules hold. The notebook never holds the credential and never reaches the source itself. Its fetcher does the writing, to the targets the connection's owner listed and nowhere else.
 
 Nothing is writable until a connection's owner makes it so. A connection is read-only by default.
 
@@ -13,7 +13,8 @@ A connection's owner gives it `access: read_write` and names what runs may write
 | Type | Targets | Example |
 |---|---|---|
 | PostgreSQL, MySQL, SQL Server | `write_tables`: a list of `schema.table`, exact names, no patterns (at most 100) | `["public.scores", "reports.daily"]` |
-| | `upsert_tables` (optional): some of `write_tables`, which runs may also upsert into (update rows on a key) | `["public.scores"]` |
+| | `create_schemas` (optional): schemas runs may create tables in, exact names (at most 100); a table there may be written as if it were in `write_tables` | `["reports"]` |
+| | `upsert_tables` (optional): tables runs may also upsert into (update rows on a key), each in `write_tables` or in one of `create_schemas` | `["public.scores"]` |
 | S3-compatible, Azure Blob Storage | `write_prefix`: one folder in the bucket or container; writes must sit under it | `"exports/"` |
 
 ```bash
@@ -23,15 +24,18 @@ curl -u alice -X POST https://nbsandbox.example.com/v1/connections -H 'Content-T
   "secret": {"value": "..."},
   "access": "read_write", "write_tables": ["public.scores"]}'
 
-# Later: change the targets, let runs upsert into one, or make it read-only again (which drops them).
+# Later: change the targets, let runs upsert into one or create tables in a schema, or make it read-only again (which drops them).
 curl -u alice -X PATCH https://nbsandbox.example.com/v1/connections/$ID -d '{"write_tables": ["public.scores", "public.flags"]}'
 curl -u alice -X PATCH https://nbsandbox.example.com/v1/connections/$ID -d '{"upsert_tables": ["public.scores"]}'
+curl -u alice -X PATCH https://nbsandbox.example.com/v1/connections/$ID -d '{"create_schemas": ["reports"]}'
 curl -u alice -X PATCH https://nbsandbox.example.com/v1/connections/$ID -d '{"access": "read"}'
 ```
 
-Appending only adds rows; an upsert changes rows already there, so it is a separate list. A table in `upsert_tables` must be in `write_tables` too (an upsert inserts rows as well), and a change to `write_tables` that drops a table still in `upsert_tables` is refused: change both. A keyed append needs only `write_tables`.
+Appending only adds rows; an upsert changes rows already there, so it is a separate list. A table in `upsert_tables` must be in `write_tables` too (an upsert inserts rows as well), or in one of `create_schemas`, and a change that drops a table or schema an upsert table still needs is refused: change both. A keyed append needs only `write_tables`.
 
-The web UI has the same fields in the connection's form (**Access**, then the tables, the tables runs may also upsert into, or the folder). In a space's **Connections** section, a writable connection shows as "(writable)" when you choose what a name means.
+`create_schemas` lets runs create tables ([section 6](#6-create-a-table)), in those schemas only. A table in one of them, made by a run or not, may be appended to (plainly or on a key) as if it were listed in `write_tables`, so a run can create a table and fill it. A writable database needs `write_tables`, `create_schemas` or both.
+
+The web UI has the same fields in the connection's form (**Access**, then the tables, the schemas runs may create tables in, the tables runs may also upsert into, or the folder). In a space's **Connections** section, a writable connection shows as "(writable)" when you choose what a name means.
 
 A space binds a writable connection like any other. Nothing in a space can make a read-only connection writable or widen its targets: only the connection's owner can.
 
@@ -53,6 +57,16 @@ GRANT SELECT, INSERT ON public.scores TO nbsandbox_writer;   -- what they append
 MySQL: `GRANT SELECT, INSERT ON crm.scores TO 'nbsandbox_writer'@'%';`. SQL Server: `GRANT SELECT, INSERT ON dbo.scores TO nbsandbox_writer;`.
 
 `append` only inserts, so no `UPDATE`, `DELETE` or `CREATE` grant is needed, with one exception: a keyed append on MySQL sets a row's key to itself when the key is already there (see [section 5](#5-keys-write-once-or-upsert)), which MySQL counts as an update of the key's columns, so grant `UPDATE` on those columns only.
+
+To let runs create tables, give `CREATE` on the schemas in `create_schemas` and nothing more (a schema of their own is best, so nothing else is in it):
+
+| | Creating tables in `reports` |
+|---|---|
+| PostgreSQL | `GRANT USAGE, CREATE ON SCHEMA reports TO nbsandbox_writer;` The tables it creates are its own: it may read, insert into and update them |
+| MySQL | `GRANT CREATE, SELECT, INSERT ON reports.* TO 'nbsandbox_writer'@'%';` (a schema is a database; add `UPDATE` for keyed appends and upserts there) |
+| SQL Server | `GRANT CREATE TABLE TO nbsandbox_writer; GRANT ALTER, SELECT, INSERT ON SCHEMA::reports TO nbsandbox_writer;` (`CREATE TABLE` is granted on the database, and needs `ALTER` on the schema; add `UPDATE` for upserts) |
+
+nbsandbox never drops, alters or truncates a table, but `CREATE` on a schema lets the user do more than create tables in it on some databases (dropping the tables it owns, on PostgreSQL; `ALTER` on SQL Server's schema). The source's grants stay the boundary: keep that schema for nbsandbox's tables.
 
 Give `UPDATE` only on the tables in `upsert_tables`:
 
@@ -88,6 +102,9 @@ nbsandbox.upsert(scores, "crm", "public.scores", key=["customer_id", "day"])   #
 
 nbsandbox.write_file(scores, "lake", "exports/scores-2026-12-16.parquet")   # or .csv
 # {"rows": 1200, "bytes": 48213, "target": "exports/scores-2026-12-16.parquet"}
+
+nbsandbox.create_table(scores, "crm", "reports.scores", key=["customer_id", "day"])   # a new table with these columns; no rows
+# {"created": true, "target": "reports.scores", "columns": [{"name": "customer_id", "type": "bigint"}, ...], "key": ["customer_id", "day"]}
 ```
 
 Each takes a pandas DataFrame or an Arrow table (or record batch), and returns what was written. `bytes` counts the Arrow data the fetcher received. Into a table, `inserted`, `updated` and `skipped` count the rows; `null` where the database doesn't tell them apart ([section 5](#5-keys-write-once-or-upsert)).
@@ -95,6 +112,7 @@ Each takes a pandas DataFrame or an Arrow table (or record batch), and returns w
 - **`append(data, name, table)`** adds the rows in one transaction: all of them or none. Columns match the table's by name. A column the table doesn't have is refused. A column the data leaves out gets the table's default. The database checks the types.
 - **`append(data, name, table, key=[...])`** adds only the rows whose key the table doesn't have yet, and skips the others, in one transaction. A retried run writes nothing twice.
 - **`upsert(data, name, table, key=[...])`** adds the rows whose key is new and updates the others: every column of the data that isn't in the key is set. One transaction. The table must be in the connection's `upsert_tables`.
+- **`create_table(data, name, table, key=[...])`** creates the table, with the data's columns, in a schema the connection lists in `create_schemas`, and writes no rows: append them after ([section 6](#6-create-a-table)).
 - **`write_file(data, name, path)`** writes one object. The format comes from the name: `.parquet` or `.csv` (with a header row). An existing object at that path is replaced, as an object put does. Paths are relative to the bucket or container, under the connection's `write_prefix`. Path segments are letters, digits and `_ . = + -`, with no `..`.
 - `nbsandbox.connections()` marks each name it may write with `"write": true`.
 - SQL stays read-only: `nbsandbox.sql()` takes one `SELECT`. `INSERT`, `COPY … TO`, `postgres_execute` and the rest are refused, on a writable connection too. The only way to write is through these calls.
@@ -106,6 +124,9 @@ A write that can't happen raises `nbsandbox.WriteError` (a `QueryError`) with th
 | The connection is read-only | "crm is read-only: its owner can make it writable" |
 | A table it doesn't list, or a path outside its folder | the table or path, and what the connection lists |
 | An upsert into a table not in `upsert_tables` | the table, and the connection's `upsert_tables` |
+| A table created in a schema not in `create_schemas` | the schema, and the connection's `create_schemas` |
+| A table to create that is there already and differs | how it differs (a column missing or extra, a type, the primary key) |
+| A column no table can hold (a list, say), or with no type | the column and its type |
 | A key the table doesn't enforce | the table's unique keys |
 | A key column missing from the data, a null in a key, a key twice in the data | the column, or the key |
 | The caller has `read` in the space | "you have read access to this space: writing needs write" |
@@ -150,20 +171,54 @@ What runs on each database, and what it reports:
 - **PostgreSQL** runs the write at `REPEATABLE READ`, as nbsandbox's PostgreSQL attachment does. Another transaction changing the same rows at the same time can make the write fail; nothing is written, and a retry is safe.
 - Large writes go in statements of a few thousand rows each, all in the one transaction.
 
-## 6. What is recorded
+## 6. Create a table
 
-- **On the run:** a run's view (`GET /v1/spaces/{id}/runs/{run_id}`) lists its `writes`: the connection's name, its type, `append`, `upsert` or `write_file`, the target, the `key` (a keyed append's or an upsert's), rows, `inserted`, `updated` and `skipped` (`null` where the database doesn't tell, and for files), bytes and time. MCP's `run_notebook` result includes them. Only writes that were made are listed.
-- **In the audit log:** every attempt the fetcher handled, as `connection.write` with the run, the caller, the target (with the key, and the rows inserted, updated and skipped) and the outcome: 200 written, 403 refused (with the reason; at most 100 refusals per run are recorded, so a notebook can't flood the log), 502 failed at the source (with its error). Read it with `GET /v1/admin/audit?action=connection.write`. A session's writes are recorded there only.
+```python
+nbsandbox.create_table(df, "crm", "reports.daily", key=["id"])
+nbsandbox.append(df, "crm", "reports.daily")
+```
+
+`create_table` creates `reports.daily` with `df`'s columns, named as in `df` and typed from their types (below). With `key` (a column or a list of them), those columns are `NOT NULL` and the table's primary key, so keyed appends and upserts can use it. It writes no rows: only the data's columns go to the fetcher, and rows follow with `append` (or `upsert`, if the connection lists the table in `upsert_tables`).
+
+- **Only in `create_schemas`.** The schema must be one the connection lists; the table's name is letters, digits, `_` and `$`, as in `write_tables`. Column names are 1 to 63 bytes, quoted as they are (case kept).
+- **Safe to retry.** If the table is there already with the same columns (in any order), types of the same kind (any integer for an integer, any text for text, say) and the same primary key, nothing happens: `{"created": false, ...}`, with the table's own column types. A table there that differs is refused, saying how: nbsandbox never drops, alters or truncates a table.
+- **One statement, one transaction:** the database's own `CREATE TABLE`, names quoted. If another run creates the same table at the same moment, the one that loses checks the table as a retry would.
+- **A key column with nulls** in the data is refused before anything is sent (a key column is `NOT NULL`, so those rows could never be appended).
+
+How the data's types map, per database (pandas columns map through Arrow: `object` columns of strings are text, a column of only `None` has no type and is refused, categoricals take their values' type):
+
+| Arrow type | PostgreSQL | MySQL | SQL Server |
+|---|---|---|---|
+| int8, int16, uint8 | `smallint` | `smallint` | `smallint` |
+| int32, uint16 | `integer` | `int` | `int` |
+| int64, uint32 | `bigint` | `bigint` | `bigint` |
+| uint64 | `numeric(20, 0)` | `decimal(20, 0)` | `decimal(20, 0)` |
+| float16, float32 | `real` | `float` | `real` |
+| float64 | `double precision` | `double` | `float` |
+| bool | `boolean` | `boolean` (`tinyint(1)`) | `bit` |
+| string | `text` | `longtext`; `varchar(255)` in a key | `nvarchar(max)`; `nvarchar(450)` in a key |
+| decimal(p, s) | `numeric(p, s)` (p up to 1000) | `decimal(p, s)` (p up to 65) | `decimal(p, s)` (p up to 38) |
+| date | `date` | `date` | `date` |
+| timestamp | `timestamp` | `datetime(6)` | `datetime2` |
+| timestamp with a time zone | `timestamptz` | `datetime(6)`, written as UTC (MySQL has no time zone type) | `datetimeoffset` |
+| binary | `bytea` | `longblob`; `varbinary(255)` in a key | `varbinary(max)`; `varbinary(900)` in a key |
+
+Anything else (lists, structs, durations, times of day, intervals) is refused, naming the column: convert it first (to text, say). On SQL Server an index key holds at most 900 bytes, so a key of several text columns can hold less than each column's size.
+
+## 7. What is recorded
+
+- **On the run:** a run's view (`GET /v1/spaces/{id}/runs/{run_id}`) lists its `writes`: the connection's name, its type, `append`, `upsert`, `write_file` or `create_table`, the target, the `key` (a keyed append's or an upsert's, a created table's primary key), rows, `inserted`, `updated` and `skipped` (`null` where the database doesn't tell, and for files and tables created), `created` (a `create_table`'s: `false` when the table was there already, as asked), bytes and time. MCP's `run_notebook` result includes them. Only writes that were made are listed.
+- **In the audit log:** every attempt the fetcher handled, as `connection.write` with the run, the caller, the target (with the key, and the rows inserted, updated and skipped, or whether the table was created) and the outcome: 200 written, 403 refused (with the reason; at most 100 refusals per run are recorded, so a notebook can't flood the log), 502 failed at the source (with its error). Read it with `GET /v1/admin/audit?action=connection.write`. A session's writes are recorded there only.
 
 Each record is signed by the fetcher with a key of the run's own, which the notebook never sees, so a notebook can't add records or change them.
 
-## 7. Limits
+## 8. Limits
 
-- **A cap per run:** `connections.writes.max_bytes` (default 1 GiB), counted as Arrow bytes the fetcher receives, across the run's writes. A write that would pass it is refused, and so is every later write in the run. A session or a function call has its own cap.
+- **A cap per run:** `connections.writes.max_bytes` (default 1 GiB), counted as Arrow bytes the fetcher receives, across the run's writes (creating a table counts nothing: no rows are sent). A write that would pass it is refused, and so is every later write in the run. A session or a function call has its own cap.
 - The fetcher receives a write whole before it writes anything, into its spill folder (or `/tmp`), so a write the notebook breaks off leaves nothing behind. A write that fails at the source is another matter. PostgreSQL, MySQL and SQL Server roll back (keyed appends and upserts too). S3 leaves no object. Azure Blob Storage can leave an empty or partial blob at the path, which the next write to it replaces.
 - A run's other limits (time, memory) apply as for reads; writes count toward nothing else.
 
-## 8. For operators
+## 9. For operators
 
 ```yaml
 connections:
