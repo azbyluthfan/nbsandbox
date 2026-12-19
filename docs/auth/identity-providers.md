@@ -16,9 +16,10 @@ auth:
     # leeway: 60s             # at most 5m
     # max_lifetime: 24h
     # keys_refresh: 1h
+    # groups_claim: groups    # the caller's groups, for roles granted to groups (groups.md)
 ```
 
-Or with environment variables: `NBSANDBOX_AUTH_BASIC=false`, `NBSANDBOX_OIDC_ISSUER`, `NBSANDBOX_OIDC_AUDIENCE`, `NBSANDBOX_OIDC_JWKS_URL`, `NBSANDBOX_OIDC_ID_PREFIX`, `NBSANDBOX_OIDC_ID_CLAIMS` (comma-separated). Setting the issuer turns tokens on. The issuer and key URLs must be `https` (plain `http` only on loopback, for a local provider). Startup refuses settings with problems and lists them all.
+Or with environment variables: `NBSANDBOX_AUTH_BASIC=false`, `NBSANDBOX_OIDC_ISSUER`, `NBSANDBOX_OIDC_AUDIENCE`, `NBSANDBOX_OIDC_JWKS_URL`, `NBSANDBOX_OIDC_ID_PREFIX`, `NBSANDBOX_OIDC_ID_CLAIMS` (comma-separated), `NBSANDBOX_OIDC_GROUPS_CLAIM`. Setting the issuer turns tokens on. The issuer and key URLs must be `https` (plain `http` only on loopback, for a local provider). Startup refuses settings with problems and lists them all.
 
 `id_prefix` and `id_claims` decide who owns which space. Choose them once: changing them later orphans every existing space, until an administrator gives each space to its owner's new ID ([Administration](admin.md)).
 
@@ -34,6 +35,7 @@ Runs record the token's client (`azp`, `appid` or `client_id`) as `client`, show
 4. **App roles** (optional): for an app calling as itself (client credentials, no user), add app roles with the same names (allowed member type: Applications) and grant them to that app. They arrive in `roles`; the caller ID is then the app's own `oid`.
 5. **Your backend's registration:** add API permissions for nbsandbox's scopes, grant admin consent, and use the [On-Behalf-Of flow](overview.md#calling-on-behalf-of-a-user).
 6. **Settings:** `issuer: https://login.microsoftonline.com/<tenant id>/v2.0`, `audience: <client id>`, `id_prefix: entra`, `id_claims: [tid, oid]`.
+7. **Groups** (optional): add a groups claim to the access token and set `groups_claim: groups`; Entra ID sends group object IDs, and none for a user in more than 200 groups ([Groups](groups.md#entra-id)).
 
 ## Keycloak
 
@@ -50,6 +52,7 @@ Tested end to end with Keycloak 26.8 (`make test-keycloak`): a user's token runs
    - the backend posts `grant_type=urn:ietf:params:oauth:grant-type:token-exchange`, `subject_token=<the user's token>`, `subject_token_type=urn:ietf:params:oauth:token-type:access_token`, `audience=nbsandbox` and the scopes it needs, with its client credentials. The new token's `sub` is the user's, and runs record the backend as `client`.
 6. **A service calling as itself:** a confidential client with service accounts enabled and the nbsandbox scopes it needs as default scopes (client credentials grant). The caller ID is the service account's `sub`.
 7. **Settings:** `issuer: https://<host>/realms/<realm>`, `audience: <nbsandbox client id>`, `id_prefix: kc` (or your realm's name), `id_claims: [sub]`.
+8. **Groups** (optional): a Group Membership mapper putting `groups` in access tokens, and `groups_claim: groups` ([Groups](groups.md#keycloak)).
 
 ## Troubleshooting
 
@@ -70,4 +73,4 @@ nbsandboxd logs each refused token with the reason (`bearer token refused`); the
 
 ---
 
-Authentication: [Authentication](overview.md) · [Scopes](scopes.md) · **Identity providers** · [Revocation, sign-in limits and quotas](limits.md) · [Administration](admin.md) · [Web UI sign-in](web-ui-sign-in.md)
+Authentication: [Authentication](overview.md) · [Scopes](scopes.md) · **Identity providers** · [Groups](groups.md) · [Revocation, sign-in limits and quotas](limits.md) · [Administration](admin.md) · [Web UI sign-in](web-ui-sign-in.md)

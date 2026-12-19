@@ -24,4 +24,4 @@ Scopes are read from `scp` (Entra ID delegated permissions, space-separated), `s
 
 ---
 
-Authentication: [Authentication](overview.md) · **Scopes** · [Identity providers](identity-providers.md) · [Revocation, sign-in limits and quotas](limits.md) · [Administration](admin.md) · [Web UI sign-in](web-ui-sign-in.md)
+Authentication: [Authentication](overview.md) · **Scopes** · [Identity providers](identity-providers.md) · [Groups](groups.md) · [Revocation, sign-in limits and quotas](limits.md) · [Administration](admin.md) · [Web UI sign-in](web-ui-sign-in.md)

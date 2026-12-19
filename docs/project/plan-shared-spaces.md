@@ -2,7 +2,7 @@
 
 # Plan: shared spaces
 
-**Status (2026-11-28):** built as below, in S1 to S4 (user documentation: [use/sharing.md](../use/sharing.md)).
+**Status (2026-11-28):** built as below, in S1 to S4 (user documentation: [use/sharing.md](../use/sharing.md)). [Groups](#groups) added 2026-12-19.
 
 ## Today
 
@@ -19,7 +19,7 @@ Several callers work in one space, each with a role, and each reading data with 
 
 ## Roles
 
-A space grants a role to a **principal**: a caller ID, exactly as nbsandbox records callers (`alice`, or `kc:3f2a…` for an OIDC subject or client). No check that the principal exists: nbsandbox has no user directory, and a grant waits for its caller's first request. OIDC groups come later, as another kind of principal in the same grants.
+A space grants a role to a **principal**: a caller ID, exactly as nbsandbox records callers (`alice`, or `kc:3f2a…` for an OIDC subject or client). No check that the principal exists: nbsandbox has no user directory, and a grant waits for its caller's first request. A group is another kind of principal in the same grants ([Groups](#groups)).
 
 | | read | write | owner |
 |---|---|---|---|
@@ -92,9 +92,22 @@ space "forecast"   declared (owners)           alice's bindings          bob's b
 3. **S3, the web UI:** spaces list, Members, runs by whom, the Connections section's two parts.
 4. **S4, the rest:** docs (a "Sharing a space" guide; API, gRPC and MCP), the isolation report's access rows, the tour, a soak space with two members.
 
+## Groups
+
+Built 2026-12-19 (user documentation: [use/sharing.md](../use/sharing.md#groups), [auth/groups.md](../auth/groups.md)).
+
+- **Groups come from the identity provider:** `auth.oidc.groups_claim` names the claim (e.g. `groups`; empty, the default: off), and a caller's groups are its string values, matched exactly as the provider sends them (Entra ID: object IDs). Basic-auth users have `groups: [...]` in `users.yaml`. nbsandbox keeps no group directory.
+- **A group principal** in `space_members`: `group:<id_prefix>:<value>`, or `group:basic:<name>` for `users.yaml`, so groups of different providers never collide. `id_prefix` can't be `group` (caller IDs never start with `group:`), nor `basic` with `groups_claim` set. A grant to a group of a provider nbsandbox doesn't take groups from is refused (`400`).
+- **Role resolution:** a caller's role is the highest of the creator's (owner), their own grant and their groups' grants, in one query (`SpaceAccess`, `ListSpaces`); listing includes spaces reached through a group.
+- **The last owner:** a space keeps an owner granted directly. The creator is always one (never a group, never removable), and a space is handed over only to a caller who is an owner by a grant of their own; an administrator can't give a space to a group either. So no change of group can orphan a space.
+- **Checks without a request** (schedule fires, a run's writes through a connection): `caller_groups` (migration 0030) keeps each caller's groups as last seen on an authenticated request (REST, gRPC, web UI), written when they change or when this process last wrote them over a minute ago (half `groups_max_age`, when that is under two minutes). Such checks use them while seen within `auth.groups_max_age` (default 24h, 1s to 720h); older, roles through groups lapse there until the caller's next request, and a schedule that loses its access pauses with a reason saying when the groups were last seen. A check during a request uses the request's own groups for its caller, and the recorded ones for anyone else (an owner ending a member's session).
+- **Listing members** shows a group's grant as its principal (`group:…`); the web UI marks it. The API needs no new field: caller IDs never start with `group:`.
+- **Unchanged:** quotas per space creator and per caller; runs record their caller, not the group; a member through a group binds and uses their own connections. Grants to groups are in the audit log like any grant. Revoking a group doesn't touch its members' bindings (nbsandbox doesn't know who they are); they are unused without a role, and a member granted again finds them.
+- **Not done:** Entra ID's group overage (over 200 groups the token carries a link instead of the claim) isn't followed: such a user has no groups in nbsandbox.
+
 ## Decisions so far
 
-- Roles read, write and owner (2026-11-28); principals are caller IDs, groups later.
+- Roles read, write and owner (2026-11-28); principals are caller IDs, and groups since 2026-12-19 ([Groups](#groups)).
 - Every member sees every run in the space; sessions stay their opener's, which owners can end.
 - Owners declare names and types per environment; each member binds their own connections; a run, session or function call resolves with its caller's bindings.
 - The creator is the space's account for storage quotas and can hand it over; runs and sessions count toward whoever starts them.

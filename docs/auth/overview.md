@@ -39,4 +39,4 @@ A space's owners grant other callers a role in it, by caller ID: [use/sharing.md
 
 ---
 
-Authentication: **Authentication** · [Scopes](scopes.md) · [Identity providers](identity-providers.md) · [Revocation, sign-in limits and quotas](limits.md) · [Administration](admin.md) · [Web UI sign-in](web-ui-sign-in.md)
+Authentication: **Authentication** · [Scopes](scopes.md) · [Identity providers](identity-providers.md) · [Groups](groups.md) · [Revocation, sign-in limits and quotas](limits.md) · [Administration](admin.md) · [Web UI sign-in](web-ui-sign-in.md)
