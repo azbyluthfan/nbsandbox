@@ -147,9 +147,18 @@ func (m *Manager) launch(ctx context.Context, s store.Session) {
 		fail(fmt.Sprintf("could not give the session its connections: %v", err))
 		return
 	}
+	image := m.cfg.Image
+	if m.d.Images != nil { // the space's image, now
+		img, err := m.d.Images.ForSpace(sctx, s.SpaceID)
+		if err != nil {
+			fail(err.Error())
+			return
+		}
+		image = img.Ref
+	}
 	conn, err := m.d.Backend.StartSession(sctx, isolation.SessionSpec{
 		SessionID: s.ID, SpaceID: s.SpaceID, SpaceDir: dir, SpaceReadOnly: s.Mode == store.SessionReadOnly,
-		Image: m.cfg.Image, Runtime: m.cfg.Runtime, Limits: m.cfg.Limits, PackagesDir: pkgDir, MaxMessage: m.cfg.MaxMessage,
+		Image: image, Runtime: m.cfg.Runtime, Limits: m.cfg.Limits, PackagesDir: pkgDir, MaxMessage: m.cfg.MaxMessage,
 		Fetcher: fetcher,
 	})
 	if err != nil {

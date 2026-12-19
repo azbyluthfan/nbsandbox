@@ -34,7 +34,7 @@ func (db *DB) GetSpace(ctx context.Context, owner, id string) (Space, error) {
 
 // spaceCols are the columns spaceScan reads, each prefixed with p.
 func spaceCols(p string) string {
-	return p + "id, " + p + "owner, " + p + "name, " + p + "created_at, " + p + "updated_at, " + p + "expires_after, " + p + "expires_at"
+	return p + "id, " + p + "owner, " + p + "name, " + p + "created_at, " + p + "updated_at, " + p + "expires_after, " + p + "expires_at, " + p + "image"
 }
 
 // spaceScan is one row of spaceCols (and the role, where asked for).
@@ -45,7 +45,7 @@ type spaceScan struct {
 }
 
 func (sc *spaceScan) dest(withRole bool) []any {
-	d := []any{&sc.sp.ID, &sc.sp.Owner, &sc.sp.Name, &sc.created, &sc.updated, &sc.ttl, &sc.expires}
+	d := []any{&sc.sp.ID, &sc.sp.Owner, &sc.sp.Name, &sc.created, &sc.updated, &sc.ttl, &sc.expires, &sc.sp.Image}
 	if withRole {
 		d = append(d, &sc.sp.Role)
 	}
@@ -419,8 +419,8 @@ func (db *DB) createSpace(ctx context.Context, sp Space, maxSpaces int, members 
 			return "", false, ErrSpaceLimit
 		}
 	}
-	if _, err := tx.ExecContext(ctx, "INSERT INTO spaces(id, owner, name, created_at, updated_at, expires_after, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-		sp.ID, sp.Owner, sp.Name, sp.CreatedAt.UnixMilli(), sp.UpdatedAt.UnixMilli(), sp.ExpiresAfter.Milliseconds(), expiresAt(sp)); err != nil {
+	if _, err := tx.ExecContext(ctx, "INSERT INTO spaces(id, owner, name, created_at, updated_at, expires_after, expires_at, image) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+		sp.ID, sp.Owner, sp.Name, sp.CreatedAt.UnixMilli(), sp.UpdatedAt.UnixMilli(), sp.ExpiresAfter.Milliseconds(), expiresAt(sp), sp.Image); err != nil {
 		return "", false, err
 	}
 	for _, m := range members {
@@ -465,4 +465,26 @@ func (db *DB) SetSpaceOwner(ctx context.Context, id, owner string, now time.Time
 	// The creator holds no grant of its own.
 	_, err = db.w.ExecContext(ctx, "DELETE FROM space_members WHERE space_id = ? AND principal = ?", id, owner)
 	return err
+}
+
+// SetSpaceImage changes a space's image (a catalog name; "" default).
+func (db *DB) SetSpaceImage(ctx context.Context, id, image string, now time.Time) error {
+	res, err := db.w.ExecContext(ctx, "UPDATE spaces SET image = ?, updated_at = ? WHERE id = ?", image, now.UnixMilli(), id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// SpaceImage returns a space's image (a catalog name; "" default).
+func (db *DB) SpaceImage(ctx context.Context, id string) (string, error) {
+	var image string
+	err := db.r.QueryRowContext(ctx, "SELECT image FROM spaces WHERE id = ?", id).Scan(&image)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	return image, err
 }

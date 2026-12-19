@@ -13,6 +13,7 @@ import (
 	"github.com/azbyluthfan/nbsandbox/internal/audit"
 	"github.com/azbyluthfan/nbsandbox/internal/auth"
 	"github.com/azbyluthfan/nbsandbox/internal/contract"
+	"github.com/azbyluthfan/nbsandbox/internal/images"
 	"github.com/azbyluthfan/nbsandbox/internal/runs"
 	"github.com/azbyluthfan/nbsandbox/internal/spaces"
 	"github.com/azbyluthfan/nbsandbox/internal/store"
@@ -337,9 +338,17 @@ func classify(err error) errKind {
 		pf  *runs.PackagesFailedError
 		sfe *runs.ErrSizeForbidden
 		ae  *runs.AccessError
+		ia  *images.UnavailableError
+		ir  *images.RetiredError
+		is  *images.ScopeError
+		irq *images.RequirementsError
 	)
 	switch {
 	case err == nil:
+		return refused
+	case errors.As(err, &ia): // being pulled: the fire waits, as for Docker
+		return unavailable
+	case errors.As(err, &ir), errors.As(err, &is), errors.As(err, &irq):
 		return refused
 	case errors.As(err, &ae), errors.As(err, &fe), errors.Is(err, spaces.ErrNotFound):
 		return lostAccess

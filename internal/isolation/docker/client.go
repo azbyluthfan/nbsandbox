@@ -26,6 +26,9 @@ type Client interface {
 	Ping(ctx context.Context) error
 	Info(ctx context.Context) (Info, error)
 	ImageInspect(ctx context.Context, ref string) (Image, error)
+	// ImagePull pulls ref (a catalog image, by digest) and waits until it
+	// is done. No credentials: the daemon's own, or none.
+	ImagePull(ctx context.Context, ref string) error
 	Close() error
 
 	// Container lifecycle. Exactly the calls the socket proxy
@@ -147,6 +150,15 @@ func (m *mobyClient) ImageInspect(ctx context.Context, ref string) (Image, error
 		img.Labels = res.Config.Labels
 	}
 	return img, nil
+}
+
+func (m *mobyClient) ImagePull(ctx context.Context, ref string) error {
+	res, err := m.c.ImagePull(ctx, ref, client.ImagePullOptions{})
+	if err != nil {
+		return err
+	}
+	defer func() { _ = res.Close() }()
+	return res.Wait(ctx)
 }
 
 func (m *mobyClient) Close() error { return m.c.Close() }

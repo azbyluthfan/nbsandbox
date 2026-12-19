@@ -63,6 +63,9 @@ message Space {
   // is now: "" and unset when it never expires.
   string expires_after = 8;
   google.protobuf.Timestamp expires_at = 9;
+  // The runner image its runs and sessions use: a catalog name
+  // ("default": the runner image; docs/use/images.md).
+  string image = 10;
 }
 
 message Member {
@@ -114,6 +117,8 @@ message CreateSpaceRequest {
   // "72h" (1h to spaces.max_expiry), or "0" for never (only while
   // spaces.default_expiry is off). Unset: spaces.default_expiry.
   optional string expires_after = 4;
+  // The space's image: a catalog name ("" or "default": the runner image).
+  string image = 5;
 }
 message Grant {
   string principal = 1; // a caller ID, or a group: group:<provider>:<name>
@@ -136,6 +141,9 @@ message UpdateSpaceRequest {
   // A new expiry, counted from now; "0" removes it (only while
   // spaces.default_expiry is off).
   optional string expires_after = 3;
+  // A new image, a catalog name ("default": the runner image); runs and
+  // sessions that start afterwards use it.
+  optional string image = 4;
 }
 message DeleteSpaceRequest { string space_id = 1; }
 message DeleteSpaceResponse {}
@@ -739,8 +747,9 @@ message RunLimits {
 }
 
 message RunImage {
-  string ref = 1;
+  string ref = 1; // by digest for a catalog image
   string id = 2;
+  string name = 3; // its catalog name ("default": the runner image)
 }
 
 // The short answer for programs: the output if the run succeeded, else why
@@ -793,6 +802,7 @@ message RuntimeImage {
   string ref = 1;
   string id = 2;
   repeated string repo_digests = 3;
+  string name = 4; // its catalog name ("default": the runner image)
 }
 message RuntimeLimits {
   int64 memory_bytes = 1;
@@ -810,7 +820,10 @@ message RuntimeDocker {
   string operating_system = 2;
 }
 
-message GetRuntimeRequest {}
+message GetRuntimeRequest {
+  // A catalog image's name ("" or "default": the runner image).
+  string image = 1;
+}
 message ListWorkersRequest {}
 message ListWorkersResponse {
   repeated Worker items = 1;
@@ -861,7 +874,10 @@ message WorkerSlots {
   int32 active = 1;
   int32 capacity = 2;
 }
-message GetCompletionsRequest {}
+message GetCompletionsRequest {
+  // A catalog image's name ("" or "default": the runner image).
+  string image = 1;
+}
 message Completions {
   string sha256 = 1;
   bytes index_gzip = 2;

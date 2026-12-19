@@ -54,7 +54,8 @@ type Deps struct {
 	// Schedules start runs at set times (nil: none on this server).
 	Schedules *schedules.Service
 	// Runtime describes the runner image and limits (GET /v1/runtime).
-	Runtime func() (RuntimeInfo, error)
+	// Runtime is GET /v1/runtime for a catalog image ("": default).
+	Runtime func(image string) (RuntimeInfo, error)
 	// Workers lists the workers (GET /v1/workers; nil: none).
 	Workers func(ctx context.Context) ([]compute.Worker, error)
 	// Completions opens a stored completion index (gzipped JSON); nil:

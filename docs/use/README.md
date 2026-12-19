@@ -18,4 +18,5 @@ The examples use basic auth, as on a development or small private server. Where 
 - [Interactive sessions](sessions.md): a notebook's live kernel, in the editor or through the API: read-write or read-only files, limits, usage.
 - [Sharing a space](sharing.md): roles (read, write, owner), what sharing trusts, and each member reading data with their own connections.
 - [A space's own packages](packages.md): adding Python packages with a requirements.txt, how the package set is built, and the operator's settings.
+- [Choosing an image](images.md): the runner images a space can run in, setting a space's image, and what is refused.
 - [Behind an agent app](agent-apps.md): one space per conversation, with an expiry, deleted when the conversation ends; what keeps a space alive; sizing.

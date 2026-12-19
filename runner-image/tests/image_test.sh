@@ -23,6 +23,7 @@ check "core packages import"        'inside "python -c \"import papermill, nbcon
 manifest=$(docker image inspect "$IMAGE" --format '{{index .Config.Labels "io.nbsandbox.manifest"}}')
 check "manifest label present"      '[ -n "$manifest" ]'
 check "manifest is valid JSON"      'printf "%s" "$manifest" | python3 -c "import json,sys; m=json.load(sys.stdin); assert m[\"status_schema_version\"]==2 and \"pandas\" in m[\"distributions\"] and m[\"import_names\"][\"sklearn\" if \"sklearn\" in m[\"import_names\"] else \"pandas\"]"'
+check "manifest says its contract" 'printf "%s" "$manifest" | python3 -c "import json,sys; m=json.load(sys.stdin); assert m[\"contract\"]==1 and m[\"runner_version\"], m.get(\"contract\")"'
 check "manifest maps imports"       'printf "%s" "$manifest" | python3 -c "import json,sys; m=json.load(sys.stdin); assert m[\"import_names\"][\"yaml\"]==[\"pyyaml\"], m[\"import_names\"].get(\"yaml\")"'
 check "document packages import"    'inside "python -c \"import pptx, docx, openpyxl, xlsxwriter, reportlab, pypdf, seaborn\""'
 # The documents workload builds a deck, a Word document, two workbooks and a

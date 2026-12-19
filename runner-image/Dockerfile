@@ -57,6 +57,10 @@ RUN printf '%s\n' 'path-exclude=/usr/share/fonts/opentype/noto/NotoSerifCJK*' \
  && useradd --uid 1000 --gid 1000 --no-create-home --home-dir /tmp --shell /usr/sbin/nologin nbsandbox
 
 COPY nbsandbox_runner.py export_manifest.py kernel_startup.py session_bridge.py /opt/nbsandbox/
+# The release this runner is (export_manifest.py's runner_version): images
+# built FROM it say which runner they were built from.
+ARG VERSION=dev
+RUN echo "$VERSION" > /opt/nbsandbox/VERSION
 # The nbsandbox module notebooks import (nbsandbox.output, nbsandbox.parameters),
 # on every Python's path through a .pth file.
 COPY nbsandbox/ /opt/nbsandbox/lib/nbsandbox/

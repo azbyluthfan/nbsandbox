@@ -29,6 +29,9 @@ type SupervisorConfig struct {
 	Host    string // for messages only
 	Image   string // runner image reference
 	Runtime string // "" for Docker's default runtime, or "runsc"
+	// Images are the catalog's other images (refs pinned by digest):
+	// pulled if missing, their manifests read by running them.
+	Images []string
 
 	// Intervals; zero values get production defaults.
 	UpInterval  time.Duration // between checks while up (default 5s)
@@ -60,6 +63,9 @@ type Supervisor struct {
 	compOf   string // the image ID it was read from ("" before)
 	comp     []byte
 	compBusy bool
+
+	// The catalog's other images, by reference (images.go).
+	images map[string]*imageEntry
 }
 
 // NewSupervisor creates a supervisor. Call Run to start checking.
@@ -79,12 +85,19 @@ func NewSupervisor(c Client, cfg SupervisorConfig) *Supervisor {
 	if cfg.Logger == nil {
 		cfg.Logger = slog.Default()
 	}
-	return &Supervisor{
+	s := &Supervisor{
 		cfg:    cfg,
 		client: c,
-		status: Status{DockerErr: errors.New("not checked yet")},
+		status: Status{DockerErr: errors.New("not checked yet"), Ref: cfg.Image},
 		wake:   make(chan struct{}, 1),
+		images: map[string]*imageEntry{},
 	}
+	for _, ref := range cfg.Images {
+		if ref != cfg.Image {
+			s.images[ref] = &imageEntry{state: isolation.ImageState{Err: errors.New("not checked yet")}}
+		}
+	}
+	return s
 }
 
 // Status returns the latest status.
@@ -149,7 +162,7 @@ func (s *Supervisor) check(ctx context.Context) Status {
 		return fn(cctx)
 	}
 
-	var next Status
+	next := Status{Ref: s.cfg.Image}
 	if err := call(s.client.Ping); err != nil {
 		next.DockerErr = fmt.Errorf("docker unreachable at %s: %w", s.hostLabel(), err)
 	} else {
@@ -177,6 +190,15 @@ func (s *Supervisor) check(ctx context.Context) Status {
 				next.Manifest = m
 			}
 		}
+		next.Images = s.checkImages(ctx, call)
+	}
+	if !next.Up {
+		s.mu.RLock()
+		next.Images = make(map[string]isolation.ImageState, len(s.images))
+		for ref, e := range s.images {
+			next.Images[ref] = e.state
+		}
+		s.mu.RUnlock()
 	}
 
 	s.mu.Lock()

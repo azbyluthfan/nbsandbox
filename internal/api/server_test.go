@@ -138,7 +138,7 @@ func newEnvFull(t *testing.T, idp *authtest.IDP, pkgs func(db *store.DB, dataDir
 	sched := schedules.New(schedules.Config{Enabled: true, MaxPerSpace: 20, MaxPerCreator: 100},
 		schedules.Deps{DB: db, Spaces: svc, Runs: mgr, Audit: rec, Log: logger})
 	deps := Deps{Connections: conns, Schedules: sched, Auth: authn, Users: us, Health: health, Metrics: m, Logger: logger, Spaces: svc, MaxUpload: testMaxSpace + 64<<10, Audit: rec,
-		Runs: mgr, Sessions: sess, Shutdown: shutdown, StreamHeartbeat: 50 * time.Millisecond, Runtime: func() (RuntimeInfo, error) {
+		Runs: mgr, Sessions: sess, Shutdown: shutdown, StreamHeartbeat: 50 * time.Millisecond, Runtime: func(string) (RuntimeInfo, error) {
 			var ri RuntimeInfo
 			ri.Image.Ref, ri.PythonVersion, ri.Packages, ri.Runtime = "nbsandbox-runner:test", "3.13.18", map[string]string{"pandas": "3.1.1"}, "runc"
 			return ri, nil

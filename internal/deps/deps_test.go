@@ -111,3 +111,25 @@ func TestParseManifest(t *testing.T) {
 		t.Fatal("Installed normalisation")
 	}
 }
+
+// An image speaks this release's runner contract or the one before; older
+// images (no contract) are refused with what to rebuild from.
+func TestCheckContract(t *testing.T) {
+	for label, ok := range map[string]bool{
+		`{"status_schema_version":2,"contract":1,"runner_version":"0.8.0"}`: true,
+		`{"status_schema_version":2}`:                                       false,
+		`{"status_schema_version":2,"contract":2,"runner_version":"0.9.0"}`: false,
+	} {
+		m, err := ParseManifest(label)
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = m.CheckContract()
+		if (err == nil) != ok {
+			t.Errorf("%s: %v", label, err)
+		}
+		if err != nil && !strings.Contains(err.Error(), "rebuild it FROM the runner image") {
+			t.Errorf("%s: message %v", label, err)
+		}
+	}
+}

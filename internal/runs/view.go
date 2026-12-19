@@ -12,6 +12,7 @@ import (
 
 	"github.com/azbyluthfan/nbsandbox/internal/contract"
 	"github.com/azbyluthfan/nbsandbox/internal/deps"
+	"github.com/azbyluthfan/nbsandbox/internal/images"
 	"github.com/azbyluthfan/nbsandbox/internal/isolation"
 	"github.com/azbyluthfan/nbsandbox/internal/spaces"
 	"github.com/azbyluthfan/nbsandbox/internal/store"
@@ -76,10 +77,13 @@ type ResultLimits struct {
 	LogBytes       int64   `json:"log_bytes"`
 }
 
-// ResultImage identifies the runner image.
+// ResultImage identifies the image the run ran in: its catalog name
+// (docs/use/images.md), its reference (by digest for a catalog image) and
+// its ID.
 type ResultImage struct {
-	Ref string `json:"ref"`
-	ID  string `json:"id,omitempty"`
+	Name string `json:"name,omitempty"`
+	Ref  string `json:"ref"`
+	ID   string `json:"id,omitempty"`
 }
 
 func (c *core) buildResult(ctx context.Context, r store.Run, out Outcome, ws *WrapperStatus, res isolation.RunResult,
@@ -95,7 +99,7 @@ func (c *core) buildResult(ctx context.Context, r store.Run, out Outcome, ws *Wr
 			MemoryBytes: lim.MemoryBytes, CPUs: float64(lim.NanoCPUs) / 1e9, PIDs: lim.PIDs,
 			TmpBytes: lim.TmpfsBytes, TimeoutSeconds: timeout.Seconds(), LogBytes: c.cfg.LogCap,
 		},
-		Image:   ResultImage{Ref: c.cfg.Image, ID: c.d.ImageID()},
+		Image:   ResultImage{Name: images.Default, Ref: c.cfg.Image, ID: c.d.ImageID()},
 		Runtime: runtimeName(c.cfg.Runtime), CreatedAt: r.CreatedAt.UTC(), StartedAt: utc(started), FinishedAt: finished.UTC(),
 	}
 	if r.DependencyWarnings != "" {

@@ -23,6 +23,7 @@ import (
 	"github.com/azbyluthfan/nbsandbox/internal/connections"
 	"github.com/azbyluthfan/nbsandbox/internal/contract"
 	"github.com/azbyluthfan/nbsandbox/internal/deps"
+	"github.com/azbyluthfan/nbsandbox/internal/images"
 	"github.com/azbyluthfan/nbsandbox/internal/isolation"
 	"github.com/azbyluthfan/nbsandbox/internal/logs"
 	"github.com/azbyluthfan/nbsandbox/internal/obs"
@@ -138,6 +139,9 @@ type Deps struct {
 	Backend  isolation.Backend
 	Manifest func() *deps.Manifest // nil result: check skipped
 	ImageID  func() string
+	// Images chooses the image of each run: its space's (nil: the runner
+	// image for every run).
+	Images *images.Chooser
 	// Packages builds spaces' package sets (nil or disabled: none).
 	Packages *packages.Service
 	// Data gives runs their external data (nil: connections are off).
@@ -368,6 +372,10 @@ func (m *Manager) submit(ctx context.Context, owner, spaceID string, req SubmitR
 	if err := CheckLanguage(nb); err != nil {
 		return View{}, false, err
 	}
+	img, err := m.chooseImage(ctx, spaceID)
+	if err != nil {
+		return View{}, false, err
+	}
 	pkgs, err := m.packageSet(ctx, spaceID, sub)
 	if err != nil {
 		return View{}, false, err
@@ -377,7 +385,11 @@ func (m *Manager) submit(ctx context.Context, owner, spaceID string, req SubmitR
 		return View{}, false, err
 	}
 	var warnings []deps.Warning
-	if man := m.d.Manifest(); man != nil {
+	man := m.d.Manifest()
+	if !img.Default() {
+		man = img.Manifest
+	}
+	if man != nil {
 		var unsure bool
 		warnings, unsure = withoutProvided(deps.Check(man, m.d.Spaces, spaceID, req.Notebook, nb), pkgs)
 		if len(warnings) > 0 && m.cfg.DependencyCheck == "reject" && !unsure {
@@ -956,4 +968,14 @@ func (m *Manager) chooseSize(ctx context.Context, name string) (string, error) {
 		return "", &ErrSizeForbidden{Size: name}
 	}
 	return name, nil
+}
+
+// chooseImage checks the image a new run would get now (its space's: still
+// offered, usable by the caller, ready on the workers). The run takes the
+// space's image again when it starts.
+func (m *Manager) chooseImage(ctx context.Context, spaceID string) (images.Chosen, error) {
+	if m.d.Images == nil {
+		return images.Chosen{Name: images.Default, Ref: m.cfg.Image}, nil
+	}
+	return m.d.Images.ForSpace(ctx, spaceID)
 }

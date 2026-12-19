@@ -16,4 +16,4 @@ What [interactive sessions](../use/sessions.md) need from a deployment, and how 
 
 ---
 
-Operating nbsandbox: [Monitoring](monitoring.md) · [The audit log](audit-log.md) · [Backup and restore](backup.md) · [Upgrading](upgrade.md) · [Capacity and run sizes](capacity.md) · [Operating connections](connections.md) · **Operating sessions** · [Operating schedules](schedules.md) · [Runbooks](runbooks.md)
+Operating nbsandbox: [Monitoring](monitoring.md) · [The audit log](audit-log.md) · [Backup and restore](backup.md) · [Upgrading](upgrade.md) · [Capacity and run sizes](capacity.md) · [Images](images.md) · [Operating connections](connections.md) · **Operating sessions** · [Operating schedules](schedules.md) · [Runbooks](runbooks.md)

@@ -29,8 +29,8 @@ func TestCompletions(t *testing.T) {
 
 	d := e.deps
 	base := d.Runtime
-	d.Runtime = func() (RuntimeInfo, error) {
-		ri, err := base()
+	d.Runtime = func(image string) (RuntimeInfo, error) {
+		ri, err := base(image)
 		ri.Completions = ref
 		return ri, err
 	}

@@ -32,8 +32,11 @@ func buildContainerConfig(spec isolation.RunSpec) (*container.Config, *container
 
 	cfg := &container.Config{
 		Image: spec.Image,
-		Cmd:   []string{spec.Notebook},
-		User:  "1000:1000",
+		// The command is nbsandboxd's, never the image's: an image built
+		// FROM the runner image may set its own ENTRYPOINT.
+		Entrypoint: []string{"python", isolation.RunnerScript},
+		Cmd:        []string{spec.Notebook},
+		User:       "1000:1000",
 		// Environment allowlist: nothing from nbsandboxd's own environment.
 		Env: []string{
 			"HOME=/tmp",

@@ -6,6 +6,9 @@ package isolation
 import (
 	"context"
 	"errors"
+	"maps"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/azbyluthfan/nbsandbox/internal/deps"
@@ -156,6 +159,14 @@ const (
 	FetcherHTTPEnv  = "NBSANDBOX_FETCHER_HTTP"
 )
 
+// RunnerScript is the runner's entry point in every runner image (and in
+// every image built FROM it), ManifestScript the script that prints its
+// manifest.
+const (
+	RunnerScript   = "/opt/nbsandbox/nbsandbox_runner.py"
+	ManifestScript = "/opt/nbsandbox/export_manifest.py"
+)
+
 // PackagesPath is where a run sees its space's package set.
 const PackagesPath = "/opt/nbsandbox/packages"
 
@@ -271,6 +282,68 @@ type Status struct {
 	// Completions is the runner image's completion index for editors
 	// (gzipped JSON, CompletionsPath); nil until read, or if the image has none.
 	Completions []byte
+	// Ref is the runner image's reference (docker.image): the catalog's
+	// default image, whose state the fields above are.
+	Ref string
+	// Images are the catalog's other images, and the digests published
+	// function versions pinned, by reference (docs/project/plan-images.md).
+	Images map[string]ImageState
+}
+
+// ImageState is what a backend knows about one runner image.
+type ImageState struct {
+	Image    Image          // its ID and digests (empty until present)
+	Manifest *deps.Manifest // read by running the image; nil until read
+	// Completions is its completion index for editors; nil until read, or
+	// if it has none.
+	Completions []byte
+	// Err says why runs can't use it now (missing, being pulled, no
+	// manifest, a contract this nbsandboxd doesn't speak); nil when ready.
+	Err error
+}
+
+// ErrImageUnknown: the backend hasn't been asked for this image yet.
+var ErrImageUnknown = errors.New("not known to this worker yet")
+
+// StateOf is the state of the image ref: the runner image's for "" or
+// Ref, a catalog image's otherwise.
+func (s Status) StateOf(ref string) ImageState {
+	if ref == "" || ref == s.Ref {
+		st := ImageState{Image: s.Image, Manifest: s.Manifest, Completions: s.Completions, Err: s.ImageErr}
+		if !s.Up && st.Err == nil {
+			st.Err = errors.New("the backend is unreachable")
+		}
+		return st
+	}
+	st, ok := s.Images[ref]
+	if !ok {
+		return ImageState{Err: ErrImageUnknown}
+	}
+	if !s.Up && st.Err == nil {
+		st.Err = errors.New("the backend is unreachable")
+	}
+	return st
+}
+
+// ImagesCheck is the catalog images' part of the "runner_image" readiness
+// check: nil when each is ready, otherwise what is wrong with each.
+func ImagesCheck(images map[string]ImageState) error {
+	var errs []string
+	for _, ref := range slices.Sorted(maps.Keys(images)) {
+		if err := images[ref].Err; err != nil {
+			errs = append(errs, err.Error())
+		}
+	}
+	if len(errs) == 0 {
+		return nil
+	}
+	return errors.New(strings.Join(errs, "; "))
+}
+
+// ImageWanter is a backend supervisor that can be asked for more images
+// than its catalog: a published function version's digest, on first use.
+type ImageWanter interface {
+	Want(refs ...string)
 }
 
 // RunEventsFile is the file in the run's folder the runner and the notebook

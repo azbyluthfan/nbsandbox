@@ -25,6 +25,7 @@ const (
 	CodeVersionMismatch     = "version_mismatch"   // the file changed since the version given (412)
 	CodeVersionRequired     = "version_required"   // replacing a file needs If-Match (428)
 	CodeDockerUnavailable   = "docker_unavailable"
+	CodeImageUnavailable    = "image_unavailable"    // the space's image isn't ready on the workers yet (503, Retry-After)
 	CodeTooManyRequests     = "too_many_requests"    // too many failed sign-ins (429, Retry-After)
 	CodePackagesFailed      = "packages_failed"      // the space's requirements.txt could not be built (422)
 	CodeSessionsUnavailable = "sessions_unavailable" // no worker can hold the session now (drained, or none runs sessions) (503)

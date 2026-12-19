@@ -39,4 +39,4 @@ The Helm chart has them under `schedules:` (`minInterval`, `maxPerSpace`, `maxPe
 
 ---
 
-Operating nbsandbox: [Monitoring](monitoring.md) · [The audit log](audit-log.md) · [Backup and restore](backup.md) · [Upgrading](upgrade.md) · [Capacity and run sizes](capacity.md) · [Operating connections](connections.md) · [Operating sessions](sessions.md) · **Operating schedules** · [Runbooks](runbooks.md)
+Operating nbsandbox: [Monitoring](monitoring.md) · [The audit log](audit-log.md) · [Backup and restore](backup.md) · [Upgrading](upgrade.md) · [Capacity and run sizes](capacity.md) · [Images](images.md) · [Operating connections](connections.md) · [Operating sessions](sessions.md) · **Operating schedules** · [Runbooks](runbooks.md)

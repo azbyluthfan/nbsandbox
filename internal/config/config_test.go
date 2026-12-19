@@ -655,3 +655,59 @@ func TestNeedsUsers(t *testing.T) {
 		}
 	}
 }
+
+// The image catalog (docs/project/plan-images.md, I1 and I3): refs pinned by
+// digest from an allowed registry, names like sizes', default reserved, and
+// gVisor or a sandbox RuntimeClass unless the image is trusted.
+func TestImageCatalog(t *testing.T) {
+	const ref = "ghcr.io/acme/docs@sha256:4f00000000000000000000000000000000000000000000000000000000000000"
+	ok := func() Settings {
+		s := Default()
+		s.Docker.Runtime = "runsc"
+		s.Images = Images{AllowedRegistries: []string{"ghcr.io/acme/"}, Catalog: map[string]CatalogImage{
+			"docs": {Ref: ref, Description: "LibreOffice"}}}
+		return s
+	}
+	if err := ok().Validate(); err != nil {
+		t.Fatal(err)
+	}
+	if w := ok().ImageWarnings(); len(w) != 0 {
+		t.Fatalf("warnings under gVisor: %v", w)
+	}
+	for name, mod := range map[string]func(*Settings){
+		"a tag":            func(s *Settings) { s.Images.Catalog["docs"] = CatalogImage{Ref: "ghcr.io/acme/docs:1.0"} },
+		"short digest":     func(s *Settings) { s.Images.Catalog["docs"] = CatalogImage{Ref: "ghcr.io/acme/docs@sha256:4f"} },
+		"other registry":   func(s *Settings) { s.Images.AllowedRegistries = []string{"ghcr.io/other/"} },
+		"no registries":    func(s *Settings) { s.Images.AllowedRegistries = nil },
+		"default":          func(s *Settings) { s.Images.Catalog["default"] = CatalogImage{Ref: ref} },
+		"bad name":         func(s *Settings) { s.Images.Catalog["Docs!"] = CatalogImage{Ref: ref} },
+		"runc":             func(s *Settings) { s.Docker.Runtime = "" },
+		"k8s without RC":   func(s *Settings) { s.Backend, s.Docker.Runtime = "kubernetes", "" },
+		"scope with space": func(s *Settings) { s.Images.Catalog["docs"] = CatalogImage{Ref: ref, Scope: "a b"} },
+	} {
+		s := ok()
+		mod(&s)
+		if err := s.Validate(); err == nil || !strings.Contains(err.Error(), "images.") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	// Trusted: runc is allowed, with a warning; a sandbox RuntimeClass is
+	// enough on Kubernetes.
+	s := ok()
+	s.Docker.Runtime = ""
+	s.Images.Catalog["docs"] = CatalogImage{Ref: ref, Trusted: true}
+	if err := s.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	if w := s.ImageWarnings(); len(w) != 1 || !strings.Contains(w[0], `"docs"`) {
+		t.Fatalf("warnings: %v", w)
+	}
+	s = ok()
+	s.Backend, s.Docker.Runtime, s.Kubernetes.RuntimeClass = "kubernetes", "", "gvisor"
+	if err := s.Validate(); err != nil && strings.Contains(err.Error(), "images.") {
+		t.Fatal(err)
+	}
+	if names := ok().ImageNames(); len(names) != 1 || names[0] != "docs" {
+		t.Fatalf("names %v", names)
+	}
+}

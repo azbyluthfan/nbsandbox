@@ -43,8 +43,11 @@ type Space struct {
 	Role      string                 `protobuf:"bytes,7,opt,name=role,proto3" json:"role,omitempty"`   // the caller's role in it: read, write or owner
 	// How long it may go unused before it is deleted ("72h"), and when that
 	// is now: "" and unset when it never expires.
-	ExpiresAfter  string                 `protobuf:"bytes,8,opt,name=expires_after,json=expiresAfter,proto3" json:"expires_after,omitempty"`
-	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	ExpiresAfter string                 `protobuf:"bytes,8,opt,name=expires_after,json=expiresAfter,proto3" json:"expires_after,omitempty"`
+	ExpiresAt    *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	// The runner image its runs and sessions use: a catalog name
+	// ("default": the runner image; docs/use/images.md).
+	Image         string `protobuf:"bytes,10,opt,name=image,proto3" json:"image,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -140,6 +143,13 @@ func (x *Space) GetExpiresAt() *timestamppb.Timestamp {
 		return x.ExpiresAt
 	}
 	return nil
+}
+
+func (x *Space) GetImage() string {
+	if x != nil {
+		return x.Image
+	}
+	return ""
 }
 
 type Member struct {
@@ -588,7 +598,9 @@ type CreateSpaceRequest struct {
 	// Delete the space once it has gone unused this long: a duration such as
 	// "72h" (1h to spaces.max_expiry), or "0" for never (only while
 	// spaces.default_expiry is off). Unset: spaces.default_expiry.
-	ExpiresAfter  *string `protobuf:"bytes,4,opt,name=expires_after,json=expiresAfter,proto3,oneof" json:"expires_after,omitempty"`
+	ExpiresAfter *string `protobuf:"bytes,4,opt,name=expires_after,json=expiresAfter,proto3,oneof" json:"expires_after,omitempty"`
+	// The space's image: a catalog name ("" or "default": the runner image).
+	Image         string `protobuf:"bytes,5,opt,name=image,proto3" json:"image,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -647,6 +659,13 @@ func (x *CreateSpaceRequest) GetIdempotencyKey() string {
 func (x *CreateSpaceRequest) GetExpiresAfter() string {
 	if x != nil && x.ExpiresAfter != nil {
 		return *x.ExpiresAfter
+	}
+	return ""
+}
+
+func (x *CreateSpaceRequest) GetImage() string {
+	if x != nil {
+		return x.Image
 	}
 	return ""
 }
@@ -866,7 +885,10 @@ type UpdateSpaceRequest struct {
 	Name    *string                `protobuf:"bytes,2,opt,name=name,proto3,oneof" json:"name,omitempty"`
 	// A new expiry, counted from now; "0" removes it (only while
 	// spaces.default_expiry is off).
-	ExpiresAfter  *string `protobuf:"bytes,3,opt,name=expires_after,json=expiresAfter,proto3,oneof" json:"expires_after,omitempty"`
+	ExpiresAfter *string `protobuf:"bytes,3,opt,name=expires_after,json=expiresAfter,proto3,oneof" json:"expires_after,omitempty"`
+	// A new image, a catalog name ("default": the runner image); runs and
+	// sessions that start afterwards use it.
+	Image         *string `protobuf:"bytes,4,opt,name=image,proto3,oneof" json:"image,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -918,6 +940,13 @@ func (x *UpdateSpaceRequest) GetName() string {
 func (x *UpdateSpaceRequest) GetExpiresAfter() string {
 	if x != nil && x.ExpiresAfter != nil {
 		return *x.ExpiresAfter
+	}
+	return ""
+}
+
+func (x *UpdateSpaceRequest) GetImage() string {
+	if x != nil && x.Image != nil {
+		return *x.Image
 	}
 	return ""
 }
@@ -6242,8 +6271,9 @@ func (x *RunLimits) GetLogBytes() int64 {
 
 type RunImage struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Ref           string                 `protobuf:"bytes,1,opt,name=ref,proto3" json:"ref,omitempty"`
+	Ref           string                 `protobuf:"bytes,1,opt,name=ref,proto3" json:"ref,omitempty"` // by digest for a catalog image
 	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	Name          string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"` // its catalog name ("default": the runner image)
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -6288,6 +6318,13 @@ func (x *RunImage) GetRef() string {
 func (x *RunImage) GetId() string {
 	if x != nil {
 		return x.Id
+	}
+	return ""
+}
+
+func (x *RunImage) GetName() string {
+	if x != nil {
+		return x.Name
 	}
 	return ""
 }
@@ -6721,6 +6758,7 @@ type RuntimeImage struct {
 	Ref           string                 `protobuf:"bytes,1,opt,name=ref,proto3" json:"ref,omitempty"`
 	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
 	RepoDigests   []string               `protobuf:"bytes,3,rep,name=repo_digests,json=repoDigests,proto3" json:"repo_digests,omitempty"`
+	Name          string                 `protobuf:"bytes,4,opt,name=name,proto3" json:"name,omitempty"` // its catalog name ("default": the runner image)
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -6774,6 +6812,13 @@ func (x *RuntimeImage) GetRepoDigests() []string {
 		return x.RepoDigests
 	}
 	return nil
+}
+
+func (x *RuntimeImage) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
 }
 
 type RuntimeLimits struct {
@@ -6937,7 +6982,9 @@ func (x *RuntimeDocker) GetOperatingSystem() string {
 }
 
 type GetRuntimeRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// A catalog image's name ("" or "default": the runner image).
+	Image         string `protobuf:"bytes,1,opt,name=image,proto3" json:"image,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -6970,6 +7017,13 @@ func (x *GetRuntimeRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use GetRuntimeRequest.ProtoReflect.Descriptor instead.
 func (*GetRuntimeRequest) Descriptor() ([]byte, []int) {
 	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{98}
+}
+
+func (x *GetRuntimeRequest) GetImage() string {
+	if x != nil {
+		return x.Image
+	}
+	return ""
 }
 
 type ListWorkersRequest struct {
@@ -7561,7 +7615,9 @@ func (x *WorkerSlots) GetCapacity() int32 {
 }
 
 type GetCompletionsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// A catalog image's name ("" or "default": the runner image).
+	Image         string `protobuf:"bytes,1,opt,name=image,proto3" json:"image,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -7594,6 +7650,13 @@ func (x *GetCompletionsRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use GetCompletionsRequest.ProtoReflect.Descriptor instead.
 func (*GetCompletionsRequest) Descriptor() ([]byte, []int) {
 	return file_nbsandbox_v1_nbsandbox_proto_rawDescGZIP(), []int{108}
+}
+
+func (x *GetCompletionsRequest) GetImage() string {
+	if x != nil {
+		return x.Image
+	}
+	return ""
 }
 
 type Completions struct {
@@ -11781,7 +11844,7 @@ var File_nbsandbox_v1_nbsandbox_proto protoreflect.FileDescriptor
 
 const file_nbsandbox_v1_nbsandbox_proto_rawDesc = "" +
 	"\n" +
-	"\x1cnbsandbox/v1/nbsandbox.proto\x12\fnbsandbox.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xd6\x02\n" +
+	"\x1cnbsandbox/v1/nbsandbox.proto\x12\fnbsandbox.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xec\x02\n" +
 	"\x05Space\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x129\n" +
@@ -11794,7 +11857,9 @@ const file_nbsandbox_v1_nbsandbox_proto_rawDesc = "" +
 	"\x04role\x18\a \x01(\tR\x04role\x12#\n" +
 	"\rexpires_after\x18\b \x01(\tR\fexpiresAfter\x129\n" +
 	"\n" +
-	"expires_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\xae\x01\n" +
+	"expires_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12\x14\n" +
+	"\x05image\x18\n" +
+	" \x01(\tR\x05image\"\xae\x01\n" +
 	"\x06Member\x12\x1c\n" +
 	"\tprincipal\x18\x01 \x01(\tR\tprincipal\x12\x12\n" +
 	"\x04role\x18\x02 \x01(\tR\x04role\x12\x18\n" +
@@ -11825,12 +11890,13 @@ const file_nbsandbox_v1_nbsandbox_proto_rawDesc = "" +
 	"quotaBytes\x12\x1d\n" +
 	"\n" +
 	"file_count\x18\x03 \x01(\x03R\tfileCount\x12\x1b\n" +
-	"\trun_count\x18\x04 \x01(\x05R\brunCount\"\xbc\x01\n" +
+	"\trun_count\x18\x04 \x01(\x05R\brunCount\"\xd2\x01\n" +
 	"\x12CreateSpaceRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12-\n" +
 	"\amembers\x18\x02 \x03(\v2\x13.nbsandbox.v1.GrantR\amembers\x12'\n" +
 	"\x0fidempotency_key\x18\x03 \x01(\tR\x0eidempotencyKey\x12(\n" +
-	"\rexpires_after\x18\x04 \x01(\tH\x00R\fexpiresAfter\x88\x01\x01B\x10\n" +
+	"\rexpires_after\x18\x04 \x01(\tH\x00R\fexpiresAfter\x88\x01\x01\x12\x14\n" +
+	"\x05image\x18\x05 \x01(\tR\x05imageB\x10\n" +
 	"\x0e_expires_after\"9\n" +
 	"\x05Grant\x12\x1c\n" +
 	"\tprincipal\x18\x01 \x01(\tR\tprincipal\x12\x12\n" +
@@ -11844,13 +11910,15 @@ const file_nbsandbox_v1_nbsandbox_proto_rawDesc = "" +
 	"\vnext_cursor\x18\x02 \x01(\tR\n" +
 	"nextCursor\",\n" +
 	"\x0fGetSpaceRequest\x12\x19\n" +
-	"\bspace_id\x18\x01 \x01(\tR\aspaceId\"\x8d\x01\n" +
+	"\bspace_id\x18\x01 \x01(\tR\aspaceId\"\xb2\x01\n" +
 	"\x12UpdateSpaceRequest\x12\x19\n" +
 	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x17\n" +
 	"\x04name\x18\x02 \x01(\tH\x00R\x04name\x88\x01\x01\x12(\n" +
-	"\rexpires_after\x18\x03 \x01(\tH\x01R\fexpiresAfter\x88\x01\x01B\a\n" +
+	"\rexpires_after\x18\x03 \x01(\tH\x01R\fexpiresAfter\x88\x01\x01\x12\x19\n" +
+	"\x05image\x18\x04 \x01(\tH\x02R\x05image\x88\x01\x01B\a\n" +
 	"\x05_nameB\x10\n" +
-	"\x0e_expires_after\"/\n" +
+	"\x0e_expires_afterB\b\n" +
+	"\x06_image\"/\n" +
 	"\x12DeleteSpaceRequest\x12\x19\n" +
 	"\bspace_id\x18\x01 \x01(\tR\aspaceId\"\x15\n" +
 	"\x13DeleteSpaceResponse\"\x94\x01\n" +
@@ -12330,10 +12398,11 @@ const file_nbsandbox_v1_nbsandbox_proto_rawDesc = "" +
 	"\x04pids\x18\x03 \x01(\x03R\x04pids\x12\x1b\n" +
 	"\ttmp_bytes\x18\x04 \x01(\x03R\btmpBytes\x12'\n" +
 	"\x0ftimeout_seconds\x18\x05 \x01(\x01R\x0etimeoutSeconds\x12\x1b\n" +
-	"\tlog_bytes\x18\x06 \x01(\x03R\blogBytes\",\n" +
+	"\tlog_bytes\x18\x06 \x01(\x03R\blogBytes\"@\n" +
 	"\bRunImage\x12\x10\n" +
 	"\x03ref\x18\x01 \x01(\tR\x03ref\x12\x0e\n" +
-	"\x02id\x18\x02 \x01(\tR\x02id\"\x8d\x02\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\"\x8d\x02\n" +
 	"\x06Result\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\tR\x06status\x12\x1a\n" +
@@ -12378,11 +12447,12 @@ const file_nbsandbox_v1_nbsandbox_proto_rawDesc = "" +
 	"\vcompletions\x18\b \x01(\v2 .nbsandbox.v1.RuntimeCompletionsR\vcompletions\x1a;\n" +
 	"\rPackagesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"S\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"g\n" +
 	"\fRuntimeImage\x12\x10\n" +
 	"\x03ref\x18\x01 \x01(\tR\x03ref\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12!\n" +
-	"\frepo_digests\x18\x03 \x03(\tR\vrepoDigests\"\xad\x02\n" +
+	"\frepo_digests\x18\x03 \x03(\tR\vrepoDigests\x12\x12\n" +
+	"\x04name\x18\x04 \x01(\tR\x04name\"\xad\x02\n" +
 	"\rRuntimeLimits\x12!\n" +
 	"\fmemory_bytes\x18\x01 \x01(\x03R\vmemoryBytes\x12\x12\n" +
 	"\x04cpus\x18\x02 \x01(\x01R\x04cpus\x12\x12\n" +
@@ -12395,8 +12465,9 @@ const file_nbsandbox_v1_nbsandbox_proto_rawDesc = "" +
 	"\vconcurrency\x18\t \x01(\x05R\vconcurrency\"T\n" +
 	"\rRuntimeDocker\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12)\n" +
-	"\x10operating_system\x18\x02 \x01(\tR\x0foperatingSystem\"\x13\n" +
-	"\x11GetRuntimeRequest\"\x14\n" +
+	"\x10operating_system\x18\x02 \x01(\tR\x0foperatingSystem\")\n" +
+	"\x11GetRuntimeRequest\x12\x14\n" +
+	"\x05image\x18\x01 \x01(\tR\x05image\"\x14\n" +
 	"\x12ListWorkersRequest\"A\n" +
 	"\x13ListWorkersResponse\x12*\n" +
 	"\x05items\x18\x01 \x03(\v2\x14.nbsandbox.v1.WorkerR\x05items\"\xed\x03\n" +
@@ -12445,8 +12516,9 @@ const file_nbsandbox_v1_nbsandbox_proto_rawDesc = "" +
 	"\x17_write_bytes_per_second\"A\n" +
 	"\vWorkerSlots\x12\x16\n" +
 	"\x06active\x18\x01 \x01(\x05R\x06active\x12\x1a\n" +
-	"\bcapacity\x18\x02 \x01(\x05R\bcapacity\"\x17\n" +
-	"\x15GetCompletionsRequest\"D\n" +
+	"\bcapacity\x18\x02 \x01(\x05R\bcapacity\"-\n" +
+	"\x15GetCompletionsRequest\x12\x14\n" +
+	"\x05image\x18\x01 \x01(\tR\x05image\"D\n" +
 	"\vCompletions\x12\x16\n" +
 	"\x06sha256\x18\x01 \x01(\tR\x06sha256\x12\x1d\n" +
 	"\n" +

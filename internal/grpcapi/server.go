@@ -31,6 +31,7 @@ import (
 	"github.com/azbyluthfan/nbsandbox/internal/completions"
 	"github.com/azbyluthfan/nbsandbox/internal/compute"
 	"github.com/azbyluthfan/nbsandbox/internal/connections"
+	"github.com/azbyluthfan/nbsandbox/internal/images"
 	"github.com/azbyluthfan/nbsandbox/internal/runs"
 	"github.com/azbyluthfan/nbsandbox/internal/schedules"
 	"github.com/azbyluthfan/nbsandbox/internal/sessions"
@@ -43,7 +44,7 @@ type Deps struct {
 	Auth    *auth.Authenticator
 	Spaces  *spaces.Service
 	Runs    *runs.Manager
-	Runtime func() (api.RuntimeInfo, error)
+	Runtime func(image string) (api.RuntimeInfo, error)
 	// Workers lists the workers (ListWorkers; nil: none).
 	Workers     func(ctx context.Context) ([]compute.Worker, error)
 	Completions func(ctx context.Context, ref completions.Ref) (io.ReadCloser, error)
@@ -338,11 +339,24 @@ func (s *server) toErr(err error) error {
 		pf   *runs.PackagesFailedError
 		rl   *runs.LimitError
 		sf   *runs.ErrSizeForbidden
+		iu   *images.UnknownError
+		ir   *images.RetiredError
+		is   *images.ScopeError
+		irq  *images.RequirementsError
+		ia   *images.UnavailableError
 		code connect.Code
 	)
 	switch {
 	case errors.As(err, &ce):
 		return ce
+	case errors.As(err, &ia):
+		return retryAfter(connect.NewError(connect.CodeUnavailable, err), images.RetryAfter)
+	case errors.As(err, &is):
+		code = connect.CodePermissionDenied
+	case errors.As(err, &ir):
+		code = connect.CodeFailedPrecondition
+	case errors.As(err, &iu), errors.As(err, &irq):
+		code = connect.CodeInvalidArgument
 	// Retry-After as REST sends it (internal/api/runs.go).
 	case errors.As(err, &rl):
 		return retryAfter(connect.NewError(connect.CodeResourceExhausted, err), runs.LimitRetryAfter)

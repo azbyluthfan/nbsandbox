@@ -21,6 +21,8 @@ import (
 // noContainers gives a fake the container methods it doesn't care about.
 type noContainers struct{}
 
+func (noContainers) ImagePull(context.Context, string) error { return errors.New("not implemented") }
+
 func (noContainers) ContainerCreate(context.Context, string, *container.Config, *container.HostConfig) (string, error) {
 	return "", errors.New("not implemented")
 }
@@ -109,6 +111,10 @@ func (f *fakeDocker) Info(ctx context.Context) (Info, error) {
 func (f *fakeDocker) ImageInspect(ctx context.Context, _ string) (Image, error) {
 	f.record(ctx, "image")
 	return Image{}, nil
+}
+func (f *fakeDocker) ImagePull(ctx context.Context, _ string) error {
+	f.record(ctx, "pull")
+	return nil
 }
 func (f *fakeDocker) Close() error { return nil }
 

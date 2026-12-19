@@ -69,8 +69,8 @@ func (s *server) answer(ctx context.Context, spaceID, runID string, wait time.Du
 	return &pb.RunOrResult{Answer: &pb.RunOrResult_Run{Run: r}}, nil
 }
 
-func (s *server) GetRuntime(_ context.Context, _ *connect.Request[pb.GetRuntimeRequest]) (*connect.Response[pb.Runtime], error) {
-	info, err := s.d.Runtime()
+func (s *server) GetRuntime(_ context.Context, req *connect.Request[pb.GetRuntimeRequest]) (*connect.Response[pb.Runtime], error) {
+	info, err := s.d.Runtime(req.Msg.Image)
 	if err != nil {
 		return nil, s.toErr(err)
 	}
@@ -437,8 +437,8 @@ func (s *server) followResult(ctx context.Context, spaceID, runID string, after 
 	}
 }
 
-func (s *server) GetCompletions(ctx context.Context, _ *connect.Request[pb.GetCompletionsRequest]) (*connect.Response[pb.Completions], error) {
-	info, err := s.d.Runtime()
+func (s *server) GetCompletions(ctx context.Context, req *connect.Request[pb.GetCompletionsRequest]) (*connect.Response[pb.Completions], error) {
+	info, err := s.d.Runtime(req.Msg.Image)
 	if err != nil {
 		return nil, s.toErr(err)
 	}

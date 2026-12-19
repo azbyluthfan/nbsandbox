@@ -31,13 +31,16 @@ type Space struct {
 	// (zero when it never expires).
 	ExpiresAfter time.Duration
 	ExpiresAt    time.Time
+	// Image is the runner image its runs and sessions use: a catalog name
+	// ("" for the runner image, default).
+	Image string
 }
 
 // CreateSpace inserts a space.
 func (db *DB) CreateSpace(ctx context.Context, sp Space) error {
 	_, err := db.w.ExecContext(ctx,
-		"INSERT INTO spaces(id, owner, name, created_at, updated_at, expires_after, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-		sp.ID, sp.Owner, sp.Name, sp.CreatedAt.UnixMilli(), sp.UpdatedAt.UnixMilli(), sp.ExpiresAfter.Milliseconds(), expiresAt(sp))
+		"INSERT INTO spaces(id, owner, name, created_at, updated_at, expires_after, expires_at, image) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+		sp.ID, sp.Owner, sp.Name, sp.CreatedAt.UnixMilli(), sp.UpdatedAt.UnixMilli(), sp.ExpiresAfter.Milliseconds(), expiresAt(sp), sp.Image)
 	return err
 }
 

@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -51,10 +52,13 @@ type Settings struct {
 	Backend    string     `yaml:"backend"`
 	Docker     Docker     `yaml:"docker"`
 	Kubernetes Kubernetes `yaml:"kubernetes"`
-	Limits     Limits     `yaml:"limits"`
-	Uploads    Uploads    `yaml:"uploads"`
-	Quotas     Quotas     `yaml:"quotas"`
-	Runs       Runs       `yaml:"runs"`
+	// Images are the runner images spaces may choose besides the default
+	// (docs/project/plan-images.md).
+	Images  Images  `yaml:"images"`
+	Limits  Limits  `yaml:"limits"`
+	Uploads Uploads `yaml:"uploads"`
+	Quotas  Quotas  `yaml:"quotas"`
+	Runs    Runs    `yaml:"runs"`
 	// Spaces configures spaces' expiry (docs/use/spaces-and-files.md).
 	Spaces Spaces `yaml:"spaces"`
 
@@ -472,6 +476,117 @@ type Docker struct {
 	Runtime string `yaml:"runtime"`
 	// Image is the runner image reference.
 	Image string `yaml:"image"`
+}
+
+// Images is the catalog of runner images (docs/operate/images.md): each
+// built FROM the runner image, pinned by digest, chosen by name per space.
+// The default image (docker.image) is always in it, as "default".
+type Images struct {
+	// AllowedRegistries: every catalog ref must start with one of these
+	// (e.g. "ghcr.io/acme/").
+	AllowedRegistries []string `yaml:"allowed_registries"`
+	// Catalog is the images by name.
+	Catalog map[string]CatalogImage `yaml:"catalog"`
+}
+
+// CatalogImage is one image of the catalog.
+type CatalogImage struct {
+	// Ref is repo@sha256:<digest>: pinned, never a tag alone.
+	Ref         string `yaml:"ref"`
+	Description string `yaml:"description"`
+	// Scope, if set, is a scope a caller needs to use the image: to start
+	// a run, open a session or call a function in a space using it, and
+	// to set it as a space's image.
+	Scope string `yaml:"scope"`
+	// Trusted lets the image run under runc (no gVisor, no sandbox
+	// RuntimeClass): the operator vouches for what it adds.
+	Trusted bool `yaml:"trusted"`
+}
+
+// DefaultImage is the catalog name of the runner image (docker.image).
+const DefaultImage = "default"
+
+// digestRef is a reference pinned by digest.
+var digestRef = regexp.MustCompile(`^[a-z0-9][a-z0-9._/:-]*@sha256:[a-f0-9]{64}$`)
+
+// validateImages checks the catalog (docs/project/plan-images.md, I1 and
+// I3): names, refs pinned by digest from an allowed registry, and a sandbox
+// for each image that isn't trusted.
+func (s Settings) validateImages(add func(string, ...any)) {
+	for _, r := range s.Images.AllowedRegistries {
+		if strings.TrimSpace(r) == "" {
+			add("images.allowed_registries: an entry is empty")
+		}
+	}
+	sandboxed := s.sandboxed()
+	for _, name := range s.ImageNames() {
+		img := s.Images.Catalog[name]
+		switch {
+		case name == DefaultImage:
+			add("images.catalog: %q is reserved for the runner image (docker.image)", name)
+			continue
+		case !sizeName.MatchString(name):
+			add("images.catalog: an image's name has only a-z, 0-9, _ and -, starting with a letter, got %q", name)
+			continue
+		}
+		switch {
+		case !digestRef.MatchString(img.Ref):
+			add("images.catalog.%s.ref: must be pinned by digest (repo@sha256:<64 hex>), got %q", name, img.Ref)
+		case !s.allowedRegistry(img.Ref):
+			add("images.catalog.%s.ref: %q is not in images.allowed_registries %v", name, img.Ref, s.Images.AllowedRegistries)
+		}
+		if img.Scope != "" && strings.ContainsAny(img.Scope, " \t\n") {
+			add("images.catalog.%s.scope: one scope, without spaces, got %q", name, img.Scope)
+		}
+		if !img.Trusted && !sandboxed {
+			add("images.catalog.%s: an image other than default runs only under gVisor (docker.runtime: runsc) or a sandbox "+
+				"RuntimeClass (kubernetes.runtime_class), unless trusted: true", name)
+		}
+	}
+}
+
+// sandboxed: runs have a sandbox of their own beyond runc's namespaces
+// (gVisor on Docker, a RuntimeClass on Kubernetes).
+func (s Settings) sandboxed() bool {
+	if s.Backend == "kubernetes" {
+		return s.Kubernetes.RuntimeClass != ""
+	}
+	return s.Docker.Runtime == "runsc"
+}
+
+func (s Settings) allowedRegistry(ref string) bool {
+	for _, r := range s.Images.AllowedRegistries {
+		if r = strings.TrimSpace(r); r != "" && strings.HasPrefix(ref, r) {
+			return true
+		}
+	}
+	return false
+}
+
+// ImageNames are the catalog's names (without default), sorted.
+func (s Settings) ImageNames() []string {
+	names := make([]string, 0, len(s.Images.Catalog))
+	for n := range s.Images.Catalog {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	return names
+}
+
+// ImageWarnings are what the settings check logs: each trusted image that
+// runs under runc.
+func (s Settings) ImageWarnings() []string {
+	if s.sandboxed() {
+		return nil
+	}
+	var out []string
+	for _, name := range s.ImageNames() {
+		if s.Images.Catalog[name].Trusted {
+			out = append(out, fmt.Sprintf("image %q is trusted and runs under runc, without gVisor or a sandbox RuntimeClass: "+
+				"what it adds runs next to users' code with only runc's isolation", name))
+		}
+	}
+	return out
 }
 
 // Kubernetes configures the kubernetes backend: where run Pods go and how.
@@ -1067,6 +1182,7 @@ func (s Settings) Validate() error {
 	if s.Docker.Image == "" {
 		add("docker.image: must not be empty")
 	}
+	s.validateImages(add)
 	if s.Docker.Host != "" {
 		u, err := url.Parse(s.Docker.Host)
 		if err != nil || (u.Scheme != "unix" && u.Scheme != "tcp" && u.Scheme != "npipe") {
