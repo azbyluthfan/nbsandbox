@@ -4,7 +4,7 @@
 
 Every run and session runs in the runner image (`docker.image`), called `default`. You can offer more: each built `FROM` the runner image with what a team needs, listed by name in the settings. A space picks one by name ([use/images.md](../use/images.md)); users never give an image reference.
 
-The design and its reasons: [project/plan-images.md](../project/plan-images.md).
+The design and its reasons: [../design/images.md](../design/images.md).
 
 ## The catalog
 

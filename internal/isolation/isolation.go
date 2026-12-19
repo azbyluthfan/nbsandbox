@@ -60,7 +60,7 @@ type RunSpec struct {
 	Fetcher *Fetcher
 }
 
-// Fetcher is a run's fetcher (docs/project/plan-data-access.md): it holds the
+// Fetcher is a run's fetcher (docs/design/data-access.md): it holds the
 // run's credentials, which the runner never sees, and reaches the run's
 // sources only through the egress gateway.
 type Fetcher struct {
@@ -97,7 +97,7 @@ type Fetcher struct {
 	VaultLogin     bool
 	ServiceAccount string
 	// Credentials are the run's or session's own credentials for its
-	// per-run connections, by name (docs/project/plan-v0.6.md, V4), kept apart from
+	// per-run connections, by name (docs/design/v0.6.md, V4), kept apart from
 	// Config so they can be replaced while a session is open
 	// (FetcherCredentialsUpdater): on Docker NBSANDBOX_FETCHER_CREDENTIALS_JSON,
 	// on Kubernetes a file the fetcher rereads when it changes.
@@ -109,7 +109,7 @@ type Fetcher struct {
 	// Records, if set, is given each write the fetcher records while it
 	// runs (its output lines starting FetcherRecordPrefix; the line whole):
 	// backends follow the fetcher's output for them until it is removed
-	// (docs/project/plan-writes.md). Nothing else of its output after it
+	// (docs/design/writes.md). Nothing else of its output after it
 	// serves goes anywhere.
 	Records func(line string)
 }
@@ -184,12 +184,12 @@ type BuildSpec struct {
 	Limits  Limits
 	// Gateway is how a Kubernetes build reaches the package index: the
 	// egress gateway's address and a token for the index's hosts only
-	// (docs/project/plan-v0.6.md, V10). Docker builds use Network instead.
+	// (docs/design/v0.6.md, V10). Docker builds use Network instead.
 	Gateway, GatewayToken string
 }
 
 // Usage is a run's or session's container at one moment
-// (docs/project/plan-compute-view.md).
+// (docs/design/compute-view.md).
 type Usage struct {
 	MemoryBytes  int64  // its working set: in use, less file pages it could give back
 	CPUNanos     uint64 // CPU time used since it started
@@ -286,7 +286,7 @@ type Status struct {
 	// default image, whose state the fields above are.
 	Ref string
 	// Images are the catalog's other images, and the digests published
-	// function versions pinned, by reference (docs/project/plan-images.md).
+	// function versions pinned, by reference (docs/design/images.md).
 	Images map[string]ImageState
 }
 

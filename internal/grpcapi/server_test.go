@@ -552,7 +552,7 @@ func TestFailedSignInsAreLimited(t *testing.T) {
 }
 
 // The errors REST answers with Retry-After carry it in their metadata too
-// (docs/api/grpc.md).
+// (docs/reference/grpc.md).
 func TestRetryAfterMetadata(t *testing.T) {
 	s := &server{d: Deps{Logger: slog.New(slog.DiscardHandler)}}
 	for _, tc := range []struct {

@@ -14,7 +14,7 @@ import (
 	"unicode"
 )
 
-// Groups in shared spaces (docs/project/plan-shared-spaces.md#groups). A
+// Groups in shared spaces (docs/design/shared-spaces.md#groups). A
 // space grants a role to a group principal as to a caller:
 // "group:<provider>:<name>", where provider is the identity provider's
 // id_prefix ("basic" for users.yaml), so groups of different providers never

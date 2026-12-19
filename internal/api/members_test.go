@@ -17,7 +17,7 @@ import (
 )
 
 // Shared spaces over HTTP: each role against each kind of endpoint, and
-// the members endpoints (docs/project/plan-shared-spaces.md).
+// the members endpoints (docs/design/shared-spaces.md).
 func TestSharedSpace(t *testing.T) {
 	e := newEnv(t)
 	sp := e.createSpace(t, "alice", "team")

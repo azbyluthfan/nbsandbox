@@ -1,4 +1,4 @@
-[Docs](../README.md) › [Project](README.md) › Design: interactive mode
+[Docs](../README.md) › [Project](../project/README.md) › Design: interactive mode
 
 # Plan: interactive mode
 

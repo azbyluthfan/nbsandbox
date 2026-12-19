@@ -17,7 +17,7 @@ import (
 )
 
 // TestFetcherHTTPOnlyPerf measures a fetcher whose run reads only an HTTP
-// API (docs/project/plan-v0.6.md, V7): its memory, idle and while it proxies a large
+// API (docs/design/v0.6.md, V7): its memory, idle and while it proxies a large
 // stream over TLS, and the stream's throughput, at the stack's
 // connections.fetcher_http_cpus. make perf-fetcher-http runs it at several
 // limits for docs/perf/fetchers.md. Off unless NBSANDBOX_TEST_FETCHER_PERF is set.

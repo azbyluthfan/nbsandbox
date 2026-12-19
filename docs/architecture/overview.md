@@ -1,4 +1,4 @@
-[Docs](../README.md) › [Get started](README.md) › Architecture
+[Docs](../README.md) › [Get started](../start/README.md) › Architecture
 
 # Architecture: runs, fetchers and credentials
 
@@ -41,7 +41,7 @@ How nbsandbox is put together, what each part may reach, and how a credential tr
 4. **Running.** Log lines go to the database in small batches; any API node streams them to viewers.
 5. **Finished.** The worker records the result and outputs in object storage, writes changed files back to the space (only a run that may write it), and removes the containers, the fetcher and the run's network.
 
-Interactive sessions are the same containers, kept alive with a kernel the API bridges to ([sessions](../use/sessions.md)). A function call is a run of a published, read-only bundle ([functions](../api/functions.md)).
+Interactive sessions are the same containers, kept alive with a kernel the API bridges to ([sessions](../use/sessions.md)). A function call is a run of a published, read-only bundle ([functions](../use/functions.md)).
 
 ## A reading run: runner, fetcher, gateway
 
@@ -85,7 +85,7 @@ A connection's credential reaches the run's fetcher, never the runner:
 | While the run lasts | in the fetcher's memory: it connects to the database or storage itself, or adds the credential to each HTTP request the notebook sends through it |
 | Run ends | removed with the fetcher; the run's own Secret and its per-run credentials are deleted |
 
-A notebook, even a hostile one, can use the data its connections allow while the run lasts, but can't read or take away a credential. Why credentials are never handed to notebook code, and the "injected" mode that would, are in the [data access design](../project/plan-data-access.md#two-modes-mediated-and-injected).
+A notebook, even a hostile one, can use the data its connections allow while the run lasts, but can't read or take away a credential. Why credentials are never handed to notebook code, and the "injected" mode that would, are in the [data access design](../design/data-access.md#two-modes-mediated-and-injected).
 
 nbsandbox's **own** credentials are separate: the object storage key and the database password live only in nbsandboxd's environment or come from the cloud's identity ([object storage](../deploy/object-storage.md)), and never reach a run, a fetcher or a package build.
 

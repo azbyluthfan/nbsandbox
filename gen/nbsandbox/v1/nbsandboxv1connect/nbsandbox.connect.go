@@ -1726,7 +1726,7 @@ type RunServiceClient interface {
 	// ({"modules": {"pandas": [[name, kind, signature, doc], ...]}}).
 	GetCompletions(context.Context, *connect.Request[v1.GetCompletionsRequest]) (*connect.Response[v1.Completions], error)
 	// The workers: what each runs on, and how many runs and sessions it
-	// holds (counts only; docs/project/plan-compute-view.md).
+	// holds (counts only; docs/design/compute-view.md).
 	ListWorkers(context.Context, *connect.Request[v1.ListWorkersRequest]) (*connect.Response[v1.ListWorkersResponse], error)
 	CreateRun(context.Context, *connect.Request[v1.CreateRunRequest]) (*connect.Response[v1.Run], error)
 	ListRuns(context.Context, *connect.Request[v1.ListRunsRequest]) (*connect.Response[v1.ListRunsResponse], error)
@@ -1740,7 +1740,7 @@ type RunServiceClient interface {
 	GetRunHTML(context.Context, *connect.Request[v1.GetRunFileRequest]) (*connect.ServerStreamForClient[v1.FileChunk], error)
 	GetRunLog(context.Context, *connect.Request[v1.GetRunFileRequest]) (*connect.ServerStreamForClient[v1.FileChunk], error)
 	// The run's memory, CPU and disk writes over its life, sampled by its
-	// worker (docs/project/plan-compute-view.md).
+	// worker (docs/design/compute-view.md).
 	GetRunUsage(context.Context, *connect.Request[v1.GetRunRequest]) (*connect.Response[v1.RunSamples], error)
 	ListArtifacts(context.Context, *connect.Request[v1.ListArtifactsRequest]) (*connect.Response[v1.ListArtifactsResponse], error)
 	GetArtifact(context.Context, *connect.Request[v1.GetArtifactRequest]) (*connect.ServerStreamForClient[v1.FileChunk], error)
@@ -2037,7 +2037,7 @@ type RunServiceHandler interface {
 	// ({"modules": {"pandas": [[name, kind, signature, doc], ...]}}).
 	GetCompletions(context.Context, *connect.Request[v1.GetCompletionsRequest]) (*connect.Response[v1.Completions], error)
 	// The workers: what each runs on, and how many runs and sessions it
-	// holds (counts only; docs/project/plan-compute-view.md).
+	// holds (counts only; docs/design/compute-view.md).
 	ListWorkers(context.Context, *connect.Request[v1.ListWorkersRequest]) (*connect.Response[v1.ListWorkersResponse], error)
 	CreateRun(context.Context, *connect.Request[v1.CreateRunRequest]) (*connect.Response[v1.Run], error)
 	ListRuns(context.Context, *connect.Request[v1.ListRunsRequest]) (*connect.Response[v1.ListRunsResponse], error)
@@ -2051,7 +2051,7 @@ type RunServiceHandler interface {
 	GetRunHTML(context.Context, *connect.Request[v1.GetRunFileRequest], *connect.ServerStream[v1.FileChunk]) error
 	GetRunLog(context.Context, *connect.Request[v1.GetRunFileRequest], *connect.ServerStream[v1.FileChunk]) error
 	// The run's memory, CPU and disk writes over its life, sampled by its
-	// worker (docs/project/plan-compute-view.md).
+	// worker (docs/design/compute-view.md).
 	GetRunUsage(context.Context, *connect.Request[v1.GetRunRequest]) (*connect.Response[v1.RunSamples], error)
 	ListArtifacts(context.Context, *connect.Request[v1.ListArtifactsRequest]) (*connect.Response[v1.ListArtifactsResponse], error)
 	GetArtifact(context.Context, *connect.Request[v1.GetArtifactRequest], *connect.ServerStream[v1.FileChunk]) error

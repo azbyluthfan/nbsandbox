@@ -1,7 +1,7 @@
 -- Copyright 2026 The nbsandbox Authors
 -- SPDX-License-Identifier: Apache-2.0
 
--- Scheduled runs (docs/project/plan-scheduled-runs.md, S7): a space's
+-- Scheduled runs (docs/design/scheduled-runs.md, S7): a space's
 -- schedules, the times each fired and what happened, and the runs they
 -- started.
 CREATE TABLE schedules (

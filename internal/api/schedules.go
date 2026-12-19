@@ -16,7 +16,7 @@ import (
 )
 
 // Schedules: runs started at set times, as their creator
-// (docs/api/schedules.md).
+// (docs/use/schedules.md).
 
 // scheduleBody is a schedule's settings in a request: all of them to
 // create one, those that change to PATCH it.

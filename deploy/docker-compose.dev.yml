@@ -123,7 +123,7 @@ services:
       NBSANDBOX_PACKAGES_ENABLED: ${NBSANDBOX_PACKAGES_ENABLED:-false}
       NBSANDBOX_UI_LISTEN: 0.0.0.0:8090
       NBSANDBOX_UI_NO_LOGIN_BEYOND_LOOPBACK: "true"
-      # Connections (docs/project/plan-data-access.md): off unless set to true.
+      # Connections (docs/design/data-access.md): off unless set to true.
       # Development keys; the allowed list says where connections may point.
       NBSANDBOX_CONNECTIONS_ENABLED: ${NBSANDBOX_CONNECTIONS_ENABLED:-false}
       NBSANDBOX_CONNECTIONS_MASTER_KEY: ZGV2LW9ubHktbWFzdGVyLWtleS0wMTIzNDU2Nzg5YWI=

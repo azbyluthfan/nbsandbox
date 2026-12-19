@@ -388,7 +388,7 @@ function currentFolder() {
   return "";
 }
 
-/** The caller's role in the open space (docs/project/plan-shared-spaces.md). */
+/** The caller's role in the open space (docs/design/shared-spaces.md). */
 function roleHere() {
   const sp = state.spaces.find((s) => s.id === state.space);
   return (sp && sp.role) || "owner";

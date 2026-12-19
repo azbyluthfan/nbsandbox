@@ -55,7 +55,7 @@ type Manifest struct {
 	Stdlib              []string            `json:"stdlib"`
 	// Contract is the runner's interface to nbsandboxd the image speaks
 	// (raised only when it changes incompatibly), RunnerVersion the
-	// release the image was built from (docs/project/plan-images.md, I4).
+	// release the image was built from (docs/design/images.md, I4).
 	// Both absent before 0.8.0.
 	Contract      int    `json:"contract,omitempty"`
 	RunnerVersion string `json:"runner_version,omitempty"`

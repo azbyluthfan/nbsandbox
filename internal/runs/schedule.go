@@ -17,7 +17,7 @@ import (
 	"github.com/azbyluthfan/nbsandbox/internal/store"
 )
 
-// ScheduleTarget is what a schedule runs (docs/project/plan-scheduled-runs.md,
+// ScheduleTarget is what a schedule runs (docs/design/scheduled-runs.md,
 // S1): a notebook of the space, or a published function (Version 0: the
 // latest), with its parameters, environment and size.
 type ScheduleTarget struct {

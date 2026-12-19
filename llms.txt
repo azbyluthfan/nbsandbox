@@ -8,7 +8,7 @@ The documentation is a tree: [docs/README.md](docs/README.md) lists every page o
 
 - [Tour: the web editor](docs/start/tour.md): the web editor screen by screen (spaces, editing with completion, a run followed live, publishing a function, a live session, connections, the workers, sharing).
 - [Tour: the API](docs/start/tour-api.md): the same things with curl (starting a run, following its log, getting the result, calling a function), the way another service uses nbsandbox.
-- [Architecture](docs/start/architecture.md): the parts (nbsandboxd, PostgreSQL, object storage, runner, fetcher, egress gateway), a run from start to end, and how a credential is used while a notebook reads data.
+- [Architecture](docs/architecture/overview.md): the parts (nbsandboxd, PostgreSQL, object storage, runner, fetcher, egress gateway), a run from start to end, and how a credential is used while a notebook reads data.
 
 ## Use nbsandbox
 
@@ -25,16 +25,16 @@ The documentation is a tree: [docs/README.md](docs/README.md) lists every page o
 
 ## Call it from code
 
-- [The HTTP API](docs/api/overview.md): start here: authentication, IDs, errors, lists, the endpoint overview, viewing the spec, and the compatibility policy.
-- [Spaces and files](docs/api/spaces-and-files.md): setting up a space and its files, editing a file without overwriting someone else's changes, organising files, sharing.
-- [Runs](docs/api/runs.md): running a notebook and collecting its outputs, publishing and calling it, and which progress stream to use.
-- [Schedules](docs/api/schedules.md): creating, changing, pausing and firing schedules; their fires and the runs they started.
-- [Sessions and connections](docs/api/sessions-and-connections.md): opening a notebook's session and talking to its kernel; creating and binding connections.
-- [Errors and retries](docs/api/errors.md): every error code, which ones to retry, and retrying safely with an Idempotency-Key.
-- [gRPC](docs/api/grpc.md): the same operations over gRPC, gRPC-Web and Connect, and the services and their RPCs.
-- [Publishing a function](docs/api/functions.md): a notebook as a versioned function: writing the notebook, its input and output contract, publishing.
-- [Calling a function](docs/api/functions-call.md): invoking a function and reading its result, streamed output, status events, and the examples.
-- [MCP for AI agents](docs/api/mcp.md): nbsandbox-mcp: its tools, running it locally for one agent or shared for a team, and its scopes.
+- [The HTTP API](docs/reference/http-api.md): start here: authentication, IDs, errors, lists, the endpoint overview, viewing the spec, and the compatibility policy.
+- [Spaces and files](docs/use/spaces-and-files.md): setting up a space and its files, editing a file without overwriting someone else's changes, organising files, sharing.
+- [Runs](docs/use/runs.md): running a notebook and collecting its outputs, publishing and calling it, and which progress stream to use.
+- [Schedules](docs/use/schedules.md): creating, changing, pausing and firing schedules; their fires and the runs they started.
+- [Sessions and connections](docs/use/sessions.md): opening a notebook's session and talking to its kernel; creating and binding connections.
+- [Errors and retries](docs/reference/errors.md): every error code, which ones to retry, and retrying safely with an Idempotency-Key.
+- [gRPC](docs/reference/grpc.md): the same operations over gRPC, gRPC-Web and Connect, and the services and their RPCs.
+- [Publishing a function](docs/use/functions.md): a notebook as a versioned function: writing the notebook, its input and output contract, publishing.
+- [Calling a function](docs/use/functions.md): invoking a function and reading its result, streamed output, status events, and the examples.
+- [MCP for AI agents](docs/reference/mcp.md): nbsandbox-mcp: its tools, running it locally for one agent or shared for a team, and its scopes.
 
 ## Connect data
 
@@ -50,7 +50,7 @@ The documentation is a tree: [docs/README.md](docs/README.md) lists every page o
 ## Sign-in and access
 
 - [Authentication](docs/auth/overview.md): bearer tokens and basic auth, how a token is checked, and calling on behalf of a user (token exchange).
-- [Scopes](docs/auth/scopes.md): the scopes, and which endpoints each one allows.
+- [Scopes](docs/reference/scopes.md): the scopes, and which endpoints each one allows.
 - [Identity providers](docs/auth/identity-providers.md): configuring OpenID Connect: settings, Entra ID, Keycloak, and troubleshooting a refused token.
 - [Groups](docs/auth/groups.md): granting roles in shared spaces to an identity provider's groups or users.yaml groups: `groups_claim`, Entra ID (object IDs, overage), Keycloak's mapper, and checks without a request (`groups_max_age`).
 - [Revocation, sign-in limits and quotas](docs/auth/limits.md): revoked tokens (introspection), locking out failed sign-ins, and quotas per owner.
@@ -100,14 +100,14 @@ The documentation is a tree: [docs/README.md](docs/README.md) lists every page o
 - [Isolation report: Docker](docs/isolation/isolation-report.md): every isolation, resource and failure check on Docker, and what it observed (make report).
 - [Isolation report: Linux](docs/isolation/isolation-report-linux.md): the same on Linux with Docker Engine, runc and gVisor side by side (the weekly CI run).
 - [Isolation report: Kubernetes](docs/isolation/isolation-report-kubernetes.md): the same on Kubernetes (kind with Cilium), runc and gVisor, plus connections (the weekly CI run).
-- [Design: interactive mode](docs/project/plan-interactive.md): sessions (v0.3.0): the design, the spike, research on other tools, decisions.
-- [Design: custom packages per space](docs/project/plan-space-packages.md): package sets built from a space's requirements.txt: the build, when it runs, security.
-- [Design: signing in to the web UI](docs/project/plan-web-login.md): the web UI's OIDC sign-in: modes, the flow, sessions, CSRF, serving it.
-- [Design: audit log and admin operations](docs/project/plan-audit-admin.md): what the audit log records, and the administrators' operations.
-- [Design: data outside nbsandbox](docs/project/plan-data-access.md): connections, secrets, fetchers and the egress gateway: the design, the spike, research, decisions.
-- [Design: shared spaces](docs/project/plan-shared-spaces.md): roles, names per member, the API and the web UI for sharing a space.
-- [Design: the compute view](docs/project/plan-compute-view.md): workers and usage samples, and how users see them.
-- [Design: v0.6](docs/project/plan-v0.6.md): session scopes, spaces for automation, run limits, per-run credentials, the operator's connections, run sizes, packages on Kubernetes.
-- [Design: scheduled runs](docs/project/plan-scheduled-runs.md): running a notebook or function on a cron schedule, as the user who made it: firing once, skipping, missed fires, access checks.
-- [Design: writes to external sources](docs/project/plan-writes.md): writing results back to databases and object storage through connections: writable connections and their targets, who can write, the notebook calls, retries, audit and limits; keyed appends and upserts; creating tables.
-- [Design: bring your own image](docs/project/plan-images.md): images an operator offers beside the runner image, built `FROM` it: the catalog, choosing one per space, runtimes and trust, the contract.
+- [Design: interactive mode](docs/design/sessions.md): sessions (v0.3.0): the design, the spike, research on other tools, decisions.
+- [Design: custom packages per space](docs/design/space-packages.md): package sets built from a space's requirements.txt: the build, when it runs, security.
+- [Design: signing in to the web UI](docs/design/web-login.md): the web UI's OIDC sign-in: modes, the flow, sessions, CSRF, serving it.
+- [Design: audit log and admin operations](docs/design/audit-admin.md): what the audit log records, and the administrators' operations.
+- [Design: data outside nbsandbox](docs/design/data-access.md): connections, secrets, fetchers and the egress gateway: the design, the spike, research, decisions.
+- [Design: shared spaces](docs/design/shared-spaces.md): roles, names per member, the API and the web UI for sharing a space.
+- [Design: the compute view](docs/design/compute-view.md): workers and usage samples, and how users see them.
+- [Design: v0.6](docs/design/v0.6.md): session scopes, spaces for automation, run limits, per-run credentials, the operator's connections, run sizes, packages on Kubernetes.
+- [Design: scheduled runs](docs/design/scheduled-runs.md): running a notebook or function on a cron schedule, as the user who made it: firing once, skipping, missed fires, access checks.
+- [Design: writes to external sources](docs/design/writes.md): writing results back to databases and object storage through connections: writable connections and their targets, who can write, the notebook calls, retries, audit and limits; keyed appends and upserts; creating tables.
+- [Design: bring your own image](docs/design/images.md): images an operator offers beside the runner image, built `FROM` it: the catalog, choosing one per space, runtimes and trust, the contract.

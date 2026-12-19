@@ -333,7 +333,7 @@ else ifneq ($(K8S_CNI),kindnet)
 	$(error K8S_CNI must be cilium, calico or kindnet)
 endif
 	$(KUBECTL) wait --for=condition=Ready nodes --all --timeout=300s
-	@# metrics-server, for the compute view's samples (docs/project/plan-compute-view.md). kind's
+	@# metrics-server, for the compute view's samples (docs/design/compute-view.md). kind's
 	@# kubelets have self-signed certificates.
 	$(KUBECTL) apply --server-side --force-conflicts -f https://github.com/kubernetes-sigs/metrics-server/releases/download/v$(METRICS_SERVER_VERSION)/components.yaml >/dev/null
 	@$(KUBECTL) -n kube-system get deploy metrics-server -o jsonpath='{.spec.template.spec.containers[0].args}' | grep -q kubelet-insecure-tls || \

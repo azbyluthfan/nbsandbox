@@ -11,7 +11,7 @@ import (
 )
 
 // Shared spaces in the store: roles, listing with them, revoking, handing
-// over (docs/project/plan-shared-spaces.md).
+// over (docs/design/shared-spaces.md).
 func TestSpaceMembers(t *testing.T) {
 	ctx := context.Background()
 	db := openTest(t)

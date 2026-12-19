@@ -1,8 +1,8 @@
-[Docs](../README.md) › [Project](README.md) › Design: data outside nbsandbox
+[Docs](../README.md) › [Project](../project/README.md) › Design: data outside nbsandbox
 
 # Plan: data outside nbsandbox
 
-**Status (2026-11-25):** phase 1 of the [order of work](#order-of-work) is built, in milestones M0 to M5: connections, secret providers (Kubernetes Secrets, Vault/OpenBao, a built-in store for development), names and environments, mediated reads (PostgreSQL, MySQL, SQL Server, S3-compatible storage) for runs, sessions and functions, the egress gateway, on Docker and Kubernetes, the web UI, and the isolation rows. User and operator documentation: [connect/overview.md](../connect/overview.md). Phase 2, HTTP APIs through the fetcher, is built ([below](#http-apis-through-the-fetcher), H1 to H4, 2026-11-27). Azure Blob Storage is read like S3 (after v0.6.0). Phase 6, writes, is built differently from this plan: appends to listed tables and Parquet or CSV files under a listed folder, no Iceberg ([plan-writes.md](plan-writes.md)). The later phases are on the [ROADMAP](../../ROADMAP.md).
+**Status (2026-11-25):** phase 1 of the [order of work](#order-of-work) is built, in milestones M0 to M5: connections, secret providers (Kubernetes Secrets, Vault/OpenBao, a built-in store for development), names and environments, mediated reads (PostgreSQL, MySQL, SQL Server, S3-compatible storage) for runs, sessions and functions, the egress gateway, on Docker and Kubernetes, the web UI, and the isolation rows. User and operator documentation: [connect/overview.md](../connect/overview.md). Phase 2, HTTP APIs through the fetcher, is built ([below](#http-apis-through-the-fetcher), H1 to H4, 2026-11-27). Azure Blob Storage is read like S3 (after v0.6.0). Phase 6, writes, is built differently from this plan: appends to listed tables and Parquet or CSV files under a listed folder, no Iceberg ([plan-writes.md](writes.md)). The later phases are on the [ROADMAP](../../ROADMAP.md).
 
 ## Today
 
@@ -85,7 +85,7 @@ Every run records its environment and which connection each name meant.
 ### Functions and shared spaces: the caller's connections
 
 - **A function call resolves names with the caller's own connections.** The publisher declares the names a function needs and what they must be (`crm: postgresql, tables orders, customers`). A caller without a matching connection gets a clear error before anything runs. Each run records whose connections it used. Nothing is pinned to the publisher's credentials, so nothing breaks when the publisher leaves.
-- **Shared spaces** (no organisations; [plan-shared-spaces.md](plan-shared-spaces.md)): each member runs the space's notebooks with **their own connections** under the space's names, which the space's owners declare.
+- **Shared spaces** (no organisations; [plan-shared-spaces.md](shared-spaces.md)): each member runs the space's notebooks with **their own connections** under the space's names, which the space's owners declare.
 
 ### Two modes: mediated and injected
 
@@ -251,7 +251,7 @@ Each phase usable on its own:
 3. **Iceberg tables and catalogs.**
 4. **Runs with several runners:** orchestrator and workers, splits, partial aggregation with DuckDB, limits per run (and so run sizes).
 5. **A distributed engine,** when a workload needs one.
-6. **Writes to external sources.** **Built** differently: see [plan-writes.md](plan-writes.md).
+6. **Writes to external sources.** **Built** differently: see [plan-writes.md](writes.md).
 7. **Injected mode,** when a client needs the raw credential.
 
 Shared spaces and their per-member connections follow the shared-spaces item.

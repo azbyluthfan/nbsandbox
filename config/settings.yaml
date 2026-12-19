@@ -158,7 +158,7 @@ spaces:
                                     # another expiry, not none). 1h to max_expiry
   max_expiry: 8760h                 # NBSANDBOX_SPACES_MAX_EXPIRY: the longest expiry a caller may pick (a year)
 
-# Publishing notebooks as functions (docs/api/functions.md).
+# Publishing notebooks as functions (docs/use/functions.md).
 functions:
   require_schemas: false            # NBSANDBOX_REQUIRE_SCHEMAS; true: refuse a function without input and output schemas
 
@@ -246,7 +246,7 @@ ui:
       - nbsandbox.functions.publish
       - nbsandbox.connections
 
-# Connections (docs/project/plan-data-access.md): a user's data sources, named in
+# Connections (docs/design/data-access.md): a user's data sources, named in
 # their spaces per environment. Off by default.
 connections:
   enabled: false                    # NBSANDBOX_CONNECTIONS_ENABLED

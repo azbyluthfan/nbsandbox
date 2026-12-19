@@ -16,7 +16,7 @@ One space per end user is the wrong pattern. It fills with every conversation's 
    # → {"id":"6f1c…","expires_after":"72h","expires_at":"…",…}
    ```
 
-   Over MCP, the agent can do it itself: `create_space` with `expires_after` ([api/mcp.md](../api/mcp.md)). If the operator sets `spaces.default_expiry`, every new space expires without asking.
+   Over MCP, the agent can do it itself: `create_space` with `expires_after` ([../reference/mcp.md](../reference/mcp.md)). If the operator sets `spaces.default_expiry`, every new space expires without asking.
 
 2. **The agent works in that space** over MCP or the API: it writes notebooks and data, runs them, opens sessions. Give the agent only that space's ID.
 

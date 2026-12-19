@@ -11,7 +11,7 @@ How a version gets from `main` to a GitHub release with signed images and a sign
 | nbsandboxd | SemVer, tags `vX.Y.Z` | `nbsandboxd version`, image `ghcr.io/azbyluthfan/nbsandboxd:X.Y.Z` |
 | Runner image | Same version as the release that built it; contents change by the rules below | `ghcr.io/azbyluthfan/nbsandbox-runner:X.Y.Z`, `GET /v1/runtime` |
 | Helm chart | Same version as the release (`version` and `appVersion` in `Chart.yaml`) | `oci://ghcr.io/azbyluthfan/charts/nbsandbox --version X.Y.Z` |
-| API | `/v1`, additive changes only after v1.0 | [api/overview.md](../api/overview.md) |
+| API | `/v1`, additive changes only after v1.0 | [../reference/http-api.md](../reference/http-api.md) |
 | Status file between runner and nbsandboxd | `status_schema_version` (now 2) | nbsandboxd refuses a runner image with a version it doesn't support (`/readyz`: `runner_image`) |
 
 Before v1.0, a minor version may change behaviour; changes are listed in the changelog. The runner image follows these rules: a patch release only rebuilds it (security updates); a minor release may add packages; a major release changes the status format or the Python major version.

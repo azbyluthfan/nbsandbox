@@ -8,27 +8,6 @@ A run executes a whole notebook once, in a fresh container, and returns its resu
 
 What a deployment needs for them is in [Operating sessions](../operate/sessions.md).
 
-## In the web editor
-
-Open a notebook. The bar above it says **No session**:
-
-1. **Start session** (or just run a cell): a kernel starts in about two seconds. The bar shows its state: **Idle**, **Running**, **Restarting**.
-2. **Run cells:**
-   - each code cell's ▶ button;
-   - **Shift-Enter** runs the cell and moves to the next one, adding a new cell at the end;
-   - **Ctrl-Enter** (or **⌘-Enter**) runs the cell and stays on it;
-   - **Run all** runs every code cell in order and stops at the first error.
-3. **Outputs** appear as the cell produces them:
-   - text, errors and tracebacks;
-   - images (matplotlib's charts) inline;
-   - HTML, such as pandas tables, in a sandboxed frame.
-
-   Editing a cell keeps its output until it runs again, as in Jupyter. **Save** stores the outputs in the notebook, at most 1 MiB per cell.
-4. **Completion** as you type comes from the kernel when it answers within 300 ms, merged with the editor's own index of the runner image's packages. While a cell runs, the kernel can't answer, and the editor's index still does. The highlighted suggestion shows its docs; hovering over a name shows them too. After `(`, a line under the cell shows the call's signature.
-5. **Variables** (in the bar) lists the kernel's variables: name, type, shape or length, a DataFrame's columns, and the start of each value. It refreshes after every cell, with a silent request that doesn't count as a cell run.
-6. **Interrupt** stops the running cell (`KeyboardInterrupt`). **Restart** starts a new kernel: the variables are gone, the files stay.
-7. **End session** stops the kernel. You don't have to: leaving the page keeps the session (reopen the notebook to rejoin it), and an unused session ends by itself ([limits](#limits)).
-
 ## Files: read-write and read-only
 
 The kernel sees the space's files at `/space` (its working directory), as a run does.
@@ -56,17 +35,6 @@ Notebooks that use `nbsandbox.parameters()`, `nbsandbox.output()`, `emit()` and 
 - **No widgets** (ipywidgets) and no interactive JavaScript outputs: their outputs show as text.
 - **Packages:** the space's [package set](packages.md) is there, built from `requirements.txt` when the session starts. After changing `requirements.txt`, end the session and start a new one.
 
-## Through the API
-
-```bash
-# Open (or get) the notebook's session.
-curl -su alice:… -X POST "$URL/v1/spaces/$SPACE/sessions" -H 'Content-Type: application/json' -d '{"notebook": "analysis.ipynb"}'
-```
-
-Then open the WebSocket `GET /v1/spaces/{id}/sessions/{session_id}/channel` and exchange Jupyter messages, one JSON object per text message. [api/sessions-and-connections.md](../api/sessions-and-connections.md#7-work-interactively-a-session) describes the protocol; the OpenAPI spec lists every endpoint. gRPC has the same as `SessionService` (the channel is a bidirectional stream). Opening, using and ending a session needs the `nbsandbox.sessions` scope (`nbsandbox.runs` allowed it before 0.6). It's a scope of its own, so a token can open sessions without being able to start runs.
-
-AI agents get sessions as MCP tools (`open_session`, `run_cell`, `run_command`, `complete_code`, `end_session`), with the files each cell or command leaves in its `OUTPUT_DIR` returned with its result: [api/mcp.md](../api/mcp.md#tools).
-
 ## Reading connections
 
 A session reads its space's connections like a run ([connect/use.md](../connect/use.md#in-an-interactive-session)): `nbsandbox.sql("SELECT … FROM crm.orders")` in a cell. Open it with `"environment"` to choose dev or prod (the space's default otherwise); its fetcher lives as long as the session.
@@ -89,3 +57,67 @@ A session's worker samples it as it does a run: memory and CPU every 5 seconds (
 
 - **`GET /v1/spaces/{id}/sessions/{session_id}/usage`**: its samples and their sum, CPU seconds and peak memory (gRPC `GetSessionUsage`).
 - **`GET /v1/spaces/{id}/sessions?status=ended`**: the space's ended sessions, in the order they ended, each with its usage, and a `next_cursor` to pass as `ended_after` next time, so a backend that bills or meters sessions collects each once (gRPC `ListSessions` with `status: ended`). Ended sessions are kept for `sessions.retention` (7 days): collect well within it.
+
+## In the web UI
+
+Open a notebook. The bar above it says **No session**:
+
+1. **Start session** (or just run a cell): a kernel starts in about two seconds. The bar shows its state: **Idle**, **Running**, **Restarting**.
+2. **Run cells:**
+   - each code cell's ▶ button;
+   - **Shift-Enter** runs the cell and moves to the next one, adding a new cell at the end;
+   - **Ctrl-Enter** (or **⌘-Enter**) runs the cell and stays on it;
+   - **Run all** runs every code cell in order and stops at the first error.
+3. **Outputs** appear as the cell produces them:
+   - text, errors and tracebacks;
+   - images (matplotlib's charts) inline;
+   - HTML, such as pandas tables, in a sandboxed frame.
+
+   Editing a cell keeps its output until it runs again, as in Jupyter. **Save** stores the outputs in the notebook, at most 1 MiB per cell.
+4. **Completion** as you type comes from the kernel when it answers within 300 ms, merged with the editor's own index of the runner image's packages. While a cell runs, the kernel can't answer, and the editor's index still does. The highlighted suggestion shows its docs; hovering over a name shows them too. After `(`, a line under the cell shows the call's signature.
+5. **Variables** (in the bar) lists the kernel's variables: name, type, shape or length, a DataFrame's columns, and the start of each value. It refreshes after every cell, with a silent request that doesn't count as a cell run.
+6. **Interrupt** stops the running cell (`KeyboardInterrupt`). **Restart** starts a new kernel: the variables are gone, the files stay.
+7. **End session** stops the kernel. You don't have to: leaving the page keeps the session (reopen the notebook to rejoin it), and an unused session ends by itself ([limits](#limits)).
+
+## With the API
+
+```bash
+# Open (or get) the notebook's session.
+curl -su alice:… -X POST "$URL/v1/spaces/$SPACE/sessions" -H 'Content-Type: application/json' -d '{"notebook": "analysis.ipynb"}'
+```
+
+Then open the WebSocket `GET /v1/spaces/{id}/sessions/{session_id}/channel` and exchange Jupyter messages, one JSON object per text message. [sessions.md](sessions.md#a-session-step-by-step) describes the protocol; the OpenAPI spec lists every endpoint. gRPC has the same as `SessionService` (the channel is a bidirectional stream). Opening, using and ending a session needs the `nbsandbox.sessions` scope (`nbsandbox.runs` allowed it before 0.6). It's a scope of its own, so a token can open sessions without being able to start runs.
+
+AI agents get sessions as MCP tools (`open_session`, `run_cell`, `run_command`, `complete_code`, `end_session`), with the files each cell or command leaves in its `OUTPUT_DIR` returned with its result: [../reference/mcp.md](../reference/mcp.md#tools).
+
+### A session step by step
+
+A **session** is one notebook's live kernel, with a run's isolation (no network, the run limits, the space's files and package set). Run a cell, see its output, keep the variables, run the next; completion and docs come from the real objects (`df.` lists a DataFrame's columns). The web editor uses it; any client can ([use/sessions.md](sessions.md)).
+
+```bash
+# Open the notebook's session (or get its open one): 201, "starting", then "ready".
+curl -su alice:… -X POST "$URL/v1/spaces/$SPACE/sessions" -H 'Content-Type: application/json' \
+  -d '{"notebook": "analysis.ipynb"}'
+# {"id": "c0de…", "notebook": "analysis.ipynb", "mode": "read-write", "status": "starting", …}
+```
+
+Then open the WebSocket `GET …/sessions/{session_id}/channel` and exchange **Jupyter messages**, one JSON object per text message, as Jupyter's own kernel WebSocket does:
+
+```json
+{"channel": "shell", "header": {"msg_id": "1", "msg_type": "execute_request"}, "content": {"code": "df = load()\ndf.head()"}}
+```
+
+- **Allowed:** `execute_request`, `complete_request`, `inspect_request`, `is_complete_request`, `kernel_info_request` (channel `shell`) and `interrupt_request` (channel `control`). The kernel's answers come back with their `parent_header`, and its outputs on `iopub` (`stream`, `display_data`, `execute_result`, `error`, `status`, …).
+- **Refused:** anything else (`input()`, widgets, history): `{"channel": "bridge", "content": {"refused": true, "error": "…"}}`.
+- **nbsandbox's own messages** are on the `bridge` channel. The first is the session's state (`"status": "attached"`, `"kernel": "idle"`); notices (file write-backs) carry `notice`; when the session ends, `"status": "ended"` with the reason, then the WebSocket closes.
+- **Several connections** to one session see the same messages: tell your answers apart by `parent_header.msg_id`.
+- **From a browser,** only this site's pages can open it (another site's `Origin` is refused).
+
+| | |
+|---|---|
+| `POST …/sessions/{session_id}/interrupt` | stop the running cell (`KeyboardInterrupt`) |
+| `POST …/sessions/{session_id}/restart` | a new kernel: the variables are gone, the files stay |
+| `POST …/sessions/{session_id}/sync` | write a read-write session's file changes to the space now (also every 5 minutes, and at the end) |
+| `DELETE …/sessions/{session_id}` | end it |
+
+**Read-write and read-only.** A read-write session (the default) holds the space's write lock, like a writing run: no writing run starts while it's open (`409`), and what the kernel writes in `/space` is written back. While something else writes the space, a new session is read-only instead (`mode` says which). A session **ends by itself** after 30 minutes with no cell running and nobody connected, or 8 hours after it started. Open it with `"environment"` to read the space's connections in that environment ([connect/use.md](../connect/use.md#in-an-interactive-session)), and `"connection_credentials"` for names whose connection takes a credential per run; replace one while it is open with `PUT …/sessions/{session_id}/credentials/{name}` (Kubernetes; [connect/per-run-credentials.md](../connect/per-run-credentials.md)).

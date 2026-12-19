@@ -17,7 +17,7 @@ import (
 	"github.com/azbyluthfan/nbsandbox/internal/isolation"
 )
 
-// The catalog's images on Kubernetes (docs/project/plan-images.md, I4 and
+// The catalog's images on Kubernetes (docs/design/images.md, I4 and
 // I6): the kubelet pulls each by digest when a Pod needs it (with the
 // configured imagePullSecrets). The supervisor reads each one's manifest
 // by running it in a one-off Pod (export_manifest.py, no network, the run

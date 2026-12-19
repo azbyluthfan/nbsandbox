@@ -11,7 +11,7 @@ import (
 )
 
 // RunWrite is one write a run made through its fetcher, as the fetcher
-// recorded it (docs/project/plan-writes.md).
+// recorded it (docs/design/writes.md).
 type RunWrite struct {
 	RunID  string
 	Name   string   // the space's name for the connection

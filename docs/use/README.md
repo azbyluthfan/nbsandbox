@@ -2,7 +2,7 @@
 
 # Using nbsandbox
 
-For people who run notebooks on an nbsandbox server. The examples use `curl` and the small client `scripts/nbsandbox.sh`. The full API is in [api/overview.md](../api/overview.md).
+For people who run notebooks on an nbsandbox server. The examples use `curl` and the small client `scripts/nbsandbox.sh`. The full API is in [../reference/http-api.md](../reference/http-api.md).
 
 ```bash
 export NBSANDBOX_URL=https://nbsandbox.example.com NBSANDBOX_USER=alice NBSANDBOX_PASSWORD=...

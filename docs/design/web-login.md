@@ -1,4 +1,4 @@
-[Docs](../README.md) › [Project](README.md) › Design: signing in to the web UI
+[Docs](../README.md) › [Project](../project/README.md) › Design: signing in to the web UI
 
 # Plan: signing in to the web UI
 

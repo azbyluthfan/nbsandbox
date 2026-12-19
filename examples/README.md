@@ -102,5 +102,5 @@ The same API is available to AI agents (Claude Code, Claude Desktop, others) as 
 claude mcp add nbsandbox -e NBSANDBOX_URL=http://127.0.0.1:8080 -e NBSANDBOX_USER=alice -e NBSANDBOX_PASSWORD=alice-dev-password -- go run ./cmd/nbsandbox-mcp
 ```
 
-[docs/api/mcp.md](../docs/api/mcp.md) has the tools, other clients, and running it as a shared server.
+[docs/reference/mcp.md](../docs/reference/mcp.md) has the tools, other clients, and running it as a shared server.
 

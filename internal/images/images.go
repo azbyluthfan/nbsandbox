@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Package images is the catalog of runner images a space may choose
-// (docs/project/plan-images.md): the operator lists them by name in the
+// (docs/design/images.md): the operator lists them by name in the
 // settings, each pinned by digest; a space names one, and its runs and
 // sessions run in it. The runner image itself is always there, as
 // "default".

@@ -1,4 +1,4 @@
-[Docs](../README.md) › [Sign-in and access](README.md) › Scopes
+[Docs](../README.md) › [Sign-in and access](../auth/README.md) › Scopes
 
 # Scopes
 
@@ -24,4 +24,4 @@ Scopes are read from `scp` (Entra ID delegated permissions, space-separated), `s
 
 ---
 
-Authentication: [Authentication](overview.md) · **Scopes** · [Identity providers](identity-providers.md) · [Groups](groups.md) · [Revocation, sign-in limits and quotas](limits.md) · [Administration](admin.md) · [Web UI sign-in](web-ui-sign-in.md)
+Authentication: [Authentication](../auth/overview.md) · **Scopes** · [Identity providers](../auth/identity-providers.md) · [Groups](../auth/groups.md) · [Revocation, sign-in limits and quotas](../auth/limits.md) · [Administration](../auth/admin.md) · [Web UI sign-in](../auth/web-ui-sign-in.md)

@@ -1,6 +1,6 @@
 # Copyright 2026 The nbsandbox Authors
 # SPDX-License-Identifier: Apache-2.0
-"""nbsandbox fetcher: a run's reader of external data (docs/project/plan-data-access.md).
+"""nbsandbox fetcher: a run's reader of external data (docs/design/data-access.md).
 
 It holds the run's credentials, which the run never sees, and answers the
 run's SQL over Arrow Flight: a DoGet ticket is one SELECT, and the result
@@ -13,10 +13,10 @@ what the run's space binds:
    run's sources, no extensions loaded or installed, settings locked;
 3. the source's own role, which the connection's owner grants: read-only.
 
-Writes (docs/project/plan-writes.md) never go through SQL: a DoPut names
+Writes (docs/design/writes.md) never go through SQL: a DoPut names
 one target (a listed table, or a path under the connection's write prefix),
 and the fetcher builds the INSERT or the COPY ... TO itself, with checked,
-quoted names. A keyed append or an upsert (docs/project/plan-writes.md,
+quoted names. A keyed append or an upsert (docs/design/writes.md,
 "Upserts: the second phase") runs the database's own statement (ON
 CONFLICT, ON DUPLICATE KEY UPDATE, MERGE), built here the same way, on a
 key the table enforces.
@@ -1401,7 +1401,7 @@ class _Put:
 
 
 class Writes:
-    """A run's writes through its fetcher (docs/project/plan-writes.md): one
+    """A run's writes through its fetcher (docs/design/writes.md): one
     DoPut is one write, checked against the run's configuration (which
     nbsandboxd made from the connection's targets and the caller's role),
     built here, and recorded."""

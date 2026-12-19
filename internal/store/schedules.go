@@ -13,7 +13,7 @@ import (
 )
 
 // Schedule is a row in schedules: runs started at set times, as Creator
-// (docs/project/plan-scheduled-runs.md).
+// (docs/design/scheduled-runs.md).
 type Schedule struct {
 	ID, SpaceID, Name, Creator string
 	// The target: Notebook, or Function and Version (0: the latest at each

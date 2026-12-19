@@ -1,7 +1,7 @@
 -- Copyright 2026 The nbsandbox Authors
 -- SPDX-License-Identifier: Apache-2.0
 
--- Writes to external sources (docs/project/plan-writes.md). A connection is
+-- Writes to external sources (docs/design/writes.md). A connection is
 -- read-only unless its owner makes it read_write and names what may be
 -- written: tables (databases, a JSON list of schema.table) or one path
 -- prefix (object storage).

@@ -143,7 +143,7 @@ Coverage thresholds: at least 80 % for core packages (`runs`, `logs`, `spaces`, 
 |---|---|
 | `cmd/nbsandboxd` | the service binary: `serve`, `hash-password`, `health`, `backup`, `version` |
 | `cmd/nbsandbox-report` | turns integration-test findings into `docs/isolation/isolation-report.md`; `check` runs the checks against a deployment |
-| `cmd/nbsandbox-mcp` | the MCP server for AI agents ([docs/api/mcp.md](docs/api/mcp.md)) |
+| `cmd/nbsandbox-mcp` | the MCP server for AI agents ([docs/reference/mcp.md](docs/reference/mcp.md)) |
 | `internal/api` | HTTP routes (one route table), auth middleware, errors, SSE log stream, the web UI's API path |
 | `internal/grpcapi` | the gRPC (Connect) services, the same operations as REST |
 | `internal/apiclient` | a small REST client, shared by `check` and the MCP server |

@@ -2,7 +2,7 @@
 
 # Sharing a space
 
-A space can be shared: its creator grants other callers a **role** in it, and they work in it beside them, each reading data with **their own connections**. The design is in [project/plan-shared-spaces.md](../project/plan-shared-spaces.md).
+A space can be shared: its creator grants other callers a **role** in it, and they work in it beside them, each reading data with **their own connections**. The design is in [../design/shared-spaces.md](../design/shared-spaces.md).
 
 ## Roles
 
@@ -54,30 +54,6 @@ The operator turns groups on per provider (`auth.oidc.groups_claim`) and lists `
 - **`write` lets a member change the notebooks others run** with their own connections: a changed notebook could send what your run reads to its output. Grant `write` only to people you'd trust with the data your runs in that space read; `read` can't change anything.
 - Published function versions can't change once published, so calling one runs exactly what was published, whoever publishes next.
 
-## Through the API
-
-```sh
-# alice creates a space already shared with bob (one call: it never exists without his role):
-curl -u alice:… -X POST https://nbsandbox.example/v1/spaces -H 'Content-Type: application/json' -H 'Idempotency-Key: 7d3e…' \
-  -d '{"name": "forecast", "members": [{"principal": "bob", "role": "write"}]}'
-
-# alice grants bob write, and carol (signed in with Keycloak) read:
-curl -u alice:… -X PUT https://nbsandbox.example/v1/spaces/$SPACE/members/bob -H 'Content-Type: application/json' -d '{"role": "write"}'
-curl -u alice:… -X PUT "https://nbsandbox.example/v1/spaces/$SPACE/members/kc:$CAROL_SUB" -H 'Content-Type: application/json' -d '{"role": "read"}'
-
-# and the Keycloak group /eng read (the principal URL-encoded: "/" is %2F):
-curl -u alice:… -X PUT "https://nbsandbox.example/v1/spaces/$SPACE/members/group:kc:%2Feng" -H 'Content-Type: application/json' -d '{"role": "read"}'
-
-curl -u bob:… https://nbsandbox.example/v1/spaces                      # alice's space, with "role": "write" and "owner": "alice"
-curl -u bob:… https://nbsandbox.example/v1/spaces/$SPACE/members       # who has which role
-curl -u bob:… "https://nbsandbox.example/v1/spaces/$SPACE/runs?owner=bob"   # every run, or only bob's
-
-curl -u bob:… -X DELETE https://nbsandbox.example/v1/spaces/$SPACE/members/bob     # bob leaves
-curl -u alice:… -X POST https://nbsandbox.example/v1/spaces/$SPACE/transfer -H 'Content-Type: application/json' -d '{"to": "dave"}'  # dave, an owner, becomes its creator
-```
-
-gRPC has the same (`SpaceService`: `ListMembers`, `PutMember`, `DeleteMember`, `TransferSpace`), and MCP's `list_spaces` shows each space's role. Grants, changes, revocations and hand-overs are in the audit log.
-
 ## Data: each member's own connections
 
 A space's **owners declare its names**: what notebooks call (`crm`, `events`), each with a connection type, in each environment (`dev`, `prod`). **Each member binds their own connections** to them. A run uses the bindings of whoever starts it, a session its opener's, a function call its caller's: nobody reads with someone else's credentials.
@@ -105,3 +81,27 @@ curl -u bob:… -X PUT https://nbsandbox.example/v1/spaces/$SPACE/connections -H
 - A space's **Members** section lists who has which role, groups marked as such; owners grant, change and revoke roles there, to a caller or a group, and anyone can leave.
 - The **Connections** section: owners add names, their types and environments; everyone picks their own connection for each name, and sees what their runs still need.
 - **Runs** show who started them. What your role doesn't allow isn't offered.
+
+## With the API
+
+```sh
+# alice creates a space already shared with bob (one call: it never exists without his role):
+curl -u alice:… -X POST https://nbsandbox.example/v1/spaces -H 'Content-Type: application/json' -H 'Idempotency-Key: 7d3e…' \
+  -d '{"name": "forecast", "members": [{"principal": "bob", "role": "write"}]}'
+
+# alice grants bob write, and carol (signed in with Keycloak) read:
+curl -u alice:… -X PUT https://nbsandbox.example/v1/spaces/$SPACE/members/bob -H 'Content-Type: application/json' -d '{"role": "write"}'
+curl -u alice:… -X PUT "https://nbsandbox.example/v1/spaces/$SPACE/members/kc:$CAROL_SUB" -H 'Content-Type: application/json' -d '{"role": "read"}'
+
+# and the Keycloak group /eng read (the principal URL-encoded: "/" is %2F):
+curl -u alice:… -X PUT "https://nbsandbox.example/v1/spaces/$SPACE/members/group:kc:%2Feng" -H 'Content-Type: application/json' -d '{"role": "read"}'
+
+curl -u bob:… https://nbsandbox.example/v1/spaces                      # alice's space, with "role": "write" and "owner": "alice"
+curl -u bob:… https://nbsandbox.example/v1/spaces/$SPACE/members       # who has which role
+curl -u bob:… "https://nbsandbox.example/v1/spaces/$SPACE/runs?owner=bob"   # every run, or only bob's
+
+curl -u bob:… -X DELETE https://nbsandbox.example/v1/spaces/$SPACE/members/bob     # bob leaves
+curl -u alice:… -X POST https://nbsandbox.example/v1/spaces/$SPACE/transfer -H 'Content-Type: application/json' -d '{"to": "dave"}'  # dave, an owner, becomes its creator
+```
+
+gRPC has the same (`SpaceService`: `ListMembers`, `PutMember`, `DeleteMember`, `TransferSpace`), and MCP's `list_spaces` shows each space's role. Grants, changes, revocations and hand-overs are in the audit log.

@@ -22,7 +22,7 @@ import (
 )
 
 // WritesSettings are the operator's settings for writes
-// (connections.writes; docs/project/plan-writes.md).
+// (connections.writes; docs/design/writes.md).
 type WritesSettings struct {
 	// Enabled: false refuses every write, whatever a connection allows.
 	Enabled bool

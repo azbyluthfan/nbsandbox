@@ -18,22 +18,22 @@ import (
 	"github.com/azbyluthfan/nbsandbox/internal/store"
 )
 
-// DataAccess gives runs their external data (docs/project/plan-data-access.md):
+// DataAccess gives runs their external data (docs/design/data-access.md):
 // it settles which connection each of a space's names means when a run is
 // submitted, and makes the run's fetcher when it starts
 // (internal/connections).
 type DataAccess interface {
-	// Resolve settles the caller's own bindings (docs/project/plan-shared-spaces.md):
+	// Resolve settles the caller's own bindings (docs/design/shared-spaces.md):
 	// every declared name, or only those in only, must be bound.
 	Resolve(ctx context.Context, caller, spaceID, environment string, only []string) (string, map[string]string, error)
 	// Declared is the space's declared names and their types.
 	Declared(ctx context.Context, spaceID string) (map[string]string, error)
 	Types(ctx context.Context, owner string, names map[string]string) (map[string]string, error)
 	// Fetcher makes a run's fetcher; scope decides whether it may write
-	// through writable connections (docs/project/plan-writes.md).
+	// through writable connections (docs/design/writes.md).
 	Fetcher(ctx context.Context, runID, owner string, names map[string]string, expires time.Time, scope connections.Scope) (*isolation.Fetcher, error)
 	// SealCredentials checks the credentials a run supplies for its names
-	// (docs/project/plan-v0.6.md, V4) and seals them for the run.
+	// (docs/design/v0.6.md, V4) and seals them for the run.
 	SealCredentials(ctx context.Context, subject, owner string, names map[string]string,
 		given map[string]connections.Credential, now time.Time) ([]store.RunCredential, error)
 	// PerRunNames are the names (resolved for owner) whose connection takes

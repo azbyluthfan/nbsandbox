@@ -1,7 +1,7 @@
 -- Copyright 2026 The nbsandbox Authors
 -- SPDX-License-Identifier: Apache-2.0
 
--- Keyed appends and upserts (docs/project/plan-writes.md, "Upserts"). A
+-- Keyed appends and upserts (docs/design/writes.md, "Upserts"). A
 -- writable database connection may also name the tables runs may upsert
 -- into (a JSON list of schema.table, each one of its write_tables): an
 -- upsert updates rows, which appending never does.
