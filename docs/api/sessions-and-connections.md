@@ -53,7 +53,7 @@ curl -su alice:… -X POST "$URL/v1/connections" -H 'Content-Type: application/j
 - **The secret:** `{"value": "…"}` (nbsandbox stores it), `{"ref": "name#key"}` (an existing Kubernetes Secret in the runs namespace, from GitOps, Sealed Secrets or External Secrets Operator), or none (an open API). Replace it with `PATCH …/connections/{connection_id}`; every space using the connection gets the new one.
 - **Where it may point:** only hosts the operator allows (`connections.allowed`); never loopback or link-local (cloud metadata) addresses. Give the database a **read-only, least-privilege** user: the database's own permissions are the real boundary.
 - **Deleting** is refused (`409`) while a space binds it; `GET …/connections/{connection_id}` lists where (`used_by`).
-- **Writable:** a database or object storage connection can be made writable with `"access": "read_write"` and its targets, `write_tables` (`schema.table`) or one `write_prefix` folder; notebooks then append rows or write files there ([connect/writes.md](../connect/writes.md)). It is `read` by default.
+- **Writable:** a database or object storage connection can be made writable with `"access": "read_write"` and its targets, `write_tables` (`schema.table`) or one `write_prefix` folder; notebooks then append rows or write files there. A database's `upsert_tables`, some of its `write_tables`, are the tables notebooks may also upsert into ([connect/writes.md](../connect/writes.md)). It is `read` by default.
 
 **In a space, names per environment.** Notebooks name `crm`, never a host or a secret; each environment says which connection a name means:
 
