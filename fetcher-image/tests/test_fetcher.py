@@ -485,8 +485,10 @@ def write_cfg(max_bytes=1 << 20, **extra):
         "writes": {"key": WRITE_KEY, "max_bytes": max_bytes},
         "sources": [
             {"name": "crm", "type": "postgresql", "settings": {},
-             "write": {"tables": ["public.events", "public.scores"], "upsert": ["public.scores"]}},
+             "write": {"tables": ["public.events", "public.scores"], "upsert": ["public.scores"],
+                       "create": ["reports"]}},
             {"name": "ro", "type": "postgresql", "settings": {}},
+            {"name": "maker", "type": "mysql", "settings": {}, "write": {"create": ["reports"]}},
             {"name": "lake", "type": "s3", "settings": {"bucket": "data"}, "write": {"prefix": "exports/"}},
             {"name": "lake_ro", "type": "s3", "settings": {"bucket": "data"}},
             {"name": "denied", "type": "s3", "settings": {"bucket": "data"},
@@ -996,6 +998,289 @@ class KeyedStatementsTest(unittest.TestCase):
         docs = [json.loads(d) for d in ms.documents(cur, data, 5)]
         self.assertEqual(docs, [[[1, "2026-12-16 03:00:00", "a"], [2, "2026-12-16 03:00:00", None],
                                  [3, "2026-12-16 03:00:00", 'q"uote']]])
+
+
+class _FakeTables:
+    """Stands in for the database create_table talks to: the table already
+    there (None, or (kind, [(name, type, family)], [primary key])), and the
+    statements sent."""
+
+    def __init__(self, there=None, fail=None, appears=None):
+        self.there, self.fail, self.appears = there, fail, appears
+        self.sent, self.forgot = [], 0
+
+    def creator(self, base):
+        db = self
+
+        class Creator(base):
+            def existing(self, con):
+                return db.there
+
+            def create(self, cur, sql):
+                db.sent.append(sql)
+                if db.fail:
+                    db.there = db.appears  # another run made it meanwhile, or not
+                    raise duckdb.Error(db.fail)
+
+            def forget(self, cur):
+                db.forgot += 1
+
+        return Creator
+
+
+class CreateTableTest(_WritesCase):
+    """create_table: where it may, the columns' types, a table already there
+    (as asked, or not), the record. The statements run against real
+    databases end to end (make test-connections)."""
+
+    def put(self, writes=None, data=None, keep_rows=False, **cmd):
+        """create_table sends the data's columns only: no rows."""
+        import pyarrow as pa
+
+        data = data if data is not None else pa.table({"id": [1, 2, 3], "score": [0.1, 0.2, 0.3]})
+        return super().put(writes, data if keep_rows else data.slice(0, 0), **cmd)
+
+    def database(self, typ="postgresql", **kw):
+        from unittest import mock
+
+        db = _FakeTables(**kw)
+        p = mock.patch.dict(fetcher.CREATORS, {typ: db.creator(fetcher.CREATORS[typ])})
+        p.start()
+        self.addCleanup(p.stop)
+        return db
+
+    def data(self):
+        import datetime
+        import decimal
+
+        import pyarrow as pa
+
+        return pa.table({"id": pa.array([1], pa.int64()), "name": ["a"], "score": [0.5], "ok": [True],
+                         "price": pa.array([decimal.Decimal("1.25")], pa.decimal128(10, 2)),
+                         "day": pa.array([datetime.date(2026, 12, 19)]),
+                         "at": pa.array([datetime.datetime(2026, 12, 19, 10)], pa.timestamp("us", tz="UTC")),
+                         "raw": pa.array([b"x"], pa.binary())})
+
+    def test_creates(self):
+        db = self.database()
+        done, err = self.put(op="create_table", name="crm", table="reports.daily", key=["id"], data=self.data())
+        self.assertEqual(db.sent, ['CREATE TABLE "reports"."daily" ("id" bigint NOT NULL, "name" text, "score" double precision, '
+                                   '"ok" boolean, "price" numeric(10, 2), "day" date, "at" timestamptz, "raw" bytea, '
+                                   'PRIMARY KEY ("id"))'])
+        self.assertEqual(done["created"], True)
+        self.assertEqual(done["target"], "reports.daily")
+        self.assertEqual(done["key"], ["id"])
+        self.assertEqual(done["columns"][:2], [{"name": "id", "type": "bigint"}, {"name": "name", "type": "text"}])
+        self.assertEqual(db.forgot, 1, "DuckDB forgets the tables it knew, so the new one can be appended to")
+        rec = self.records(err)
+        self.assertEqual(rec, [{"op": "create_table", "name": "crm", "type": "postgresql", "target": "reports.daily",
+                                "key": ["id"], "rows": 0, "bytes": 0, "outcome": "ok", "created": True}])
+        # No key: no primary key, nothing NOT NULL; no key in the record.
+        self.put(op="create_table", name="crm", table="reports.plain", data=self.data())
+        self.assertNotIn("NOT NULL", db.sent[-1])
+        self.assertNotIn("PRIMARY KEY", db.sent[-1])
+        self.assertNotIn("key", self.records(self.last_record)[-1])
+
+    def test_only_with_create_schemas(self):
+        # A connection with create_schemas only is writable (attached so).
+        by = {s["name"]: s for s in write_cfg()["sources"]}
+        self.assertEqual(fetcher._read_only(by["maker"]), "")
+        self.assertEqual(fetcher.write_targets(by["maker"]), [])
+        db = self.database("mysql")
+        done, _ = self.put(op="create_table", name="maker", table="reports.daily", key="id")
+        self.assertEqual(db.sent, ["CREATE TABLE `reports`.`daily` (`id` bigint NOT NULL, `score` double, PRIMARY KEY (`id`))"])
+        self.assertTrue(done["created"])
+        # Its other tables aren't writable.
+        self.refused(r"public.scores isn't one of the tables this connection may append to \(none; or a table in reports",
+                     op="append", name="maker", table="public.scores")
+
+    def test_there_already_as_asked(self):
+        there = ("table", [("id", "integer", "int"), ("score", "real", "float")], ["id"])
+        db = self.database(there=there)
+        done, err = self.put(op="create_table", name="crm", table="reports.daily", key=["id"])
+        self.assertEqual(db.sent, [], "nothing created")
+        self.assertEqual(done, {"created": False, "target": "reports.daily", "key": ["id"],
+                                "columns": [{"name": "id", "type": "integer"}, {"name": "score", "type": "real"}]})
+        self.assertEqual(self.records(err)[-1]["created"], False)
+        self.assertEqual(db.forgot, 1)
+
+    def test_there_already_differently(self):
+        cases = [
+            (("table", [("id", "bigint", "int")], ["id"]), r"no column score"),
+            (("table", [("id", "bigint", "int"), ("score", "double precision", "float"), ("x", "text", "text")], ["id"]),
+             r"column x not in the data"),
+            (("table", [("id", "text", "text"), ("score", "double precision", "float")], ["id"]), r"id is text, not bigint \(int\)"),
+            (("table", [("id", "bigint", "int"), ("score", "double precision", "float")], []), r"it has no primary key, not \(id\)"),
+            (("table", [("id", "bigint", "int"), ("score", "double precision", "float")], ["id", "score"]),
+             r"its primary key is \(id, score\), not \(id\)"),
+            (("other", [], []), r"it isn't a table"),
+        ]
+        for there, why in cases:
+            db = self.database(there=there)
+            rec = self.refused(r"reports.daily is there already, and differs from the table asked for: .*" + why +
+                               r".*doesn't alter tables", op="create_table", name="crm", table="reports.daily", key="id")
+            self.assertEqual(db.sent, [])
+            self.assertEqual(rec["key"], ["id"])
+        db = self.database(there=("table", [("id", "bigint", "int"), ("score", "double precision", "float")], ["id"]))
+        self.refused(r"its primary key is \(id\), and none was asked for", op="create_table", name="crm", table="reports.daily")
+
+    def test_made_meanwhile(self):
+        there = ("table", [("id", "bigint", "int"), ("score", "double precision", "float")], [])
+        db = self.database(fail='Failed to execute query "CREATE ...": ERROR:  relation "daily" already exists', appears=there)
+        done, _ = self.put(op="create_table", name="crm", table="reports.daily")
+        self.assertEqual((done["created"], len(db.sent)), (False, 1))
+        # Not there after a failure: the database's reason.
+        self.database(fail='Failed to execute query "CREATE ...": ERROR:  permission denied for schema reports')
+        with self.assertRaisesRegex(duckdb.Error, "^the database refused the write: permission denied for schema reports$"):
+            self.put(op="create_table", name="crm", table="reports.daily")
+        self.assertEqual(self.records(self.last_record)[-1]["outcome"], "failed")
+
+    def test_refusals(self):
+        import pyarrow as pa
+
+        db = self.database()
+        self.refused(r"public isn't one of the schemas this connection may create tables in \(create_schemas: reports\)",
+                     op="create_table", name="crm", table="public.scores")
+        self.refused("ro is read-only: its owner can make it writable \\(access read_write, with write_tables or create_schemas",
+                     op="create_table", name="ro", table="reports.t")
+        cfg = write_cfg()
+        cfg["sources"][0]["write"] = {"refused": "you have read access to this space: writing needs write"}
+        with self.assertRaisesRegex(fetcher.Refused, "crm: you have read access to this space"):
+            self.put(fetcher.Writes(cfg, self.con), op="create_table", name="crm", table="reports.t")
+        self.refused("lake is a s3 connection: create_table creates a table in a database", op="create_table", name="lake",
+                     table="reports.t")
+        for bad in ["reports", "reports.a.b", 'reports."x"', "reports.x y", "reports.", ".x", "reports.1x"]:
+            self.refused("isn't a name the fetcher creates", op="create_table", name="crm", table=bad)
+        self.refused("must be a name", op="create_table", name="crm")
+        self.refused("the key's column nope isn't in the data", op="create_table", name="crm", table="reports.t", key="nope")
+        self.refused("key names a column twice", op="create_table", name="crm", table="reports.t", key=["id", "id"])
+        self.refused("column dur is duration", op="create_table", name="crm", table="reports.t",
+                     data=pa.table({"id": [1], "dur": pa.array([1], pa.duration("s"))}))
+        self.refused("column tags is list", op="create_table", name="crm", table="reports.t",
+                     data=pa.table({"tags": pa.array([["a"]])}))
+        self.refused("column empty has no type", op="create_table", name="crm", table="reports.t",
+                     data=pa.table({"empty": pa.array([None])}))
+        self.refused("column ' x': a new table's column names", op="create_table", name="crm", table="reports.t",
+                     data=pa.table({" x": [1]}))
+        self.refused("column 'a", op="create_table", name="crm", table="reports.t", data=pa.table({"a\nb": [1]}))
+        self.refused("column 'x{64}'", op="create_table", name="crm", table="reports.t", data=pa.table({"x" * 64: [1]}))
+        self.refused("no columns", op="create_table", name="crm", table="reports.t", data=pa.table({}))
+        self.assertEqual(db.sent, [], "nothing was sent")
+        # Rows: create_table takes columns only.
+        self.refused("takes the data's columns, not its rows", op="create_table", name="crm", table="reports.t",
+                     data=pa.table({"id": [1, 2]}), keep_rows=True)
+
+    def test_append_and_upsert_in_create_schemas(self):
+        import pyarrow as pa
+
+        # A table in a create schema is writable as if listed; upserts as
+        # upsert_tables says.
+        self.refused(r"reports.other isn't one of the tables this connection may upsert into", op="upsert", name="crm",
+                     table="reports.other", key="id")
+        with self.assertRaises(Exception) as e:  # allowed past the lists: the stand-in database has no such table
+            self.put(op="append", name="crm", table="reports.daily", data=pa.table({"id": [1]}), keep_rows=True)
+        self.assertNotIsInstance(e.exception, fetcher.Refused)
+
+
+class CreateStatementsTest(unittest.TestCase):
+    """Each database's column types and CREATE TABLE, names quoted."""
+
+    def schema(self):
+        import pyarrow as pa
+
+        return pa.schema([("i8", pa.int8()), ("u8", pa.uint8()), ("i16", pa.int16()), ("u16", pa.uint16()),
+                          ("i32", pa.int32()), ("u32", pa.uint32()), ("i64", pa.int64()), ("u64", pa.uint64()),
+                          ("f32", pa.float32()), ("f64", pa.float64()), ("b", pa.bool_()), ("s", pa.string()),
+                          ("ls", pa.large_string()), ("cat", pa.dictionary(pa.int8(), pa.string())),
+                          ("d", pa.decimal128(12, 3)), ("day", pa.date32()), ("ts", pa.timestamp("ns")),
+                          ("tz", pa.timestamp("us", tz="Asia/Jakarta")), ("bin", pa.binary())])
+
+    def types(self, typ, key=()):
+        c = fetcher.CREATORS[typ]("crm", "reports", "t")
+        return {n: (t, f) for n, t, f in c.columns(self.schema(), list(key))}
+
+    def test_postgresql(self):
+        t = self.types("postgresql")
+        self.assertEqual({n: v[0] for n, v in t.items()}, {
+            "i8": "smallint", "u8": "smallint", "i16": "smallint", "u16": "integer", "i32": "integer", "u32": "bigint",
+            "i64": "bigint", "u64": "numeric(20, 0)", "f32": "real", "f64": "double precision", "b": "boolean", "s": "text",
+            "ls": "text", "cat": "text", "d": "numeric(12, 3)", "day": "date", "ts": "timestamp", "tz": "timestamptz",
+            "bin": "bytea"})
+        self.assertEqual(t["u64"][1], "decimal")
+        self.assertEqual(t["tz"][1], "timestamptz")
+
+    def test_mysql(self):
+        t = self.types("mysql", key=["s", "bin"])
+        self.assertEqual({n: v[0] for n, v in t.items()}, {
+            "i8": "smallint", "u8": "smallint", "i16": "smallint", "u16": "int", "i32": "int", "u32": "bigint",
+            "i64": "bigint", "u64": "decimal(20, 0)", "f32": "float", "f64": "double", "b": "boolean", "s": "varchar(255)",
+            "ls": "longtext", "cat": "longtext", "d": "decimal(12, 3)", "day": "date", "ts": "datetime(6)",
+            "tz": "datetime(6)", "bin": "varbinary(255)"})
+        self.assertEqual(t["tz"][1], "timestamp", "MySQL has no time zone type")
+
+    def test_sqlserver(self):
+        t = self.types("sqlserver", key=["s"])
+        self.assertEqual({n: v[0] for n, v in t.items()}, {
+            "i8": "smallint", "u8": "smallint", "i16": "smallint", "u16": "int", "i32": "int", "u32": "bigint",
+            "i64": "bigint", "u64": "decimal(20, 0)", "f32": "real", "f64": "float", "b": "bit", "s": "nvarchar(450)",
+            "ls": "nvarchar(max)", "cat": "nvarchar(max)", "d": "decimal(12, 3)", "day": "date", "ts": "datetime2",
+            "tz": "datetimeoffset", "bin": "varbinary(max)"})
+
+    def test_decimal_bounds(self):
+        import pyarrow as pa
+
+        big = pa.schema([("d", pa.decimal128(38, 2))])
+        self.assertEqual(fetcher.CREATORS["sqlserver"]("c", "s", "t").columns(big, [])[0][1], "decimal(38, 2)")
+        huge = pa.schema([("d", pa.decimal256(40, 2))])
+        with self.assertRaisesRegex(fetcher.Refused, "column d is a decimal of precision 40: SQL Server takes at most 38"):
+            fetcher.CREATORS["sqlserver"]("c", "s", "t").columns(huge, [])
+        self.assertEqual(fetcher.CREATORS["mysql"]("c", "s", "t").columns(huge, [])[0][1], "decimal(40, 2)")
+        self.assertEqual(fetcher.CREATORS["postgresql"]("c", "s", "t").columns(huge, [])[0][1], "numeric(40, 2)")
+
+    def test_statements_quote(self):
+        cols = [("id", "bigint", "int"), ('we"ird`na]me', "text", "text")]
+        key = ["id", 'we"ird`na]me']
+        self.assertEqual(fetcher.CREATORS["postgresql"]("c", "reports", "t$1").statement(cols, key),
+                         'CREATE TABLE "reports"."t$1" ("id" bigint NOT NULL, "we""ird`na]me" text NOT NULL, '
+                         'PRIMARY KEY ("id", "we""ird`na]me"))')
+        self.assertEqual(fetcher.CREATORS["mysql"]("c", "reports", "t").statement(cols, []),
+                         'CREATE TABLE `reports`.`t` (`id` bigint, `we"ird``na]me` text)')
+        self.assertEqual(fetcher.CREATORS["sqlserver"]("c", "dbo", "t").statement(cols, ["id"]),
+                         'CREATE TABLE [dbo].[t] ([id] bigint NOT NULL, [we"ird`na]]me] text, PRIMARY KEY ([id]))')
+
+    def test_families_of_the_catalog(self):
+        pg, my, ms = (fetcher.CREATORS[t]("c", "s", "t") for t in ("postgresql", "mysql", "sqlserver"))
+        self.assertEqual([pg.family(t, t) for t in ("integer", "character varying", "timestamp with time zone", "numeric", "json")],
+                         ["int", "text", "timestamptz", "decimal", "json"])
+        self.assertEqual([my.family(t, f) for t, f in (("tinyint", "tinyint(1)"), ("tinyint", "tinyint(4)"), ("tinyint", "tinyint"),
+                                                       ("bit", "bit(1)"), ("varchar", "varchar(255)"), ("datetime", "datetime(6)"))],
+                         ["bool", "int", "int", "bool", "text", "timestamp"])
+        self.assertEqual([ms.family(t, t) for t in ("bit", "nvarchar", "datetimeoffset", "datetime2", "float", "image")],
+                         ["bool", "text", "timestamptz", "timestamp", "float", "binary"])
+
+    def test_catalog_queries(self):
+        pg = fetcher.CREATORS["postgresql"]("c", "reports", "it's")
+        self.assertIn("to_regclass('\"reports\".\"it''s\"')", pg.kind_sql())
+        self.assertIn("to_regclass('\"reports\".\"it''s\"')", pg.columns_sql())
+        my = fetcher.CREATORS["mysql"]("c", "reports", "t")
+        self.assertIn("TABLE_SCHEMA = 'reports' AND TABLE_NAME = 't'", my.columns_sql())
+        ms = fetcher.CREATORS["sqlserver"]("c", "dbo", "t")
+        self.assertIn("OBJECT_ID(N'[dbo].[t]')", ms.kind_sql())
+
+    def test_existing_reads_the_catalog(self):
+        class Fake(fetcher.CREATORS["mysql"]):
+            def query(self, con, sql):
+                if sql == self.kind_sql():
+                    return [(b"table",)]
+                return [(b"id", b"bigint", b"bigint", 1), ("ok", "tinyint", b"tinyint(1)", 0)]
+
+        self.assertEqual(Fake("c", "s", "t").existing(None), ("table", [("id", "bigint", "int"), ("ok", "tinyint(1)", "bool")], ["id"]))
+
+        class Gone(Fake):
+            def query(self, con, sql):
+                return []
+
+        self.assertIsNone(Gone("c", "s", "t").existing(None))
 
 
 class WritableGateTest(unittest.TestCase):

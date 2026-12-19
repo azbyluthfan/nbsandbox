@@ -151,6 +151,27 @@ class DataTest(unittest.TestCase):
                 nbsandbox.append(pa.table({"id": [3]}), "crm", "public.scores", key=bad)
         self.assertEqual(len(self.server.puts), 3)
 
+    def test_create_table(self):
+        import pandas as pd
+
+        self.env()
+        self.server.puts.clear()
+        df = pd.DataFrame({"id": [1, 2], "score": [0.5, 0.7]})
+        done = nbsandbox.create_table(df, "crm", "reports.daily", key=["id"])
+        cmd, t = self.server.puts[-1]
+        self.assertEqual(cmd, {"op": "create_table", "name": "crm", "table": "reports.daily", "key": ["id"]})
+        # The columns only: no rows go to the fetcher.
+        self.assertEqual((t.column_names, t.num_rows), (["id", "score"], 0))
+        self.assertEqual(done["rows"], 0)
+        nbsandbox.create_table(df, "crm", "reports.daily")
+        self.assertNotIn("key", self.server.puts[-1][0])
+        # A key column with nulls in the data: refused before anything is sent.
+        with self.assertRaisesRegex(nbsandbox.WriteError, "key column id has 1 null in the data"):
+            nbsandbox.create_table(pd.DataFrame({"id": [1, None]}), "crm", "reports.daily", key="id")
+        with self.assertRaisesRegex(TypeError, "key must be a column's name"):
+            nbsandbox.create_table(df, "crm", "reports.daily", key=5)
+        self.assertEqual(len(self.server.puts), 2)
+
     def test_write_refused(self):
         self.env()
         with self.assertRaises(nbsandbox.WriteError) as e:
