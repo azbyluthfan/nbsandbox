@@ -129,11 +129,19 @@ auth:
   # comes from X-Forwarded-For and failed sign-ins are also limited per
   # address. Empty: per username only.
   trustedProxies: []
+  # A caller's groups as last seen on a request count this long for checks
+  # without one (schedule fires, a run's writes); then roles granted to
+  # their groups lapse there until their next request.
+  groupsMaxAge: 24h
   oidc:
     issuer: ""
     audience: ""
     idPrefix: ""
     idClaims: []
+    # The claim listing the caller's groups (e.g. groups), so spaces can
+    # grant roles to group:<idPrefix>:<value>. Empty: off. Entra ID sends
+    # group object IDs, and none past 200 groups (overage).
+    groupsClaim: ""
     # Token revocation (RFC 7662; Keycloak, Okta, Auth0; not Entra ID): ask
     # the provider whether each token is still active, at most every cache.
     introspection:

@@ -108,10 +108,14 @@ func run(ctx context.Context, args []string, opt serveOptions) error {
 	for _, o := range cfg.Quotas.Owners {
 		owners[o.Owner] = spaces.OwnerLimits{MaxSpaces: o.MaxSpaces, MaxSpaceBytes: int64(o.MaxSpaceBytes)}
 	}
+	// Each caller's groups as last seen, for roles granted to groups
+	// (checks without a request use them while auth.groups_max_age allows).
+	groups := &auth.Groups{Store: db, MaxAge: cfg.Auth.GroupsMaxAge, Log: logger}
 	spaceSvc, err := spaces.New(spaces.Config{
 		DataDir: cfg.DataDir, MaxFile: int64(cfg.Uploads.MaxFile), MaxSpace: int64(cfg.Uploads.MaxSpace),
 		MaxSpaces: cfg.Quotas.MaxSpaces, Owners: owners, IdempotencyWindow: cfg.Runs.IdempotencyWindow,
 		DefaultExpiry: cfg.Spaces.DefaultExpiry, MaxExpiry: cfg.Spaces.MaxExpiry, MinExpiry: cfg.Spaces.MinExpiry,
+		Groups: groups, GroupProviders: cfg.GroupProviders(),
 	}, db, blobs, logger)
 	if err != nil {
 		return err
@@ -119,7 +123,7 @@ func run(ctx context.Context, args []string, opt serveOptions) error {
 
 	// 3. Authentication: users.yaml (basic auth and the web UI) and/or
 	// bearer tokens from an OpenID Connect provider.
-	authn := &auth.Authenticator{Log: logger}
+	authn := &auth.Authenticator{Log: logger, Groups: groups}
 	var users *auth.Users
 	if cfg.UsersFile != "" && cfg.NeedsUsers() {
 		if users, err = auth.LoadUsers(cfg.UsersFile); err != nil {
@@ -194,7 +198,7 @@ func run(ctx context.Context, args []string, opt serveOptions) error {
 		sizes[name] = runs.Size{Limits: isolationLimits(cfg, l), Timeout: l.Timeout}
 	}
 	runDeps := runs.Deps{DB: db, Spaces: spaceSvc, Backend: backend, Metrics: metrics, Log: logger}
-	conns, err := newConnections(cfg, db, logger)
+	conns, err := newConnections(cfg, db, logger, groups)
 	if err != nil {
 		return fmt.Errorf("connections: %w", err)
 	}
@@ -410,7 +414,7 @@ func run(ctx context.Context, args []string, opt serveOptions) error {
 	var uiSrv *http.Server
 	if cfg.UI.Enabled && cfg.Serves() {
 		sessions, err := uiauth.New(cfg.UI.SignIn(), uiauth.Deps{
-			Store: db, Verifier: authn.OIDC, Log: logger, Audit: recorder,
+			Store: db, Verifier: authn.OIDC, Log: logger, Audit: recorder, Groups: groups,
 			Basic: &auth.Authenticator{Users: users, Limiter: limiter, LimitByAddress: cfg.Auth.ByAddress(),
 				TrustedProxies: authn.TrustedProxies, Log: logger},
 		})

@@ -62,7 +62,11 @@ func (s *Service) writeDenied(ctx context.Context, owner string, scope Scope) (s
 	if scope.SpaceID == "" {
 		return "this run isn't in a space it may write in", nil
 	}
-	sp, err := s.d.DB.SpaceAccess(ctx, owner, scope.SpaceID)
+	groups, err := s.d.Groups.Of(ctx, owner)
+	if err != nil {
+		return "", err
+	}
+	sp, err := s.d.DB.SpaceAccess(ctx, owner, groups, scope.SpaceID)
 	if errors.Is(err, store.ErrNotFound) {
 		return "you have no role in this space any more: writing needs write", nil
 	}

@@ -124,7 +124,8 @@ curl -su bob:… "$URL/v1/spaces/$SPACE/members"
 ```
 
 - Every member sees every run in the space; each run's `owner` is who started it (`?owner=` lists one caller's).
-- `DELETE …/members/{principal}` revokes (owners), or leaves (anyone, for themselves); `POST …/transfer` hands the space over to another owner.
+- `DELETE …/members/{principal}` revokes (owners), or leaves (anyone, for themselves); `POST …/transfer` hands the space over to another owner (one by a grant of their own).
+- A principal can be a group, `group:<provider>:<name>`, URL-encoded in the path (`group:kc:%2Feng`): its members have the role, and a caller's role is the highest of their own and their groups' ([use/sharing.md](../use/sharing.md#groups)).
 
 ---
 

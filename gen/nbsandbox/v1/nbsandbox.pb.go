@@ -143,10 +143,12 @@ func (x *Space) GetExpiresAt() *timestamppb.Timestamp {
 }
 
 type Member struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Principal     string                 `protobuf:"bytes,1,opt,name=principal,proto3" json:"principal,omitempty"` // a caller ID
-	Role          string                 `protobuf:"bytes,2,opt,name=role,proto3" json:"role,omitempty"`           // read, write or owner
-	Creator       bool                   `protobuf:"varint,3,opt,name=creator,proto3" json:"creator,omitempty"`    // the space's creator (always an owner)
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// A caller ID, or a group: group:<provider>:<name> (its members have the
+	// role; docs/use/sharing.md#groups).
+	Principal     string                 `protobuf:"bytes,1,opt,name=principal,proto3" json:"principal,omitempty"`
+	Role          string                 `protobuf:"bytes,2,opt,name=role,proto3" json:"role,omitempty"`        // read, write or owner
+	Creator       bool                   `protobuf:"varint,3,opt,name=creator,proto3" json:"creator,omitempty"` // the space's creator (always an owner)
 	GrantedBy     string                 `protobuf:"bytes,4,opt,name=granted_by,json=grantedBy,proto3" json:"granted_by,omitempty"`
 	GrantedAt     *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=granted_at,json=grantedAt,proto3" json:"granted_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -457,7 +459,7 @@ func (*DeleteMemberResponse) Descriptor() ([]byte, []int) {
 type TransferSpaceRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	SpaceId       string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
-	To            string                 `protobuf:"bytes,2,opt,name=to,proto3" json:"to,omitempty"` // one of the space's owners
+	To            string                 `protobuf:"bytes,2,opt,name=to,proto3" json:"to,omitempty"` // one of the space's owners, by a grant of their own (not a group)
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -651,7 +653,7 @@ func (x *CreateSpaceRequest) GetExpiresAfter() string {
 
 type Grant struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Principal     string                 `protobuf:"bytes,1,opt,name=principal,proto3" json:"principal,omitempty"` // a caller ID
+	Principal     string                 `protobuf:"bytes,1,opt,name=principal,proto3" json:"principal,omitempty"` // a caller ID, or a group: group:<provider>:<name>
 	Role          string                 `protobuf:"bytes,2,opt,name=role,proto3" json:"role,omitempty"`           // read, write or owner
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

@@ -69,18 +69,42 @@ const (
 	RoleOwner = "owner"
 )
 
-// roleOf is the SQL for caller's role in the space s, with space_members m
-// joined for caller: its creator is an owner.
-const roleOf = "CASE WHEN s.owner = ? THEN 'owner' ELSE m.role END"
+// Groups in shared spaces: a caller's role in a space is the highest of
+// the space's creator (owner), their own grant and their groups' grants.
+//
+// roleOf is the SQL for the role of a caller (first ?) and the principals
+// they act as, themselves and their groups (second ?, a text[]) in the space
+// s; NULL without one.
+const roleOf = `CASE WHEN s.owner = ? THEN 'owner' ELSE (SELECT m.role FROM space_members m
+	WHERE m.space_id = s.id AND m.principal = ANY(?::text[])
+	ORDER BY CASE m.role WHEN 'owner' THEN 3 WHEN 'write' THEN 2 ELSE 1 END DESC LIMIT 1) END`
 
-// SpaceAccess returns the space and caller's role in it; ErrNotFound if it
-// is missing or caller has no role (the two look the same).
-func (db *DB) SpaceAccess(ctx context.Context, caller, id string) (Space, error) {
+// reaches is the SQL condition that the caller (first ?) or one of the
+// principals (second ?) has a role in the space s.
+const reaches = `(s.owner = ? OR s.id IN (SELECT space_id FROM space_members WHERE principal = ANY(?::text[])))`
+
+// actsAs is caller with their groups: only group principals, so that a
+// mistake elsewhere can't make a caller act as another caller.
+func actsAs(caller string, groups []string) []string {
+	out := make([]string, 0, len(groups)+1)
+	out = append(out, caller)
+	for _, g := range groups {
+		if strings.HasPrefix(g, "group:") {
+			out = append(out, g)
+		}
+	}
+	return out
+}
+
+// SpaceAccess returns the space and the role in it of caller, with their
+// groups (group principals); ErrNotFound if it is missing or they have no
+// role (the two look the same).
+func (db *DB) SpaceAccess(ctx context.Context, caller string, groups []string, id string) (Space, error) {
 	var sc spaceScan
+	as := actsAs(caller, groups)
 	err := db.r.QueryRowContext(ctx, `
-		SELECT `+spaceCols("s.")+`, `+roleOf+`
-		FROM spaces s LEFT JOIN space_members m ON m.space_id = s.id AND m.principal = ?
-		WHERE s.id = ? AND (s.owner = ? OR m.principal IS NOT NULL)`, caller, caller, id, caller).
+		SELECT x.* FROM (SELECT `+spaceCols("s.")+`, `+roleOf+` AS role FROM spaces s WHERE s.id = ?) x
+		WHERE x.role IS NOT NULL`, caller, as, id).
 		Scan(sc.dest(true)...)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Space{}, ErrNotFound
@@ -180,19 +204,20 @@ type SpacePage struct {
 	NextCursor string // "" when there are no more
 }
 
-// ListSpaces returns the spaces caller has a role in (role, if not "",
-// only those where it is that role), newest first, with stable cursor
-// paging; each with caller's role.
-func (db *DB) ListSpaces(ctx context.Context, caller, role, cursor string, limit int) (SpacePage, error) {
-	q := `SELECT ` + spaceCols("s.") + `, ` + roleOf + `
-		FROM spaces s LEFT JOIN space_members m ON m.space_id = s.id AND m.principal = ?
-		WHERE (s.owner = ? OR m.principal IS NOT NULL)`
-	args := []any{caller, caller, caller}
+// ListSpaces returns the spaces caller has a role in, themselves or
+// through one of their groups (role, if not "", only those where it is
+// that role), newest first, with stable cursor paging; each with caller's
+// role.
+func (db *DB) ListSpaces(ctx context.Context, caller string, groups []string, role, cursor string, limit int) (SpacePage, error) {
+	as := actsAs(caller, groups)
+	q := `SELECT x.* FROM (SELECT ` + spaceCols("s.") + `, ` + roleOf + ` AS role
+		FROM spaces s WHERE ` + reaches + `) x WHERE x.role IS NOT NULL`
+	args := []any{caller, as, caller, as}
 	if role != "" {
-		q += " AND " + roleOf + " = ?"
-		args = append(args, caller, role)
+		q += " AND x.role = ?"
+		args = append(args, role)
 	}
-	return db.spacePage(ctx, q, "s.", args, cursor, limit, true)
+	return db.spacePage(ctx, q, "x.", args, cursor, limit, true)
 }
 
 // ListAllSpaces is ListSpaces for an administrator: every owner's spaces,

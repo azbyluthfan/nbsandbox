@@ -325,6 +325,7 @@ func upload(t *testing.T, user, spaceID, dir string, files map[string]string) {
 type Run struct {
 	ID            string          `json:"id"`
 	Status        string          `json:"status"`
+	Owner         string          `json:"owner"`
 	ErrorKind     string          `json:"error_kind"`
 	Fault         string          `json:"fault"`
 	Message       string          `json:"message"`

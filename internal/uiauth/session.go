@@ -125,11 +125,7 @@ func (s *Service) caller(ctx context.Context, r *http.Request) (auth.Principal, 
 		if users == nil || !users.Has(sess.Principal) {
 			return end(errors.New("no longer in the users file"))
 		}
-		if users.Admin(sess.Principal) {
-			p = auth.BasicAdmin(sess.Principal)
-		} else {
-			p = auth.BasicPrincipal(sess.Principal)
-		}
+		p = users.Principal(sess.Principal)
 	case "oidc":
 		if s.cfg.Mode != ModeOIDC {
 			return end(errors.New("signed in with the provider, which is no longer the UI's sign-in"))

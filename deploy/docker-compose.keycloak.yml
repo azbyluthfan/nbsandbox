@@ -16,6 +16,8 @@ services:
       NBSANDBOX_OIDC_AUDIENCE: nbsandbox
       NBSANDBOX_OIDC_ID_PREFIX: kc
       NBSANDBOX_OIDC_ID_CLAIMS: sub
+      # Groups: Keycloak's Group Membership mapper (full paths, e.g. /eng).
+      NBSANDBOX_OIDC_GROUPS_CLAIM: groups
       # Revocation: ask Keycloak whether each token is still active, and
       # keep answers only 2 s so the test sees a revocation quickly.
       NBSANDBOX_OIDC_INTROSPECTION_CLIENT_ID: nbsandbox

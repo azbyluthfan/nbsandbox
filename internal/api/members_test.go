@@ -4,12 +4,16 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 
+	"github.com/azbyluthfan/nbsandbox/internal/auth"
 	"github.com/azbyluthfan/nbsandbox/internal/runs"
+	"github.com/azbyluthfan/nbsandbox/internal/store"
 )
 
 // Shared spaces over HTTP: each role against each kind of endpoint, and
@@ -167,5 +171,72 @@ func TestSharedSpace(t *testing.T) {
 	}
 	if ops["PutMember"] != 6 || ops["TransferSpace"] != 1 || ops["DeleteMember"] != 1 { // 3 grants and 3 refusals
 		t.Errorf("audited: %v", ops)
+	}
+}
+
+// Groups (docs/use/sharing.md#groups): bob is in users.yaml's analysts.
+func TestSpaceGroups(t *testing.T) {
+	e := newEnv(t)
+	sp := e.createSpace(t, "alice", "team")
+	base := "/v1/spaces/" + sp.ID
+	put := func(principal, role string) int {
+		t.Helper()
+		return e.req("PUT", base+"/members/"+url.PathEscape(principal), "alice", strings.NewReader(`{"role":"`+role+`"}`), "application/json").Code
+	}
+	if c := e.req("GET", base, "bob", nil, "").Code; c != http.StatusNotFound {
+		t.Fatalf("before the grant: %d", c)
+	}
+	if c := put("group:basic:analysts", "read"); c != http.StatusOK {
+		t.Fatalf("grant the group: %d", c)
+	}
+	var got spaceJSON
+	if rec := e.req("GET", base, "bob", nil, ""); rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &got) != nil || got.Role != "read" {
+		t.Fatalf("bob through the group: %d %s", rec.Code, rec.Body)
+	}
+	var list struct{ Items []spaceJSON }
+	_ = json.Unmarshal(e.req("GET", "/v1/spaces", "bob", nil, "").Body.Bytes(), &list)
+	if len(list.Items) != 1 || list.Items[0].ID != sp.ID || list.Items[0].Role != "read" {
+		t.Fatalf("bob's spaces: %+v", list.Items)
+	}
+	// A group of the identity provider, its name with "/" (URL-encoded).
+	if c := put("group:kc:/eng/data", "write"); c != http.StatusOK {
+		t.Fatalf("grant a provider's group: %d", c)
+	}
+	var members struct{ Items []memberJSON }
+	_ = json.Unmarshal(e.req("GET", base+"/members", "bob", nil, "").Body.Bytes(), &members)
+	names := []string{}
+	for _, m := range members.Items {
+		names = append(names, m.Principal+"="+m.Role)
+	}
+	if strings.Join(names, ",") != "alice=owner,group:basic:analysts=read,group:kc:/eng/data=write" {
+		t.Fatalf("members: %v", names)
+	}
+	for _, bad := range []string{"group:basic:", "group:basic:a b"} {
+		if c := put(bad, "read"); c != http.StatusBadRequest {
+			t.Errorf("%q: %d", bad, c)
+		}
+	}
+	if c := e.req("POST", base+"/transfer", "alice", strings.NewReader(`{"to":"group:basic:analysts"}`), "application/json").Code; c != http.StatusBadRequest {
+		t.Fatalf("hand over to a group: %d", c)
+	}
+	// Recorded like any grant; revoking takes bob's access away.
+	if c := e.req("DELETE", base+"/members/"+url.PathEscape("group:basic:analysts"), "alice", nil, "").Code; c != http.StatusNoContent {
+		t.Fatalf("revoke: %d", c)
+	}
+	if c := e.req("GET", base, "bob", nil, "").Code; c != http.StatusNotFound {
+		t.Fatalf("after revoking: %d", c)
+	}
+	rows, _, err := e.db.ListAudit(context.Background(), store.AuditFilter{SpaceID: sp.ID}, "", 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	for _, r := range rows {
+		if strings.Contains(r.Detail, "group:basic:analysts") {
+			seen[r.Action] = true
+		}
+	}
+	if !seen[string(auth.OpPutMember)] || !seen[string(auth.OpDeleteMember)] {
+		t.Fatalf("audit rows naming the group: %v", seen)
 	}
 }

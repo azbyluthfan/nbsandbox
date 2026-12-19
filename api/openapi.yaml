@@ -127,7 +127,7 @@ paths:
                     additionalProperties: false
                     required: [principal, role]
                     properties:
-                      principal: { type: string, maxLength: 256, description: A caller ID }
+                      principal: { type: string, maxLength: 300, description: "A caller ID, or a group: group:<provider>:<name>" }
                       role: { type: string, enum: [read, write, owner] }
                 expires_after: { $ref: "#/components/schemas/ExpiresAfter" }
       responses:
@@ -144,8 +144,9 @@ paths:
       tags: [spaces]
       summary: List the caller's spaces and those shared with them, newest first
       description: |
-        Each space comes with the caller's role in it (read, write or owner)
-        and its creator (`owner`, whose quotas its files count toward).
+        Each space comes with the caller's role in it (read, write or owner),
+        their own or through one of their groups, whichever is highest, and
+        its creator (`owner`, whose quotas its files count toward).
       parameters:
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
@@ -246,8 +247,12 @@ paths:
       - name: principal
         in: path
         required: true
-        description: A caller ID (a username, or <prefix>:<claims> for a token), URL-encoded.
-        schema: { type: string, maxLength: 256 }
+        description: |
+          A caller ID (a username, or <prefix>:<claims> for a token), or a
+          group: group:<provider>:<name>, where provider is basic (users.yaml)
+          or the identity provider's id_prefix and name is the group as its
+          groups claim sends it. URL-encoded.
+        schema: { type: string, maxLength: 300 }
     put:
       security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.spaces.write] }]
       tags: [spaces]
@@ -256,8 +261,10 @@ paths:
         read sees the space and its runs and calls its functions; write also
         edits files, runs, opens sessions and publishes; owner also manages
         members and names, renames and deletes. The principal isn't checked
-        against anyone: the grant waits for its caller. The creator's role
-        can't change (hand the space over first).
+        against anyone: the grant waits for its caller. A group's role goes to
+        each of its members; a caller's role is the highest of their own and
+        their groups'. The creator's role can't change (hand the space over
+        first).
       requestBody:
         required: true
         content:
@@ -296,8 +303,9 @@ paths:
       tags: [spaces]
       summary: Hand the space over to another owner (its creator)
       description: |
-        `to`, already an owner, becomes the space's creator: its files count
-        toward their quotas. The caller stays an owner.
+        `to`, already an owner by a grant of their own (not a group's),
+        becomes the space's creator: its files count toward their quotas. The
+        caller stays an owner.
       requestBody:
         required: true
         content:
@@ -2590,7 +2598,7 @@ components:
       type: object
       required: [principal, role]
       properties:
-        principal: { type: string, description: A caller ID }
+        principal: { type: string, description: "A caller ID, or a group (group:<provider>:<name>): its members have the role" }
         role: { type: string, enum: [read, write, owner] }
         creator: { type: boolean, description: "The space's creator: always an owner" }
         granted_by: { type: string }

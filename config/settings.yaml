@@ -299,6 +299,10 @@ auth:
     # per_address: (default: on when trusted_proxies is set) also limit per client address
   trusted_proxies: []               # NBSANDBOX_TRUSTED_PROXIES; proxies whose X-Forwarded-For names
                                     # the client: addresses, CIDRs or host names (Compose: caddy)
+  groups_max_age: 24h               # NBSANDBOX_AUTH_GROUPS_MAX_AGE: a caller's groups (groups_claim,
+                                    # users.yaml) as last seen on a request count this long for checks
+                                    # without one (schedule fires, a run's writes); then roles through
+                                    # groups lapse there until their next request (docs/use/sharing.md#groups)
   # oidc:
   #   issuer: https://login.microsoftonline.com/<tenant id>/v2.0
   #   audience: <nbsandbox's client id>
@@ -308,6 +312,8 @@ auth:
   #   leeway: 60s
   #   max_lifetime: 24h
   #   keys_refresh: 1h
+  #   groups_claim: ""                # NBSANDBOX_OIDC_GROUPS_CLAIM: the claim listing the caller's groups
+  #                                   # (e.g. groups); grants to group:<id_prefix>:<value>. Empty: off
   #   introspection:                  # token revocation (RFC 7662): not supported by Entra ID
   #     client_id: nbsandbox          # NBSANDBOX_OIDC_INTROSPECTION_CLIENT_ID
   #     client_secret: ""             # NBSANDBOX_OIDC_INTROSPECTION_CLIENT_SECRET (prefer the variable)

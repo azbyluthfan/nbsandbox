@@ -43,10 +43,10 @@ func TestSpaceExpiryIsStored(t *testing.T) {
 	if err != nil || sp.ExpiresAfter != 24*time.Hour || !sp.ExpiresAt.Equal(base.Add(24*time.Hour)) {
 		t.Fatalf("get %+v %v", sp, err)
 	}
-	if sp, _ := db.SpaceAccess(ctx, "alice", "s2"); sp.ExpiresAfter != 0 || !sp.ExpiresAt.IsZero() {
+	if sp, _ := db.SpaceAccess(ctx, "alice", nil, "s2"); sp.ExpiresAfter != 0 || !sp.ExpiresAt.IsZero() {
 		t.Fatalf("no expiry %+v", sp)
 	}
-	page, err := db.ListSpaces(ctx, "alice", "", "", 10)
+	page, err := db.ListSpaces(ctx, "alice", nil, "", "", 10)
 	if err != nil || len(page.Items) != 2 {
 		t.Fatalf("list %+v %v", page, err)
 	}

@@ -21,4 +21,4 @@ The same operations are in gRPC's `AdminService`. Every one of them, reads inclu
 
 ---
 
-Authentication: [Authentication](overview.md) · [Scopes](scopes.md) · [Identity providers](identity-providers.md) · [Revocation, sign-in limits and quotas](limits.md) · **Administration** · [Web UI sign-in](web-ui-sign-in.md)
+Authentication: [Authentication](overview.md) · [Scopes](scopes.md) · [Identity providers](identity-providers.md) · [Groups](groups.md) · [Revocation, sign-in limits and quotas](limits.md) · **Administration** · [Web UI sign-in](web-ui-sign-in.md)

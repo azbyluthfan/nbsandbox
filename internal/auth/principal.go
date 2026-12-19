@@ -45,11 +45,31 @@ type Principal struct {
 	Client string
 	// Name is for display only (the token's name or preferred_username).
 	Name string
+	// Groups are the caller's groups, as group principals
+	// ("group:<provider>:<name>", sorted): the identity provider's groups
+	// claim (auth.oidc.groups_claim) or users.yaml. Nil without any.
+	Groups []string
 
 	scopes []string // sorted; nil with all = true
 	all    bool     // every scope but admin (basic auth)
 	admin  bool     // with all: admin too
+	// groupsKnown: Groups are what the caller's credentials said (an
+	// authenticated request with groups on). Without it, a check of the
+	// caller's role uses their groups as last seen (Groups.Of).
+	groupsKnown bool
 }
+
+// WithGroups returns p with these groups (group principals), as its
+// credentials said them.
+func (p Principal) WithGroups(groups ...string) Principal {
+	g := slices.Clone(groups)
+	slices.Sort(g)
+	p.Groups, p.groupsKnown = slices.Compact(g), true
+	return p
+}
+
+// GroupsKnown reports whether p's Groups came with its credentials.
+func (p Principal) GroupsKnown() bool { return p.groupsKnown }
 
 // Has reports whether the caller holds scope.
 func (p Principal) Has(scope string) bool {

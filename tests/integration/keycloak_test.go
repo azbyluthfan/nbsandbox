@@ -153,6 +153,47 @@ func TestKeycloakUserRunsANotebook(t *testing.T) {
 		"the run succeeds; the space is the token user's; the others get 404", "run "+run.Status, true)
 }
 
+// A role granted to a Keycloak group (realm.json: kc-bob is in /eng; the
+// Group Membership mapper puts full paths in "groups") reaches its member,
+// and only while the grant lasts (docs/auth/groups.md#keycloak).
+func TestKeycloakGroupGrant(t *testing.T) {
+	needKeycloak(t)
+	ctx := context.Background()
+	alice := userToken(t, "kc-alice", allScopes)
+	client := bearer(alice)
+	spaceID, err := client.CreateSpace(ctx, &apiclient.Identity{Token: alice}, t.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = client.DeleteSpace(context.Background(), &apiclient.Identity{Token: userToken(t, "kc-alice", allScopes)}, spaceID)
+	})
+	bob := userToken(t, "kc-bob", allScopes)
+	groups, _ := claims(t, bob)["groups"].([]any)
+	if len(groups) != 1 || groups[0] != "/eng" {
+		t.Fatalf("kc-bob's groups claim: %v", claims(t, bob)["groups"])
+	}
+	member := "/v1/spaces/" + spaceID + "/members/" + url.PathEscape("group:kc:/eng")
+	if r := asToken(t, alice, "PUT", member, map[string]string{"role": "read"}); r.Code != http.StatusOK {
+		t.Fatalf("grant the group: %d %s", r.Code, r.Body)
+	}
+	var got struct{ Role string }
+	r := asToken(t, bob, "GET", "/v1/spaces/"+spaceID, nil)
+	_ = r.JSON(&got)
+	ok := r.Code == http.StatusOK && got.Role == "read"
+	finding(t, "keycloak-group-grant", "a Keycloak user's space grants read to the group /eng; kc-bob, in it, reads the space",
+		"kc-bob has read through the group", fmt.Sprintf("HTTP %d, role %q", r.Code, got.Role), ok)
+	if !ok {
+		t.Fatalf("kc-bob through the group: %d %s", r.Code, r.Body)
+	}
+	if r := asToken(t, alice, "DELETE", member, nil); r.Code != http.StatusNoContent {
+		t.Fatalf("revoke: %d", r.Code)
+	}
+	if r := asToken(t, bob, "GET", "/v1/spaces/"+spaceID, nil); r.Code != http.StatusNotFound {
+		t.Fatalf("after revoking the group: %d", r.Code)
+	}
+}
+
 // Each endpoint needs its scope, and a token for another API is refused.
 func TestKeycloakScopesAndAudience(t *testing.T) {
 	needKeycloak(t)

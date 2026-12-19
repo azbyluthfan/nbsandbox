@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/azbyluthfan/nbsandbox/internal/connections"
 	"github.com/azbyluthfan/nbsandbox/internal/contract"
@@ -106,14 +107,26 @@ func (m *Manager) roleError(ctx context.Context, owner, spaceID string, need spa
 	var fe *spaces.ForbiddenError
 	switch {
 	case errors.As(err, &fe):
-		return &AccessError{Reason: fmt.Sprintf("%s no longer has the %s role in the space, which they need to %s", owner, need, what), Err: err}
+		return &AccessError{Reason: fmt.Sprintf("%s no longer has the %s role in the space, which they need to %s", owner, need, what) +
+			m.groupsLapsed(ctx, owner), Err: err}
 	case errors.Is(err, spaces.ErrNotFound):
 		if _, serr := m.d.DB.SpaceOwner(ctx, spaceID); errors.Is(serr, store.ErrNotFound) {
 			return &AccessError{Reason: "the space no longer exists", Err: err}
 		}
-		return &AccessError{Reason: fmt.Sprintf("%s is no longer a member of the space", owner), Err: err}
+		return &AccessError{Reason: fmt.Sprintf("%s is no longer a member of the space", owner) + m.groupsLapsed(ctx, owner), Err: err}
 	}
 	return err
+}
+
+// groupsLapsed explains a lost role that may come from owner's groups
+// being too old for a check without a request ("" otherwise).
+func (m *Manager) groupsLapsed(ctx context.Context, owner string) string {
+	at, lapsed := m.d.Spaces.GroupsLapsed(ctx, owner)
+	if !lapsed {
+		return ""
+	}
+	return fmt.Sprintf(" (their groups were last seen %s, longer ago than auth.groups_max_age, %s: roles through groups count again after their next request)",
+		at.UTC().Format(time.RFC3339), m.d.Spaces.Groups().MaxAgeOf())
 }
 
 // scheduledFunction is a function target's version, as Invoke reads it.

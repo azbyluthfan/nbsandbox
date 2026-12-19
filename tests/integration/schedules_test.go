@@ -268,6 +268,55 @@ func TestSchedulesPauseWhenCreatorRemoved(t *testing.T) {
 	}
 }
 
+// A schedule whose creator has write only through a group (users.yaml):
+// it fires while their groups are fresh, and pauses once they haven't sent a
+// request for longer than auth.groups_max_age (make test-schedules sets 30s),
+// saying why (docs/auth/groups.md#without-a-request).
+func TestSchedulesPauseWhenGroupsLapse(t *testing.T) {
+	needSchedules(t)
+	maxAge, err := time.ParseDuration(os.Getenv("NBSANDBOX_AUTH_GROUPS_MAX_AGE"))
+	if err != nil || maxAge > 40*time.Second {
+		t.Skip("needs auth.groups_max_age of at most 40s (make test-schedules sets NBSANDBOX_AUTH_GROUPS_MAX_AGE=30s)")
+	}
+	withGroups(t, map[string][]string{"bob": {"analysts"}})
+	sp := space(t, "alice")
+	upload(t, "alice", sp, "", map[string]string{"sleep.ipynb": sleeper})
+	if r := jsonCall(t, "PUT", "/v1/spaces/"+sp+"/members/group:basic:analysts", "alice", map[string]string{"role": "write"}, nil); r.Code != http.StatusOK {
+		t.Fatalf("grant the group: %d %s", r.Code, r.Body)
+	}
+	s := createSchedule(t, "bob", sp, map[string]any{"name": "through-group", "notebook": "sleep.ipynb", "cron": "* * * * *"})
+	// bob keeps sending requests (his groups stay fresh) until a fire.
+	deadline := time.Now().Add(2 * time.Minute)
+	var first []fireJSON
+	for len(first) == 0 || first[0].Outcome == "pending" {
+		if time.Now().After(deadline) {
+			t.Fatalf("no fire decided within 2 minutes: %+v", first)
+		}
+		time.Sleep(3 * time.Second)
+		first = scheduleFires(t, "bob", sp, s.Name)
+	}
+	if first[0].Outcome != "started" {
+		t.Fatalf("the fire while bob's groups were fresh: %+v", first[0])
+	}
+	// Then bob sends nothing: the next fire, a minute later, finds his groups
+	// older than the maximum age.
+	fires := waitFires(t, "alice", sp, s.Name, 2, 2*time.Minute)
+	var got scheduleJSON
+	call(t, "GET", "/v1/spaces/"+sp+"/schedules/"+s.Name, "alice", nil, nil).json(t, &got)
+	f := fires[0] // newest first
+	ok := f.Outcome == "refused" && strings.Contains(f.Reason, "bob is no longer a member of the space") &&
+		strings.Contains(f.Reason, "auth.groups_max_age") && got.State == "paused" && got.Paused != nil && got.Paused.By == "nbsandbox"
+	finding(t, "schedule-groups-lapsed", "the creator of a schedule, a member through a group, sends no request for longer than auth.groups_max_age",
+		"the next fire is refused and pauses it, saying their groups are too old", fmt.Sprintf("fire %s (%s); schedule %s", f.Outcome, f.Reason, got.State), ok)
+	if !ok {
+		t.Fatalf("fires %+v schedule %+v", fires, got)
+	}
+	// bob's next request counts again: he resumes it.
+	if r := jsonCall(t, "POST", "/v1/spaces/"+sp+"/schedules/"+s.Name+"/resume", "bob", map[string]string{}, nil); r.Code != http.StatusOK {
+		t.Fatalf("bob resumes: %d %s", r.Code, r.Body)
+	}
+}
+
 // nbsandboxd down across fire times: when it is back, the missed times are
 // recorded as skipped and at most one run starts for them, never a backlog.
 func TestSchedulesRestartAcrossFire(t *testing.T) {

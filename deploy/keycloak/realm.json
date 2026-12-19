@@ -40,7 +40,9 @@
     },
     { "name": "nbsandbox.read", "protocol": "openid-connect", "attributes": { "include.in.token.scope": "true" },
       "protocolMappers": [ { "name": "aud", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper",
-        "config": { "included.client.audience": "nbsandbox", "access.token.claim": "true", "id.token.claim": "false" } } ] },
+        "config": { "included.client.audience": "nbsandbox", "access.token.claim": "true", "id.token.claim": "false" } },
+        { "name": "groups", "protocol": "openid-connect", "protocolMapper": "oidc-group-membership-mapper",
+          "config": { "claim.name": "groups", "full.path": "true", "access.token.claim": "true", "id.token.claim": "false", "userinfo.token.claim": "false" } } ] },
     { "name": "nbsandbox.spaces.write", "protocol": "openid-connect", "attributes": { "include.in.token.scope": "true" },
       "protocolMappers": [ { "name": "aud", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper",
         "config": { "included.client.audience": "nbsandbox", "access.token.claim": "true", "id.token.claim": "false" } } ] },
@@ -120,12 +122,13 @@
       "defaultClientScopes": ["basic", "nbsandbox.read"]
     }
   ],
+  "groups": [ { "name": "eng" } ],
   "users": [
     { "username": "kc-alice", "enabled": true, "email": "kc-alice@example.test", "emailVerified": true,
       "firstName": "Alice", "lastName": "Test",
       "credentials": [ { "type": "password", "value": "kc-alice-test-password", "temporary": false } ] },
     { "username": "kc-bob", "enabled": true, "email": "kc-bob@example.test", "emailVerified": true,
-      "firstName": "Bob", "lastName": "Test",
+      "firstName": "Bob", "lastName": "Test", "groups": ["/eng"],
       "credentials": [ { "type": "password", "value": "kc-bob-test-password", "temporary": false } ] },
     { "username": "service-account-reader-app", "enabled": true, "serviceAccountClientId": "reader-app" }
   ]
