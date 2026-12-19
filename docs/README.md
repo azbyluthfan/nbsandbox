@@ -126,3 +126,4 @@ Releasing, and the plans each feature was built from. Index: [project/](project/
 - [Design: v0.6](project/plan-v0.6.md): session scopes, spaces for automation, run limits, per-run credentials, the operator's connections, run sizes, packages on Kubernetes.
 - [Design: scheduled runs](project/plan-scheduled-runs.md): running a notebook or function on a cron schedule, as the user who made it: firing once, skipping, missed fires, access checks.
 - [Design: writes to external sources](project/plan-writes.md): writing results back to databases and object storage through connections: writable connections and their targets, who can write, the notebook calls, retries, audit and limits.
+- [Design: bring your own image](project/plan-images.md): images an operator offers beside the runner image, built `FROM` it: the catalog, choosing one per space, runtimes and trust, the contract.
