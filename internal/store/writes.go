@@ -5,33 +5,45 @@ package store
 
 import (
 	"context"
+	"database/sql"
+	"encoding/json"
 	"time"
 )
 
 // RunWrite is one write a run made through its fetcher, as the fetcher
 // recorded it (docs/project/plan-writes.md).
 type RunWrite struct {
-	RunID     string
-	Name      string // the space's name for the connection
-	Type      string // the connection's type
-	Op        string // append or write_file
-	Target    string // schema.table, or the object's path in its bucket or container
-	Rows      int64
-	Bytes     int64 // Arrow bytes the fetcher received
-	WrittenAt time.Time
+	RunID  string
+	Name   string   // the space's name for the connection
+	Type   string   // the connection's type
+	Op     string   // append, upsert or write_file
+	Target string   // schema.table, or the object's path in its bucket or container
+	Key    []string // a keyed append's or an upsert's key columns
+	Rows   int64
+	// Inserted, Updated and Skipped: rows into a table, nil where the
+	// database doesn't tell them apart (and for files).
+	Inserted, Updated, Skipped *int64
+	Bytes                      int64 // Arrow bytes the fetcher received
+	WrittenAt                  time.Time
 }
 
 // InsertRunWrite records one of a run's writes.
 func (db *DB) InsertRunWrite(ctx context.Context, w RunWrite) error {
-	_, err := db.w.ExecContext(ctx, `INSERT INTO run_writes (run_id, name, type, op, target, rows, bytes, written_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, w.RunID, w.Name, w.Type, w.Op, w.Target, w.Rows, w.Bytes, w.WrittenAt.UnixMilli())
+	key := ""
+	if len(w.Key) > 0 {
+		b, _ := json.Marshal(w.Key)
+		key = string(b)
+	}
+	_, err := db.w.ExecContext(ctx, `INSERT INTO run_writes (run_id, name, type, op, target, key_columns, rows, inserted, updated, skipped, bytes, written_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, w.RunID, w.Name, w.Type, w.Op, w.Target, key, w.Rows, w.Inserted, w.Updated, w.Skipped,
+		w.Bytes, w.WrittenAt.UnixMilli())
 	return err
 }
 
 // RunWrites returns a run's writes, in the order they were made.
 func (db *DB) RunWrites(ctx context.Context, runID string) ([]RunWrite, error) {
-	rows, err := db.r.QueryContext(ctx, `SELECT run_id, name, type, op, target, rows, bytes, written_at FROM run_writes
-		WHERE run_id = ? ORDER BY seq`, runID)
+	rows, err := db.r.QueryContext(ctx, `SELECT run_id, name, type, op, target, key_columns, rows, inserted, updated, skipped, bytes, written_at
+		FROM run_writes WHERE run_id = ? ORDER BY seq`, runID)
 	if err != nil {
 		return nil, err
 	}
@@ -40,11 +52,24 @@ func (db *DB) RunWrites(ctx context.Context, runID string) ([]RunWrite, error) {
 	for rows.Next() {
 		var w RunWrite
 		var at int64
-		if err := rows.Scan(&w.RunID, &w.Name, &w.Type, &w.Op, &w.Target, &w.Rows, &w.Bytes, &at); err != nil {
+		var key string
+		var ins, upd, skip sql.NullInt64
+		if err := rows.Scan(&w.RunID, &w.Name, &w.Type, &w.Op, &w.Target, &key, &w.Rows, &ins, &upd, &skip, &w.Bytes, &at); err != nil {
 			return nil, err
 		}
+		if key != "" {
+			_ = json.Unmarshal([]byte(key), &w.Key)
+		}
+		w.Inserted, w.Updated, w.Skipped = nullInt(ins), nullInt(upd), nullInt(skip)
 		w.WrittenAt = time.UnixMilli(at)
 		out = append(out, w)
 	}
 	return out, rows.Err()
+}
+
+func nullInt(n sql.NullInt64) *int64 {
+	if !n.Valid {
+		return nil
+	}
+	return &n.Int64
 }

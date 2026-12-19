@@ -52,6 +52,19 @@ func TestCheckWrites(t *testing.T) {
 		{TypeS3, Writes{Access: AccessReadWrite, Prefix: `a\b/`}, Writes{}, "write_prefix"},
 		{TypeS3, Writes{Access: AccessReadWrite, Prefix: "a//b/"}, Writes{}, "write_prefix"},
 		{TypeS3, Writes{Access: AccessReadWrite, Prefix: "*/"}, Writes{}, "write_prefix"},
+		// Upserts: some of the write tables.
+		{TypeMySQL, Writes{Access: AccessReadWrite, Tables: []string{"crm.b", "crm.a"}, Upserts: []string{"crm.b"}},
+			Writes{Access: AccessReadWrite, Tables: []string{"crm.a", "crm.b"}, Upserts: []string{"crm.b"}}, ""},
+		{TypeSQLServer, Writes{Access: AccessReadWrite, Tables: []string{"dbo.a"}, Upserts: []string{}},
+			Writes{Access: AccessReadWrite, Tables: []string{"dbo.a"}}, ""},
+		{TypePostgreSQL, Writes{Access: AccessReadWrite, Tables: []string{"public.a"}, Upserts: []string{"public.b"}}, Writes{},
+			`upsert_tables: "public.b" isn't in write_tables`},
+		{TypePostgreSQL, Writes{Access: AccessReadWrite, Tables: []string{"public.a"}, Upserts: []string{"public.a", "public.a"}}, Writes{},
+			"upsert_tables: \"public.a\" is listed twice"},
+		{TypePostgreSQL, Writes{Access: AccessReadWrite, Tables: []string{"public.a"}, Upserts: []string{"public.*"}}, Writes{},
+			"upsert_tables: \"public.*\" isn't schema.table"},
+		{TypePostgreSQL, Writes{Upserts: []string{"public.a"}}, Writes{}, "for access read_write"},
+		{TypeS3, Writes{Access: AccessReadWrite, Prefix: "x/", Upserts: []string{"public.a"}}, Writes{}, "upsert_tables is for databases"},
 	} {
 		got, err := checkWrites(c.typ, c.in)
 		if c.err != "" {
@@ -95,8 +108,28 @@ func TestConnectionAccess(t *testing.T) {
 	if v, err = s.Update(ctx, "alice", v.ID, Patch{WriteTables: &tables}); err != nil || !reflect.DeepEqual(v.WriteTables, []string{"audit.events", "public.scores"}) {
 		t.Fatalf("tables: %+v %v", v, err)
 	}
+	// Upserts: some of them; a write table dropped that is still upserted
+	// into is refused; dropping both is fine.
+	upserts := []string{"public.scores"}
+	if v, err = s.Update(ctx, "alice", v.ID, Patch{UpsertTables: &upserts}); err != nil || !reflect.DeepEqual(v.UpsertTables, upserts) {
+		t.Fatalf("upserts: %+v %v", v, err)
+	}
+	if got, _ := s.Get(ctx, "alice", v.ID); !reflect.DeepEqual(got.UpsertTables, upserts) {
+		t.Fatalf("upserts stored: %+v", got)
+	}
+	onlyAudit := []string{"audit.events"}
+	if _, err := s.Update(ctx, "alice", v.ID, Patch{WriteTables: &onlyAudit}); !isInvalid(err) || !strings.Contains(err.Error(), "isn't in write_tables") {
+		t.Fatalf("a write table dropped, still upserted into: %v", err)
+	}
+	none := []string{}
+	if v, err = s.Update(ctx, "alice", v.ID, Patch{WriteTables: &onlyAudit, UpsertTables: &none}); err != nil || len(v.UpsertTables) != 0 {
+		t.Fatalf("both: %+v %v", v, err)
+	}
+	if v, err = s.Update(ctx, "alice", v.ID, Patch{WriteTables: &tables, UpsertTables: &upserts}); err != nil {
+		t.Fatal(err)
+	}
 	read := AccessRead
-	if v, err = s.Update(ctx, "alice", v.ID, Patch{Access: &read}); err != nil || v.Access != AccessRead || len(v.WriteTables) != 0 {
+	if v, err = s.Update(ctx, "alice", v.ID, Patch{Access: &read}); err != nil || v.Access != AccessRead || len(v.WriteTables) != 0 || len(v.UpsertTables) != 0 {
 		t.Fatalf("read: %+v %v", v, err)
 	}
 	rw := AccessReadWrite
@@ -160,7 +193,7 @@ func TestFetcherWrites(t *testing.T) {
 		}
 	}
 	in := pg("crm", "pg.internal")
-	in.Writes = Writes{Access: AccessReadWrite, Tables: []string{"public.scores"}}
+	in.Writes = Writes{Access: AccessReadWrite, Tables: []string{"public.events", "public.scores"}, Upserts: []string{"public.scores"}}
 	crm, err := s.Create(ctx, "alice", in)
 	if err != nil {
 		t.Fatal(err)
@@ -198,7 +231,8 @@ func TestFetcherWrites(t *testing.T) {
 	// The owner in her space: the targets, a key and the cap.
 	cfg, rec := config(Scope{SpaceID: "s1"})
 	w := writeOf(cfg)
-	if w["crm"] == nil || !reflect.DeepEqual(w["crm"].Tables, []string{"public.scores"}) || w["crm"].Refused != "" ||
+	if w["crm"] == nil || !reflect.DeepEqual(w["crm"].Tables, []string{"public.events", "public.scores"}) ||
+		!reflect.DeepEqual(w["crm"].Upserts, []string{"public.scores"}) || w["crm"].Refused != "" ||
 		w["lake"] == nil || w["lake"].Prefix != "exports/" || w["ro"] != nil {
 		t.Fatalf("writes: %+v", w)
 	}
@@ -221,7 +255,7 @@ func TestFetcherWrites(t *testing.T) {
 		t.Fatalf("no role: %q", d)
 	}
 	cfg, _ = config(Scope{SpaceID: "s1", Session: true, ReadOnly: "a read-only session can't write"})
-	if w := writeOf(cfg); w["crm"] == nil || w["crm"].Refused != "a read-only session can't write" || w["crm"].Tables != nil ||
+	if w := writeOf(cfg); w["crm"] == nil || w["crm"].Refused != "a read-only session can't write" || w["crm"].Tables != nil || w["crm"].Upserts != nil ||
 		w["lake"].Refused == "" || w["lake"].Prefix != "" {
 		t.Fatalf("read-only session: %+v", w)
 	}
@@ -248,23 +282,38 @@ func TestFetcherWrites(t *testing.T) {
 	ok := `{"name":"crm","type":"postgresql","op":"append","target":"public.scores","rows":3,"bytes":120,"outcome":"ok"}`
 	refused := `{"name":"crm","type":"postgresql","op":"append","target":"public.payroll","outcome":"refused","reason":"not listed"}`
 	failed := `{"name":"lake","type":"s3","op":"write_file","target":"exports/a.parquet","outcome":"failed","reason":"upload"}`
+	keyed := `{"name":"crm","type":"postgresql","op":"append","target":"public.scores","key":["id"],"rows":3,"inserted":1,` +
+		`"updated":0,"skipped":2,"bytes":120,"outcome":"ok"}`
+	upsert := `{"name":"crm","type":"mysql","op":"upsert","target":"crm.scores","key":["id","day"],"rows":3,"inserted":null,` +
+		`"updated":null,"skipped":0,"bytes":120,"outcome":"ok"}`
+	upsertRefused := `{"name":"crm","type":"postgresql","op":"upsert","target":"public.events","key":["id"],"outcome":"refused",` +
+		`"reason":"public.events isn't one of the tables this connection may upsert into"}`
 	rec(sign(key, ok))
 	rec(sign(key, refused))
 	rec(sign(key, failed))
+	rec(sign(key, keyed))
+	rec(sign(key, upsert))
+	rec(sign(key, upsertRefused))
 	rec(sign([]byte("another key"), strings.Replace(ok, "public.scores", "public.payroll", 1))) // forged
 	rec("fetcher: write " + ok)                                                                 // unsigned
 	rec(sign(key, ok)[:len(sign(key, ok))-2] + "9}")                                            // changed after signing
 	ws, err := db.RunWrites(ctx, "run1")
-	if err != nil || len(ws) != 1 || ws[0].Name != "crm" || ws[0].Op != "append" || ws[0].Target != "public.scores" || ws[0].Rows != 3 || ws[0].Bytes != 120 {
+	if err != nil || len(ws) != 3 || ws[0].Name != "crm" || ws[0].Op != "append" || ws[0].Target != "public.scores" || ws[0].Rows != 3 || ws[0].Bytes != 120 {
 		t.Fatalf("run writes: %+v %v", ws, err)
+	}
+	if k := ws[1]; !reflect.DeepEqual(k.Key, []string{"id"}) || *k.Inserted != 1 || *k.Updated != 0 || *k.Skipped != 2 {
+		t.Fatalf("a keyed append: %+v", k)
+	}
+	if u := ws[2]; u.Op != "upsert" || !reflect.DeepEqual(u.Key, []string{"id", "day"}) || u.Inserted != nil || u.Updated != nil || *u.Skipped != 0 {
+		t.Fatalf("an upsert: %+v", u)
 	}
 	fa.mu.Lock()
 	rows := fa.rows
 	fa.mu.Unlock()
-	if len(rows) != 3 {
+	if len(rows) != 6 {
 		t.Fatalf("audit rows: %+v", rows)
 	}
-	for i, want := range []int{200, 403, 502} {
+	for i, want := range []int{200, 403, 502, 200, 200, 403} {
 		r := rows[i]
 		if r.Action != ActionWrite || r.Status != want || r.Actor != "alice" || r.SpaceID != "s1" || r.Target != "run1" || r.Via != "fetcher" {
 			t.Fatalf("audit row %d: %+v", i, r)
@@ -273,17 +322,27 @@ func TestFetcherWrites(t *testing.T) {
 	if !strings.Contains(rows[1].Detail, "refused: not listed") || !strings.Contains(rows[0].Detail, "3 rows") {
 		t.Fatalf("details: %q %q", rows[0].Detail, rows[1].Detail)
 	}
+	for i, want := range map[int]string{
+		0: "append crm public.scores: 3 rows, 120 bytes",
+		3: "append (key id) crm public.scores: 3 rows (1 inserted, 0 updated, 2 skipped), 120 bytes",
+		4: "upsert (key id, day) crm crm.scores: 3 rows (0 skipped), 120 bytes",
+		5: "upsert (key id) crm public.events refused: public.events isn't one",
+	} {
+		if !strings.Contains(rows[i].Detail, want) {
+			t.Errorf("detail %d: %q, want %q", i, rows[i].Detail, want)
+		}
+	}
 
 	// A session's writes go to the audit log only.
 	scfg, srec := config(Scope{SpaceID: "s1", Session: true})
 	skey, _ := hex.DecodeString(scfg.Writes.Key)
 	srec(sign(skey, ok))
-	if ws, _ := db.RunWrites(ctx, "run1"); len(ws) != 1 {
+	if ws, _ := db.RunWrites(ctx, "run1"); len(ws) != 3 {
 		t.Fatalf("a session's write on a run: %+v", ws)
 	}
 	fa.mu.Lock()
 	defer fa.mu.Unlock()
-	if len(fa.rows) != 4 {
+	if len(fa.rows) != 7 {
 		t.Fatalf("a session's write not audited: %+v", fa.rows)
 	}
 }

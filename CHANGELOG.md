@@ -2,6 +2,17 @@
 
 All notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [SemVer](https://semver.org/) (see [docs/project/releasing.md](docs/project/releasing.md)).
 
+## [Unreleased]
+
+### Upgrading from 0.7.0
+
+- **Database migration 29** runs at startup: a connection's `upsert_tables` (empty for every existing connection), and on a run's writes the `upsert` op, the key and the rows inserted, updated and skipped (`null` for writes made before).
+- **Use this release's runner and fetcher images for keyed writes:** an older runner has no `nbsandbox.upsert`, and an older fetcher refuses `append(..., key=...)` and upserts.
+
+### Added
+
+- **Keyed appends and upserts:** `nbsandbox.append(df, "crm", "public.scores", key=["id"])` inserts only the rows whose key the table doesn't have yet, so a retried run writes nothing twice; `nbsandbox.upsert(df, "crm", "public.scores", key=["id"])` also updates the others (every column of the data outside the key). The key must be the table's primary key or a unique constraint (checked in the database's catalog), every row's key whole and once; one transaction per write. PostgreSQL runs `INSERT … ON CONFLICT`, MySQL `INSERT … ON DUPLICATE KEY UPDATE` (refused when another unique key could catch a row), SQL Server `MERGE … WITH (HOLDLOCK)`. Upserting needs the table in the connection's new `upsert_tables` (some of its `write_tables`: HTTP, gRPC and the web UI's connection form); a keyed append needs only `write_tables`. Writes return and record `inserted`, `updated` and `skipped` (`null` where the database doesn't tell them apart: a MySQL upsert's), and the key: in the run's `writes` (HTTP, gRPC `RunWrite`, MCP `run_notebook`) and the audit log ([connect/writes.md](docs/connect/writes.md#5-keys-write-once-or-upsert)).
+
 ## [0.7.0] - 2026-12-17
 
 ### Upgrading from 0.6.0

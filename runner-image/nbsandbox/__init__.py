@@ -64,12 +64,17 @@ in the space writes back (docs/connect/writes.md):
     nbsandbox.write_file(df, "lake", "exports/daily.parquet")   # or .csv: one object, replaced if it exists
     nbsandbox.write_file(df, "lake", "exports/daily.parquet", key="2026-12-16")   # exports/daily-2026-12-16.parquet
     nbsandbox.append(df, "crm", "public.scores")                 # rows into a listed table, all or none
+    nbsandbox.append(df, "crm", "public.scores", key=["id"])     # only rows whose key the table doesn't have
+    nbsandbox.upsert(df, "crm", "public.scores", key=["id"])     # those, and the others updated
 
-Both take a pandas DataFrame (its index isn't written) or a pyarrow Table,
-and return what was written: {"rows": ..., "bytes": ..., "target": ...}.
-A refused or failed write raises nbsandbox.WriteError, saying why. Writes
-aren't idempotent: a retried run appends its rows again (key= makes a
-file's retry overwrite the same object).
+Each takes a pandas DataFrame (its index isn't written) or a pyarrow Table,
+and returns what was written: {"rows": ..., "bytes": ..., "target": ...},
+and for a table also "inserted", "updated" and "skipped" (None where the
+database doesn't tell them apart). A refused or failed write raises
+nbsandbox.WriteError, saying why. Without a key, writes aren't idempotent:
+a retried run appends its rows again. A key makes a retry safe: a file's
+retry overwrites the same object, a keyed append skips the rows already
+there. The key must be the table's primary key or a unique constraint.
 
 HTTP APIs are called by the notebook's own code, through the fetcher, which
 adds the credential (NBSANDBOX_FETCHER_HTTP):
@@ -92,7 +97,7 @@ import os as _os
 import time as _time
 
 __all__ = ["parameters", "output", "emit", "progress", "sql", "stream", "connections", "connection", "http",
-           "write_file", "append", "QueryError", "WriteError", "APIError", "Connection"]
+           "write_file", "append", "upsert", "QueryError", "WriteError", "APIError", "Connection"]
 
 _MAX_DEPTH = 64
 
@@ -344,7 +349,12 @@ def _arrow_table(data, fn):
 
 def _put(fn, data, command):
     for k, v in command.items():
-        if v is not None and not isinstance(v, str):
+        if k == "key" and fn in ("append", "upsert"):
+            if isinstance(v, (list, tuple)) and v and all(isinstance(c, str) for c in v):
+                command[k] = list(v)
+            elif v is not None and not isinstance(v, str):
+                raise TypeError(f"nbsandbox.{fn}: key must be a column's name or a list of them")
+        elif v is not None and not isinstance(v, str):
             raise TypeError(f"nbsandbox.{fn}: {k} must be a string")
     if not command.get("name"):
         raise TypeError(f"nbsandbox.{fn}: name must be a connection's name")
@@ -375,8 +385,21 @@ def write_file(data, name, path, key=None):
 def append(data, name, table, key=None):
     """Append data's rows to table (schema.table, one the connection lists)
     of the database connection called name, in one transaction: all of them
-    or none. Columns match by name; the table's defaults fill the others."""
+    or none. Columns match by name; the table's defaults fill the others.
+    With key (a column or a list of them: the table's primary key or a
+    unique constraint), rows whose key the table already has are skipped,
+    so a retry writes nothing twice."""
     return _put("append", data, {"op": "append", "name": name, "table": table, "key": key})
+
+
+def upsert(data, name, table, key):
+    """Insert data's rows into table, and update the rows whose key (a
+    column or a list of them: the table's primary key or a unique
+    constraint) it already has, setting the data's other columns; in one
+    transaction. The connection must list the table in its upsert_tables."""
+    if key is None:
+        raise TypeError("nbsandbox.upsert: key is the column, or columns, that say which rows are already there")
+    return _put("upsert", data, {"op": "upsert", "name": name, "table": table, "key": key})
 
 
 def connections():

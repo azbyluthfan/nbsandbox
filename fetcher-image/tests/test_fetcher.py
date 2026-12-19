@@ -470,6 +470,7 @@ def writable(tmp):
     con.execute("CREATE SCHEMA crm.public")
     con.execute("CREATE TABLE crm.public.scores (id INTEGER NOT NULL, score DOUBLE, note VARCHAR DEFAULT 'none')")
     con.execute("CREATE TABLE crm.public.payroll (name VARCHAR, salary INTEGER)")
+    con.execute("CREATE TABLE crm.public.events (id INTEGER, score DOUBLE, data BLOB)")
     con.execute("INSERT INTO crm.public.scores VALUES (0, 0.5, 'seed')")
     con.execute(f"SET allowed_directories = ['{tmp}/']")
     con.execute("SET enable_external_access = false")
@@ -483,7 +484,8 @@ def write_cfg(max_bytes=1 << 20, **extra):
         "gateway": {"address": "gateway.invalid:3128", "token": "run-token"},
         "writes": {"key": WRITE_KEY, "max_bytes": max_bytes},
         "sources": [
-            {"name": "crm", "type": "postgresql", "settings": {}, "write": {"tables": ["public.scores"]}},
+            {"name": "crm", "type": "postgresql", "settings": {},
+             "write": {"tables": ["public.events", "public.scores"], "upsert": ["public.scores"]}},
             {"name": "ro", "type": "postgresql", "settings": {}},
             {"name": "lake", "type": "s3", "settings": {"bucket": "data"}, "write": {"prefix": "exports/"}},
             {"name": "lake_ro", "type": "s3", "settings": {"bucket": "data"}},
@@ -511,9 +513,8 @@ class _Reader:
         return (self._Chunk(b) for b in self.batches)
 
 
-class WritesTest(unittest.TestCase):
-    """A run's writes: each refusal, all or nothing, the formats, the cap,
-    the record nbsandboxd reads."""
+class _WritesCase(unittest.TestCase):
+    """A Writes over the in-memory stand-in, and its records."""
 
     def setUp(self):
         import os
@@ -567,6 +568,12 @@ class WritesTest(unittest.TestCase):
     def rows(self, table="crm.public.scores"):
         return self.con.cursor().execute(f"SELECT id FROM {table} ORDER BY id").fetchall()
 
+
+
+class WritesTest(_WritesCase):
+    """A run's writes: each refusal, all or nothing, the formats, the cap,
+    the record nbsandboxd reads."""
+
     def test_append(self):
         done, err = self.put(op="append", name="crm", table="public.scores")
         self.assertEqual(done["rows"], 3)
@@ -576,8 +583,12 @@ class WritesTest(unittest.TestCase):
         # A missing column is left to its default.
         self.assertEqual(self.con.cursor().execute("SELECT note FROM crm.public.scores WHERE id = 3").fetchone(), ("none",))
         rec = self.records(err)
+        self.assertEqual(done, {"rows": 3, "inserted": 3, "updated": 0, "skipped": 0, "bytes": done["bytes"],
+                                "target": "public.scores"})
+        rec = self.records(err)
         self.assertEqual(rec, [{"op": "append", "name": "crm", "type": "postgresql", "target": "public.scores",
-                                "rows": 3, "bytes": done["bytes"], "outcome": "ok"}])
+                                "rows": 3, "bytes": done["bytes"], "outcome": "ok", "inserted": 3, "updated": 0,
+                                "skipped": 0}])
 
     def test_append_all_or_nothing(self):
         import pyarrow as pa
@@ -604,7 +615,6 @@ class WritesTest(unittest.TestCase):
         self.refused("no connection named 'other'", op="append", name="other", table="public.scores")
         self.refused("is a s3 connection", op="append", name="lake", table="public.scores")
         self.refused("is a http connection", op="append", name="api", table="public.scores")
-        self.refused("takes no key", op="append", name="crm", table="public.scores", key="k1")
         rec = self.refused("no column extra", op="append", name="crm", table="public.scores",
                            data=pa.table({"id": [1], "extra": ["x"]}))
         self.assertEqual(rec["target"], "public.scores")
@@ -626,6 +636,7 @@ class WritesTest(unittest.TestCase):
         self.assertEqual(t.column_names, ["id", "score"])
         self.assertEqual(t.num_rows, 3)
         self.assertEqual(self.records(err)[0]["type"], "s3")
+        self.assertEqual(set(done), {"rows", "bytes", "target"}, "a file has no rows inserted or updated")
 
     def test_write_file_key_names_one_object(self):
         import os
@@ -724,6 +735,267 @@ class WritesTest(unittest.TestCase):
         # A prefix on a database, or tables on a bucket, writes nothing.
         self.assertEqual(fetcher._read_only(dict(by["ro"], write={"prefix": "x/"})), ", READ_ONLY")
         self.assertIsNone(fetcher.write_targets(dict(by["lake_ro"], write={"tables": ["a.b"]})))
+
+
+class _FakeDatabase:
+    """Stands in for a database a keyed write talks to: its unique keys
+    (and, for MySQL and SQL Server, its columns' types), and the statements
+    sent, answering with counts."""
+
+    def __init__(self, keys, types=None, counts=(0, 0)):
+        self.keys, self.types, self.counts = keys, types or {}, counts
+        self.sent = []
+
+    def keyed(self, base):
+        db = self
+
+        class Keyed(base):
+            def query(self, con, sql):
+                if sql == self.keys_sql():
+                    return [(n, i, c) for n, cols in db.keys.items() for i, c in enumerate(cols, 1)]
+                if hasattr(self, "columns_sql") and sql == self.columns_sql():
+                    return [(c,) + tuple(t) for c, t in db.types.items()]
+                raise AssertionError(f"unexpected query {sql}")
+
+            def write(self, cur, documents):
+                docs = list(documents)
+                db.sent.extend(docs)
+                return db.counts
+
+        return Keyed
+
+
+class KeyedTest(_WritesCase):
+    """Keyed appends and upserts: the checks before anything is written, the
+    counts returned and recorded. The statements themselves run against
+    real databases end to end (make test-connections)."""
+
+    def database(self, keys, counts=(0, 0), typ="postgresql", types=None):
+        from unittest import mock
+
+        db = _FakeDatabase(keys, types, counts)
+        p = mock.patch.dict(fetcher.KEYED, {typ: db.keyed(fetcher.KEYED[typ])})
+        p.start()
+        self.addCleanup(p.stop)
+        return db
+
+    def test_keyed_append(self):
+        import pyarrow as pa
+
+        db = self.database({"scores_pkey": ["id"]}, counts=(1, 0))
+        done, err = self.put(op="append", name="crm", table="public.scores", key=["id"],
+                             data=pa.table({"id": [2, 3, 1], "score": [0.2, 0.3, 0.1]}))
+        self.assertEqual(done, {"rows": 3, "inserted": 1, "updated": 0, "skipped": 2, "bytes": done["bytes"],
+                                "target": "public.scores"})
+        self.assertEqual([json.loads(d) for d in db.sent],
+                         [[{"id": 1, "score": 0.1}, {"id": 2, "score": 0.2}, {"id": 3, "score": 0.3}]])
+        rec = self.records(err)[-1]
+        self.assertEqual({k: rec[k] for k in ("op", "key", "rows", "inserted", "updated", "skipped", "outcome")},
+                         {"op": "append", "key": ["id"], "rows": 3, "inserted": 1, "updated": 0, "skipped": 2,
+                          "outcome": "ok"})
+        self.assertEqual(self.rows(), [(0,)], "the in-memory table wasn't written: the database's statement was")
+
+    def test_upsert(self):
+        db = self.database({"scores_pkey": ["id"]}, counts=(1, 2))
+        done, err = self.put(op="upsert", name="crm", table="public.scores", key="id")
+        self.assertEqual((done["inserted"], done["updated"], done["skipped"]), (1, 2, 0))
+        self.assertEqual(self.records(err)[-1]["op"], "upsert")
+        self.assertEqual(len(db.sent), 1)
+
+    def test_keyed_statements_split(self):
+        import pyarrow as pa
+        from unittest import mock
+
+        db = self.database({"pk": ["id"]})
+        with mock.patch.object(fetcher, "KEYED_STATEMENT_BYTES", 16):
+            self.put(op="append", name="crm", table="public.scores", key=["id"],
+                     data=pa.table({"id": list(range(5)), "score": [0.5] * 5}))
+        self.assertEqual([len(json.loads(d)) for d in db.sent], [1, 1, 1, 1, 1])
+
+    def test_keyed_refusals(self):
+        import pyarrow as pa
+
+        db = self.database({"scores_pkey": ["id"], "scores_note_key": ["note"], "scores_pair": ["id", "score"]})
+        self.refused("upsert needs a key", op="upsert", name="crm", table="public.scores")
+        rec = self.refused(r"public.events isn't one of the tables this connection may upsert into \(upsert_tables: "
+                           r"public.scores\)", op="upsert", name="crm", table="public.events", key="id")
+        self.assertEqual(rec["key"], ["id"])
+        self.refused("isn't one of the tables", op="upsert", name="crm", table="public.payroll", key="id")
+        self.refused("ro is read-only", op="upsert", name="ro", table="public.scores", key="id")
+        self.refused("upsert writes rows into a database's table", op="upsert", name="lake", table="public.scores", key="id")
+        rec = self.refused(r"no primary key or unique constraint on exactly \(score\).*its unique keys: scores_note_key "
+                           r"\(note\); scores_pair \(id, score\); scores_pkey \(id\)",
+                           op="append", name="crm", table="public.scores", key=["score"])
+        self.assertEqual(rec["key"], ["score"])
+        self.refused("no primary key", op="append", name="crm", table="public.scores", key=["id", "note"],
+                     data=pa.table({"id": [1], "note": ["a"]}))
+        self.refused("the key's column nope isn't in the data", op="append", name="crm", table="public.scores", key=["nope"])
+        self.refused("the key's columns a, b aren't in the data", op="append", name="crm", table="public.scores", key=["a", "b"])
+        self.refused("key must be a column's name", op="append", name="crm", table="public.scores", key=[])
+        self.refused("key must be a column's name", op="append", name="crm", table="public.scores", key=[1])
+        self.refused("key must be a column's name", op="append", name="crm", table="public.scores", key={"id": 1})
+        self.refused("key must be a column's name", op="append", name="crm", table="public.scores", key=["id"] * 33)
+        self.refused("key names a column twice", op="append", name="crm", table="public.scores", key=["id", "id"])
+        self.refused("1 row has a null in the key", op="append", name="crm", table="public.scores", key="id",
+                     data=pa.table({"id": [1, None], "score": [0.1, 0.2]}))
+        self.refused("2 rows have a null in the key", op="upsert", name="crm", table="public.scores", key=["id", "score"],
+                     data=pa.table({"id": [1, None, 3], "score": [0.1, 0.2, None]}))
+        self.refused(r"the data has the key \(id=2\) 3 times", op="upsert", name="crm", table="public.scores", key="id",
+                     data=pa.table({"id": [1, 2, 2, 2], "score": [0.1, 0.2, 0.3, 0.4]}))
+        self.refused("binary column data", op="append", name="crm", table="public.events", key="id",
+                     data=pa.table({"id": [1], "data": pa.array([b"x"], pa.binary())}))
+        self.assertEqual(db.sent, [], "nothing was sent")
+        self.assertEqual(self.rows(), [(0,)])
+
+    def test_binary_columns_append_without_a_key(self):
+        import pyarrow as pa
+
+        done, _ = self.put(op="append", name="crm", table="public.events",
+                           data=pa.table({"id": [1], "data": pa.array([b"x"], pa.binary())}))
+        self.assertEqual(done["rows"], 1)
+
+    def test_a_failure_rolls_back_and_hides_the_statement(self):
+        import duckdb
+
+        class Failing(fetcher.KEYED["postgresql"]):
+            def unique_keys(self, con):
+                return {"pk": ["id"]}
+
+            def write(self, cur, documents):
+                list(documents)
+                raise duckdb.Error('Failed to execute query "BEGIN;\nWITH ... $nbs$[{"id":1,"secret":"x"}]$nbs$": '
+                                   'ERROR:  duplicate key value violates unique constraint "scores_note_key"\nDETAIL: ...')
+
+        from unittest import mock
+
+        with mock.patch.dict(fetcher.KEYED, {"postgresql": Failing}):
+            with self.assertRaisesRegex(duckdb.Error, r'^the database refused the write: duplicate key value violates '
+                                                      r'unique constraint "scores_note_key"$'):
+                self.put(op="append", name="crm", table="public.scores", key="id")
+        rec = self.records(self.last_record)[-1]
+        self.assertEqual(rec["outcome"], "failed")
+        self.assertNotIn("secret", rec["reason"])
+
+    def test_source_errors(self):
+        cases = {
+            'Failed to execute query "INSERT ... $t$[{"a":1}]$t$": ERROR:  invalid input syntax for type date: "x"\n':
+                'invalid input syntax for type date: "x"',
+            'IO Error: Failed to execute MySQL query "INSERT INTO `crm`.`t` ...": Incorrect date value: \'x\' for column \'d\' at row 1':
+                "Incorrect date value: 'x' for column 'd' at row 1",
+            "Invalid Input Error: SQL Server error [2627, severity 14]: Violation of PRIMARY KEY constraint.\n\nLINE 1: SELECT":
+                "SQL Server error [2627, severity 14]: Violation of PRIMARY KEY constraint.",
+        }
+        for raw, want in cases.items():
+            self.assertEqual(str(fetcher.source_error(Exception(raw))), "the database refused the write: " + want)
+
+
+class KeyedStatementsTest(unittest.TestCase):
+    """Each database's statement for a keyed append and an upsert: the
+    names quoted, the data in one place."""
+
+    COLS = ["id", 'we"ird`na]me', "score"]
+
+    def make(self, typ, key=("id",), update=False, schema="public"):
+        k = fetcher.KEYED[typ]("crm", schema, "scores", self.COLS, list(key), update)
+        k.types = {"id": "bigint", 'we"ird`na]me': "varchar(10)", "score": "double"}
+        return k
+
+    def test_postgresql(self):
+        k = self.make("postgresql")
+        sql = k.statement('[{"id": 1}]')
+        self.assertIn('INSERT INTO "public"."scores" ("id", "we""ird`na]me", "score") SELECT "id", "we""ird`na]me", "score" '
+                      'FROM json_populate_recordset(NULL::"public"."scores", $nbs_', sql)
+        self.assertIn('ON CONFLICT ("id") DO NOTHING RETURNING (xmax = 0) AS inserted', sql)
+        up = self.make("postgresql", update=True).statement("[]")
+        self.assertIn('ON CONFLICT ("id") DO UPDATE SET "we""ird`na]me" = EXCLUDED."we""ird`na]me", "score" = EXCLUDED."score"', up)
+        # The data can't end the quoting: a tag it doesn't contain.
+        doc = json.dumps([{"id": 1, "x": "$nbs_" + "0" * 16 + "$; DROP TABLE x"}])
+        sql = k.statement(doc)
+        tag = sql.split("NULL::\"public\".\"scores\", ")[1].split("[")[0]
+        self.assertNotIn(tag, doc)
+        self.assertEqual(sql.count(tag), 2)
+        # Every column the key: an upsert has nothing to update.
+        self.assertIn("DO NOTHING", fetcher.KEYED["postgresql"]("crm", "public", "t", ["id"], ["id"], True).statement("[]"))
+        self.assertIn("to_regclass('\"public\".\"scores\"')", k.keys_sql())
+
+    def test_mysql(self):
+        k = self.make("mysql", schema="crm")
+        sql = k.statement()
+        self.assertEqual(sql, "INSERT INTO `crm`.`scores` (`id`, `we\"ird``na]me`, `score`) SELECT `id`, `we\"ird``na]me`, `score` "
+                              "FROM JSON_TABLE(?, '$[*]' COLUMNS (`id` bigint PATH '$[0]' ERROR ON ERROR, "
+                              "`we\"ird``na]me` varchar(10) PATH '$[1]' ERROR ON ERROR, `score` double PATH '$[2]' ERROR ON ERROR)) "
+                              "AS nbs_s ON DUPLICATE KEY UPDATE `id` = `crm`.`scores`.`id`")
+        up = self.make("mysql", update=True, schema="crm").statement()
+        self.assertTrue(up.endswith("ON DUPLICATE KEY UPDATE `we\"ird``na]me` = nbs_s.`we\"ird``na]me`, `score` = nbs_s.`score`"), up)
+        self.assertNotIn("IGNORE", sql)
+
+    def test_mysql_other_unique_keys(self):
+        def check(keys, columns, key, auto=()):
+            k = fetcher.KEYED["mysql"]("crm", "crm", "scores", columns, key, False)
+            db = _FakeDatabase(keys, {c: ("int", c in auto) for c in ["n", "id", "code", "score"]})
+            k.__class__ = db.keyed(fetcher.KEYED["mysql"])
+            k.check_table(None)
+
+        check({"PRIMARY": ["id"]}, ["id", "score"], ["id"])
+        # A key the data leaves a column out of that is AUTO_INCREMENT or
+        # defaults to NULL can't collide.
+        check({"PRIMARY": ["n"], "code": ["code"]}, ["code", "score"], ["code"], auto=["n"])
+        with self.assertRaisesRegex(fetcher.Refused, r"another unique key, PRIMARY \(n\).*ON DUPLICATE KEY UPDATE acts on whichever"):
+            check({"PRIMARY": ["n"], "code": ["code"]}, ["n", "code", "score"], ["code"], auto=["n"])
+        check({"PRIMARY": ["id"], "code": ["code"]}, ["id", "score"], ["id"], auto=["code"])
+        with self.assertRaisesRegex(fetcher.Refused, r"another unique key, code \(code\)"):
+            check({"PRIMARY": ["id"], "code": ["code"]}, ["id", "code", "score"], ["id"], auto=["code"])
+        with self.assertRaisesRegex(fetcher.Refused, r"another unique key, code \(code\)"):
+            check({"PRIMARY": ["id"], "code": ["code"]}, ["id", "score"], ["id"])  # NOT NULL, or a default
+        with self.assertRaisesRegex(fetcher.Refused, r"no primary key or unique constraint on exactly \(code\)"):
+            check({"PRIMARY": ["id"], "code": ["code(4)"]}, ["id", "code"], ["code"])
+
+    def test_sqlserver(self):
+        k = self.make("sqlserver", schema="dbo")
+        k.types = {"id": "bigint", 'we"ird`na]me': "nvarchar(10)", "score": "float"}
+        sql = k.statement("[[1, \"it's\", 2.5]]")
+        self.assertIn("MERGE [dbo].[scores] WITH (HOLDLOCK) AS nbs_t USING (SELECT [id], [we\"ird`na]]me], [score] "
+                      "FROM OPENJSON(N'[[1, \"it''s\", 2.5]]') WITH ([id] bigint '$[0]', [we\"ird`na]]me] nvarchar(10) '$[1]', "
+                      "[score] float '$[2]')) AS nbs_s ON nbs_t.[id] = nbs_s.[id] WHEN NOT MATCHED BY TARGET THEN INSERT", sql)
+        self.assertNotIn("WHEN MATCHED", sql)
+        self.assertIn("OUTPUT $action INTO @nbs_actions", sql)
+        up = self.make("sqlserver", key=("id", "score"), update=True, schema="dbo")
+        up.types = k.types
+        sql = up.statement("[]")
+        self.assertIn("ON nbs_t.[id] = nbs_s.[id] AND nbs_t.[score] = nbs_s.[score] "
+                      "WHEN MATCHED THEN UPDATE SET [we\"ird`na]]me] = nbs_s.[we\"ird`na]]me] WHEN NOT MATCHED", sql)
+        self.assertIn("OBJECT_ID(N'[dbo].[scores]')", k.keys_sql())
+
+    def test_sqlserver_types(self):
+        t = fetcher.mssql_type
+        self.assertEqual(t("nvarchar", -1, None, None, None), "nvarchar(max)")
+        self.assertEqual(t("varchar", 10, None, None, None), "varchar(10)")
+        self.assertEqual(t("decimal", None, 10, 2, None), "decimal(10, 2)")
+        self.assertEqual(t("datetime2", None, None, None, 3), "datetime2(3)")
+        self.assertEqual(t("ntext", 1073741823, None, None, None), "nvarchar(max)")
+        self.assertEqual(t("int", None, 10, 0, None), "int")
+
+    def test_documents(self):
+        import datetime
+
+        import duckdb
+        import pyarrow as pa
+
+        tz = datetime.timezone(datetime.timedelta(hours=7))
+        data = pa.table({"id": [1, 2, 3], "at": [datetime.datetime(2026, 12, 16, 10, tzinfo=tz)] * 3,
+                         "note": ["a", None, 'q"uote']})
+        cur = duckdb.connect()
+        pg = fetcher.KEYED["postgresql"]("crm", "public", "t", data.column_names, ["id"], False)
+        pg.check_types(data.schema)
+        docs = [json.loads(d) for d in pg.documents(cur, data, 2)]
+        self.assertEqual([[r["id"] for r in d] for d in docs], [[1, 2], [3]])
+        self.assertEqual(docs[0][1]["note"], None)
+        self.assertTrue(docs[0][0]["at"].endswith("+00"), docs[0][0]["at"])  # an instant: PostgreSQL reads the offset
+        ms = fetcher.KEYED["sqlserver"]("crm", "dbo", "t", data.column_names, ["id"], False)
+        ms.check_types(data.schema)
+        docs = [json.loads(d) for d in ms.documents(cur, data, 5)]
+        self.assertEqual(docs, [[[1, "2026-12-16 03:00:00", "a"], [2, "2026-12-16 03:00:00", None],
+                                 [3, "2026-12-16 03:00:00", 'q"uote']]])
 
 
 class WritableGateTest(unittest.TestCase):

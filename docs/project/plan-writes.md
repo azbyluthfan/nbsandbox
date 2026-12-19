@@ -2,7 +2,7 @@
 
 # Plan: writes to external sources
 
-**Status:** released in v0.7.0 (2026-12-17) ([connect/writes.md](../connect/writes.md)). Where the build differs from the plan below:
+**Status:** released in v0.7.0 (2026-12-17) ([connect/writes.md](../connect/writes.md)); keyed appends and upserts, the second phase, are [below](#upserts-the-second-phase) (unreleased). Where the first phase's build differs from the plan below:
 
 - **HTTP connections take no access,** so the operator's connections (`connections.defined`) and per-run credentials, which are HTTP only today, are not made writable either: a notebook's requests through its fetcher may already use any method, and the API's credential decides.
 - **The caller's role is checked when the run's fetcher starts,** not when the run is submitted; a refused write says why.
@@ -57,7 +57,7 @@ nbsandbox.append(df, "crm", "public.scores")
 ## W5. Retries and duplicates
 
 - A run that is retried (by its caller, or a schedule's catch-up) can write the same rows again: these writes are **not idempotent**, and the docs say so plainly.
-- `key="…"` on a write makes a retry safe where it can be: `write_file` puts the key into the object's name, so a retry overwrites the same object. For `append`, a key needs a unique column in the table to skip rows already written: that is upsert work, for a later phase, and `append` refuses a `key` until then.
+- `key="…"` on a write makes a retry safe where it can be: `write_file` puts the key into the object's name, so a retry overwrites the same object. For `append`, a key needs a unique column in the table to skip rows already written: that is upsert work, for a later phase, and `append` refuses a `key` until then. (Built in the second phase: [below](#upserts-the-second-phase).)
 
 ## W6. Audit and limits
 
@@ -87,4 +87,61 @@ nbsandbox.append(df, "crm", "public.scores")
 
 ## Not in this plan
 
-Creating tables, updates, deletes and upserts; Iceberg; writes through injected credentials; cross-write transactions (several appends committed together).
+Creating tables, updates, deletes and upserts (upserts and keyed appends: the second phase, below); Iceberg; writes through injected credentials; cross-write transactions (several appends committed together).
+
+## Upserts: the second phase
+
+A keyed append and an upsert, as built ([connect/writes.md](../connect/writes.md#5-keys-write-once-or-upsert)).
+
+### U1. The calls
+
+```python
+nbsandbox.append(df, "crm", "public.scores", key=["id"])   # rows whose key the table doesn't have; the others skipped
+nbsandbox.upsert(df, "crm", "public.scores", key=["id"])   # those inserted, the others updated
+```
+
+- `key` is a column or a list of them (at most 32). `upsert` needs one; `append` without one is the first phase's append, unchanged.
+- An upsert sets every column of the data outside the key. With no such column it updates nothing (rows already there are left as they are).
+- Both return `{"rows", "inserted", "updated", "skipped", "bytes", "target"}`; a plain append returns them too (`inserted` = `rows`). `write_file` is unchanged.
+
+### U2. The key the table enforces
+
+- The key's columns must be exactly those of the table's primary key, a unique constraint or a unique index (in any order). The fetcher reads them from the database's catalog before it receives the data: PostgreSQL `pg_index` (unique, immediate, valid, not partial, no expressions; INCLUDE columns left out), MySQL `information_schema.STATISTICS` (a prefix or a functional part matches no key), SQL Server `sys.indexes` (unique, not filtered, not disabled). Anything else is refused, naming the table's unique keys.
+- After the data is received: a null in any key column, or a key twice in the data, refuses the write (the database would otherwise refuse the second row, or update a row twice).
+- **MySQL:** `ON DUPLICATE KEY` fires on any unique key a row collides with. A keyed write is refused when the table has another unique key a new row could collide on; one with a column the data leaves out that is `AUTO_INCREMENT`, or nullable with a `NULL` default (a `NULL` collides with nothing), can't, and is allowed. This keeps the common table of an `AUTO_INCREMENT` id and a unique natural key usable.
+
+### U3. Per database
+
+One transaction per write (the DuckDB transaction the extension maps to one on the source), all or nothing. The statement is the database's own, sent through the extension's execute function (`postgres_execute`, `mysql_execute`, `mssql_scan`), not DuckDB's `INSERT … ON CONFLICT` on the attached table: DuckDB runs that by reading the whole table's keys into the fetcher and deciding there, which reads every row and races a concurrent writer.
+
+| Database | Keyed append | Upsert | Counts |
+|---|---|---|---|
+| PostgreSQL | `INSERT … SELECT … FROM json_populate_recordset(NULL::table, $tag$…$tag$) ON CONFLICT (key) DO NOTHING` | `… DO UPDATE SET c = EXCLUDED.c` | `RETURNING (xmax = 0)`, counted into transaction-local settings (`set_config`) and read back in the same transaction |
+| MySQL | `INSERT … SELECT … FROM JSON_TABLE(?, '$[*]' COLUMNS (…)) ON DUPLICATE KEY UPDATE key = key` (the table's own key: a no-op, so 0 affected rows) | `… ON DUPLICATE KEY UPDATE c = s.c` | `ROW_COUNT()`: a keyed append's inserted rows; an upsert's `inserted` and `updated` are `null` (2 per changed row, 0 per unchanged one) |
+| SQL Server | `MERGE table WITH (HOLDLOCK) USING (SELECT … FROM OPENJSON(N'…') WITH (…)) ON key WHEN NOT MATCHED BY TARGET THEN INSERT` | and `WHEN MATCHED THEN UPDATE SET` | `OUTPUT $action` into a table variable |
+
+- **The rows travel as JSON,** one document per statement of up to about 2 MiB of Arrow data (at most 20,000 rows), built by DuckDB from the received data; the database turns each value into its column's type (PostgreSQL by the table's row type; MySQL and SQL Server by the columns' types read from `information_schema`, with `ERROR ON ERROR` on MySQL so a value that doesn't convert fails rather than becoming `NULL`). PostgreSQL gets objects by column name; MySQL and SQL Server arrays by position, so no column name goes into a JSON path. Times with an offset go to MySQL and SQL Server as UTC. Binary columns are refused for keyed writes (JSON carries no bytes); a plain append still takes them.
+- **Quoting:** names are checked against the table's columns and quoted for each database; the data is a dollar-quoted literal with a random tag it doesn't contain (PostgreSQL), a prepared statement's parameter (MySQL), or an `N'…'` literal with quotes doubled (SQL Server, which has no backslash escapes).
+- **Failures** name the database's own reason, without the statement (which holds the data) the extension's message quotes.
+- **Grants:** PostgreSQL and SQL Server keyed appends need `INSERT` only; MySQL's needs `UPDATE` on the key's columns (the no-op update). Upserts need `UPDATE`.
+
+### U4. Permission
+
+- A connection has `upsert_tables`, exact `schema.table` names, each one of its `write_tables` (an upsert inserts rows too). Upserting changes rows already there, more than appending, so it is a list of its own; a keyed append needs only `write_tables`. Checked like `write_tables` (HTTP, gRPC, the web UI's form); `access: read` drops it; a `write_tables` change that drops a table still in `upsert_tables` is refused.
+- The fetcher gets the list in its configuration (`write.upsert`) and refuses an upsert into any other table, naming the list. HTTP connections and operator connections take no access, as before.
+- Migration 29: `connections.upsert_tables`.
+
+### U5. Records
+
+- A write record carries the op (`append`, `upsert`, `write_file`), the key (a keyed append is `append` with a key), and `inserted`, `updated`, `skipped`, `null` where the database doesn't tell. They are signed as before.
+- The run's `writes` (HTTP, gRPC `RunWrite`, MCP) and the audit row carry them (`append (key id) crm public.scores: 3 rows (1 inserted, 0 updated, 2 skipped), 120 bytes`). Migration 29: `run_writes` gains `upsert`, `key_columns`, `inserted`, `updated`, `skipped`.
+
+### U6. Tests
+
+- Fetcher unit tests: each refusal (key not enforced, not in `upsert_tables`, null key, duplicate key, missing key column, binary columns, MySQL's other unique keys), the statements per database (quoting, the dollar-quote tag), the JSON documents and their split, a failure's message.
+- Go unit tests: `upsert_tables` validation and patches, the fetcher's configuration, records with keys and counts, the audit detail, the store.
+- Integration (`make test-connections`): on PostgreSQL, MySQL and SQL Server, a keyed append twice (the second writes nothing), an upsert inserting and updating, read back from the source; the refusals, as isolation findings `connections-write_keyed_postgresql`, `…_mysql`, `…_sqlserver`; MySQL's keyed append with `UPDATE` on the key column only.
+
+### Not in this phase
+
+Creating or altering tables, deletes, Iceberg, cross-write transactions; binary columns in keyed writes.

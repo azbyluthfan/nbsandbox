@@ -16,8 +16,12 @@ what the run's space binds:
 Writes (docs/project/plan-writes.md) never go through SQL: a DoPut names
 one target (a listed table, or a path under the connection's write prefix),
 and the fetcher builds the INSERT or the COPY ... TO itself, with checked,
-quoted names. Only a connection its owner made writable, in a run whose
-caller may write, is attached without READ_ONLY.
+quoted names. A keyed append or an upsert (docs/project/plan-writes.md,
+"Upserts: the second phase") runs the database's own statement (ON
+CONFLICT, ON DUPLICATE KEY UPDATE, MERGE), built here the same way, on a
+key the table enforces.
+Only a connection its owner made writable, in a run whose caller may
+write, is attached without READ_ONLY.
 
 Every source is reached through the egress gateway, with the run's token.
 """
@@ -27,6 +31,7 @@ import hmac
 import json
 import os
 import re
+import secrets
 import select
 import socket
 import sys
@@ -677,6 +682,354 @@ def check_path(path, prefix, key=None):
     return path, FORMATS[ext]
 
 
+# Keyed writes (docs/connect/writes.md, "Keys: write once, or upsert"): a
+# keyed append inserts only the rows whose key the table doesn't have yet;
+# an upsert also updates the ones it has. Each runs the database's own
+# statement (DuckDB's ON CONFLICT on an attached table reads the whole
+# table and decides here, which a concurrent writer races), sent through
+# the extension's execute function in the write's transaction, with the
+# rows as one JSON document per statement that the database itself turns
+# into its column types.
+MAX_KEY_COLUMNS = 32
+KEYED_STATEMENT_BYTES = 2 << 20
+KEYED_STATEMENT_ROWS = 20000
+
+
+def check_key(key, names):
+    """A keyed write's key: a column's name or a list of them, each in the
+    data. Returns the list."""
+    if isinstance(key, str):
+        key = [key]
+    if (not isinstance(key, list) or not key or len(key) > MAX_KEY_COLUMNS
+            or not all(isinstance(k, str) and k for k in key)):
+        raise Refused(f"key must be a column's name or a list of them (at most {MAX_KEY_COLUMNS})")
+    if len(set(key)) != len(key):
+        raise Refused("key names a column twice")
+    missing = [k for k in key if k not in names]
+    if missing:
+        raise Refused(f"the key's column{'s' if len(missing) > 1 else ''} {', '.join(missing)} "
+                      f"{'aren' if len(missing) > 1 else 'isn'}'t in the data (its columns: {', '.join(names)})")
+    return key
+
+
+def check_key_values(cur, data, key):
+    """Every row has its whole key, and no key comes twice (the database
+    would refuse the second, or update a row twice)."""
+    cur.register("nbs_keys", data)
+    try:
+        cond = " OR ".join(f"{_ident(k)} IS NULL" for k in key)
+        n = cur.execute(f"SELECT count(*) FROM nbs_keys WHERE {cond}").fetchone()[0]
+        if n:
+            raise Refused(f"{n} row{'s have' if n > 1 else ' has'} a null in the key ({', '.join(key)}): "
+                          "a key's columns need a value in every row")
+        cols = ", ".join(_ident(k) for k in key)
+        dup = cur.execute(f"SELECT {cols}, count(*) FROM nbs_keys GROUP BY ALL HAVING count(*) > 1 LIMIT 1").fetchone()
+        if dup:
+            shown = ", ".join(f"{k}={v!r}" for k, v in zip(key, dup))
+            raise Refused(f"the data has the key ({shown}) {dup[-1]} times: each key once per write")
+    finally:
+        cur.unregister("nbs_keys")
+
+
+class SourceError(duckdb.Error):
+    """A keyed write the database refused: its own reason, without the
+    statement (which holds the data) the extension's message quotes."""
+
+
+def source_error(e):
+    msg = str(e)
+    if "ERROR:" in msg:  # PostgreSQL: ... "<statement>": ERROR:  <reason>
+        msg = msg.rsplit("ERROR:", 1)[1]
+    elif "MySQL query" in msg and '": ' in msg:  # Failed to execute MySQL query "<statement>": <reason>
+        msg = msg.rsplit('": ', 1)[1]
+    elif "SQL Server error" in msg:
+        msg = msg[msg.index("SQL Server error"):]
+    msg = (msg.strip().splitlines() or ["the write failed"])[0].strip()
+    return SourceError(f"the database refused the write: {msg}")
+
+
+def _binary(t):
+    return pa.types.is_binary(t) or pa.types.is_large_binary(t) or pa.types.is_fixed_size_binary(t) or (
+        hasattr(pa.types, "is_binary_view") and pa.types.is_binary_view(t))
+
+
+class _Keyed:
+    """A keyed append (update false) or an upsert (update true) into one
+    table, on key: the database's statement for it, per database below."""
+
+    # The JSON rows: objects by column name (PostgreSQL) or arrays by
+    # position (MySQL, SQL Server, whose JSON functions read columns by path).
+    objects = False
+
+    def __init__(self, name, schema, table, columns, key, update):
+        self.name, self.schema, self.table = name, schema, table
+        self.columns, self.key, self.update = columns, key, update
+        # What an upsert updates: the data's other columns (none: nothing to
+        # update, so rows already there are left as they are).
+        self.sets = [c for c in columns if c not in key] if update else []
+        self.utc = set()
+
+    def check_types(self, schema):
+        """Columns the JSON carries: binary ones don't (yet)."""
+        binary = [f.name for f in schema if _binary(f.type)]
+        if binary:
+            raise Refused(f"binary column{'s' if len(binary) > 1 else ''} {', '.join(binary)}: a keyed write sends "
+                          "rows as JSON, which doesn't carry bytes (append without a key takes them)")
+        if not self.objects:
+            # Their JSON functions read a time with an offset badly: sent as UTC.
+            self.utc = {f.name for f in schema if pa.types.is_timestamp(f.type) and f.type.tz}
+
+    def query(self, con, sql):
+        raise NotImplementedError
+
+    def unique_keys(self, con):
+        """The table's unique keys the database enforces on their own: {name:
+        [columns]} (a column that can't be named, an expression or a prefix,
+        shows as one that no key matches)."""
+        keys = {}
+        for index, _, col in self.query(con, self.keys_sql()):
+            keys.setdefault(index, []).append(col if col is not None else "(an expression)")
+        return keys
+
+    def check_table(self, con):
+        """The key must be one the table enforces: its primary key or a
+        unique constraint or index, exactly those columns."""
+        keys = self.unique_keys(con)
+        want = set(self.key)
+        if not any(set(cols) == want for cols in keys.values()):
+            have = "; ".join(f"{n} ({', '.join(c)})" for n, c in sorted(keys.items())) or "none"
+            raise Refused(f"{self.schema}.{self.table} has no primary key or unique constraint on exactly "
+                          f"({', '.join(self.key)}), so the database can't tell which rows are already there "
+                          f"(its unique keys: {have})")
+        return keys
+
+    def documents(self, cur, data, rows):
+        """The rows as JSON documents of at most rows rows each, in each the
+        rows in key order (so writers of the same rows take their locks in
+        the same order)."""
+        values = [f"timezone('UTC', {_ident(c)})" if c in self.utc else _ident(c) for c in self.columns]
+        if self.objects:
+            row = "json_object(" + ", ".join(f"{_lit(c)}, {v}" for c, v in zip(self.columns, values)) + ")"
+        else:
+            row = "json_array(" + ", ".join(values) + ")"
+        for start in range(0, data.num_rows, rows):
+            cur.register("nbs_rows", data.slice(start, rows))
+            try:
+                order = ", ".join(_ident(k) for k in self.key)
+                sql = f"SELECT CAST(to_json(list({row} ORDER BY {order})) AS VARCHAR) FROM nbs_rows"
+                yield cur.execute(sql).fetchone()[0]
+            finally:
+                cur.unregister("nbs_rows")
+
+    def write(self, cur, documents):
+        """Sends each document's statement in the open transaction. Returns
+        rows inserted and updated (None: not told apart)."""
+        raise NotImplementedError
+
+
+def _pg(v):
+    return '"' + v.replace('"', '""') + '"'
+
+
+class _PostgresKeyed(_Keyed):
+    """INSERT ... ON CONFLICT (key) DO NOTHING, or DO UPDATE SET each other
+    column; the rows inserted and updated counted from RETURNING (xmax = 0
+    for a row the statement inserted)."""
+
+    objects = True
+    COUNTS = ("SELECT current_setting('nbsandbox.inserted')::BIGINT AS inserted, "
+              "current_setting('nbsandbox.updated')::BIGINT AS updated")
+
+    def query(self, con, sql):
+        return con.execute("SELECT * FROM postgres_query(?, ?)", [self.name, sql]).fetchall()
+
+    def target(self):
+        return f"{_pg(self.schema)}.{_pg(self.table)}"
+
+    def keys_sql(self):
+        return ("SELECT c.relname::TEXT, k.ord::INT, a.attname::TEXT FROM pg_index i "
+                "JOIN pg_class c ON c.oid = i.indexrelid "
+                "CROSS JOIN LATERAL unnest(i.indkey::int2[]) WITH ORDINALITY AS k(attnum, ord) "
+                "LEFT JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = k.attnum "
+                f"WHERE i.indrelid = to_regclass({_lit(self.target())}) AND i.indisunique AND i.indimmediate "
+                "AND i.indisvalid AND i.indpred IS NULL AND i.indexprs IS NULL AND k.ord <= i.indnkeyatts "
+                "ORDER BY 1, 2")
+
+    def statement(self, doc):
+        tag = "nbs_" + secrets.token_hex(8)
+        while tag in doc:
+            tag = "nbs_" + secrets.token_hex(8)
+        t = self.target()
+        cols = ", ".join(_pg(c) for c in self.columns)
+        if self.sets:
+            action = "DO UPDATE SET " + ", ".join(f"{_pg(c)} = EXCLUDED.{_pg(c)}" for c in self.sets)
+        else:
+            action = "DO NOTHING"
+        return (f"WITH nbs_w AS (INSERT INTO {t} ({cols}) SELECT {cols} FROM json_populate_recordset(NULL::{t}, "
+                f"${tag}${doc}${tag}$) ON CONFLICT ({', '.join(_pg(k) for k in self.key)}) {action} "
+                "RETURNING (xmax = 0) AS inserted) "
+                "SELECT set_config('nbsandbox.inserted', (count(*) FILTER (WHERE inserted))::TEXT, true), "
+                "set_config('nbsandbox.updated', (count(*) FILTER (WHERE NOT inserted))::TEXT, true) FROM nbs_w")
+
+    def write(self, cur, documents):
+        inserted = updated = 0
+        for doc in documents:
+            cur.execute("CALL postgres_execute(?, ?)", [self.name, self.statement(doc)])
+            i, u = self.query(cur, self.COUNTS)[0]
+            inserted, updated = inserted + i, updated + u
+        return inserted, updated
+
+
+def _my(v):
+    return "`" + v.replace("`", "``") + "`"
+
+
+class _MySQLKeyed(_Keyed):
+    """INSERT ... SELECT ... ON DUPLICATE KEY UPDATE: each other column
+    (upsert), or the key set to itself, which changes nothing (keyed
+    append; not INSERT IGNORE, which turns other errors into warnings).
+    ON DUPLICATE KEY acts on whichever unique key a row collides with, so
+    the table may have no other unique key a new row could collide on: one
+    with a column the data leaves out that is AUTO_INCREMENT or defaults to
+    NULL (which no unique key compares equal) can't. MySQL counts affected
+    rows, 1 per row inserted and 2 per row changed: a keyed append's
+    inserted rows; an upsert's split isn't told."""
+
+    def query(self, con, sql):
+        return con.execute("SELECT * FROM mysql_query(?, ?)", [self.name, sql]).fetchall()
+
+    def keys_sql(self):
+        return ("SELECT INDEX_NAME, SEQ_IN_INDEX, CASE WHEN COLUMN_NAME IS NULL THEN '(an expression)' "
+                "WHEN SUB_PART IS NOT NULL THEN CONCAT(COLUMN_NAME, '(', SUB_PART, ')') ELSE COLUMN_NAME END "
+                "FROM information_schema.STATISTICS "
+                f"WHERE TABLE_SCHEMA = {_lit(self.schema)} AND TABLE_NAME = {_lit(self.table)} AND NON_UNIQUE = 0 "
+                "ORDER BY INDEX_NAME, SEQ_IN_INDEX")
+
+    def columns_sql(self):
+        return ("SELECT COLUMN_NAME, COLUMN_TYPE, EXTRA LIKE '%auto_increment%' "
+                "OR (IS_NULLABLE = 'YES' AND COLUMN_DEFAULT IS NULL AND EXTRA NOT LIKE '%GENERATED%') "
+                "FROM information_schema.COLUMNS "
+                f"WHERE TABLE_SCHEMA = {_lit(self.schema)} AND TABLE_NAME = {_lit(self.table)} ORDER BY ORDINAL_POSITION")
+
+    def check_table(self, con):
+        keys = super().check_table(con)
+        self.types = {}
+        fresh = set()  # columns a row left without a value gets one of no other row's
+        for col, typ, unique in self.query(con, self.columns_sql()):
+            # COLUMN_TYPE is a text MySQL's driver hands over as bytes.
+            self.types[col] = typ.decode() if isinstance(typ, (bytes, bytearray)) else str(typ)
+            if unique:
+                fresh.add(col)
+        want = set(self.key)
+        for n, cols in sorted(keys.items()):
+            if set(cols) == want or any(c in fresh and c not in self.columns for c in cols):
+                continue
+            raise Refused(f"{self.schema}.{self.table} has another unique key, {n} ({', '.join(cols)}), besides "
+                          f"({', '.join(self.key)}): MySQL's ON DUPLICATE KEY UPDATE acts on whichever unique key "
+                          "a row collides with, so a keyed write here could skip or update the wrong row")
+        return keys
+
+    def statement(self):
+        t = f"{_my(self.schema)}.{_my(self.table)}"
+        cols = ", ".join(_my(c) for c in self.columns)
+        paths = ", ".join(f"{_my(c)} {self.types[c]} PATH '$[{i}]' ERROR ON ERROR" for i, c in enumerate(self.columns))
+        if self.sets:
+            action = ", ".join(f"{_my(c)} = nbs_s.{_my(c)}" for c in self.sets)
+        else:
+            action = ", ".join(f"{_my(k)} = {t}.{_my(k)}" for k in self.key)
+        return (f"INSERT INTO {t} ({cols}) SELECT {cols} FROM JSON_TABLE(?, '$[*]' COLUMNS ({paths})) AS nbs_s "
+                f"ON DUPLICATE KEY UPDATE {action}")
+
+    def write(self, cur, documents):
+        sql = self.statement()
+        affected = 0
+        for doc in documents:
+            cur.execute("CALL mysql_execute(?, ?, params=row(?))", [self.name, sql, doc])
+            cur.execute("CALL mysql_execute(?, 'SET @nbsandbox_affected = ROW_COUNT()')", [self.name])
+            affected += int(self.query(cur, "SELECT @nbsandbox_affected")[0][0])
+        if self.sets:
+            return None, None
+        return affected, 0
+
+
+def _ms(v):
+    return "[" + v.replace("]", "]]") + "]"
+
+
+# SQL Server's types as OPENJSON's WITH clause takes them.
+_MS_SIZED = {"char", "varchar", "nchar", "nvarchar", "binary", "varbinary"}
+_MS_SCALED = {"decimal", "numeric"}
+_MS_TIMED = {"datetime2", "time", "datetimeoffset"}
+_MS_AS = {"text": "varchar(max)", "ntext": "nvarchar(max)", "xml": "nvarchar(max)"}
+
+
+def mssql_type(data_type, length, precision, scale, time_precision):
+    t = str(data_type).lower()
+    if t in _MS_AS:
+        return _MS_AS[t]
+    if t in _MS_SIZED:
+        return f"{t}({'max' if length in (None, -1) else int(length)})"
+    if t in _MS_SCALED:
+        return f"{t}({int(precision)}, {int(scale)})"
+    if t in _MS_TIMED and time_precision is not None:
+        return f"{t}({int(time_precision)})"
+    return t
+
+
+class _SQLServerKeyed(_Keyed):
+    """MERGE ... WITH (HOLDLOCK) on the key: WHEN NOT MATCHED THEN INSERT,
+    and for an upsert WHEN MATCHED THEN UPDATE; each row's action counted
+    from OUTPUT $action."""
+
+    def query(self, con, sql):
+        return con.execute("SELECT * FROM mssql_scan(?, ?)", [self.name, sql]).fetchall()
+
+    def target(self):
+        return f"{_ms(self.schema)}.{_ms(self.table)}"
+
+    def keys_sql(self):
+        return ("SELECT i.name AS index_name, ic.key_ordinal AS ord, c.name AS col FROM sys.indexes i "
+                "JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id AND ic.key_ordinal > 0 "
+                "JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id "
+                f"WHERE i.object_id = OBJECT_ID(N{_lit(self.target())}) AND i.is_unique = 1 AND i.has_filter = 0 "
+                "AND i.is_disabled = 0 ORDER BY i.name, ic.key_ordinal")
+
+    def columns_sql(self):
+        return ("SELECT COLUMN_NAME, DATA_TYPE, CHARACTER_MAXIMUM_LENGTH, NUMERIC_PRECISION, NUMERIC_SCALE, "
+                f"DATETIME_PRECISION FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = N{_lit(self.schema)} "
+                f"AND TABLE_NAME = N{_lit(self.table)} ORDER BY ORDINAL_POSITION")
+
+    def check_table(self, con):
+        keys = super().check_table(con)
+        self.types = {r[0]: mssql_type(*r[1:]) for r in self.query(con, self.columns_sql())}
+        return keys
+
+    def statement(self, doc):
+        cols = ", ".join(_ms(c) for c in self.columns)
+        paths = ", ".join(f"{_ms(c)} {self.types[c]} '$[{i}]'" for i, c in enumerate(self.columns))
+        on = " AND ".join(f"nbs_t.{_ms(k)} = nbs_s.{_ms(k)}" for k in self.key)
+        matched = ""
+        if self.sets:
+            matched = "WHEN MATCHED THEN UPDATE SET " + ", ".join(f"{_ms(c)} = nbs_s.{_ms(c)}" for c in self.sets) + " "
+        return ("SET NOCOUNT ON; DECLARE @nbs_actions TABLE (action nvarchar(10)); "
+                f"MERGE {self.target()} WITH (HOLDLOCK) AS nbs_t "
+                f"USING (SELECT {cols} FROM OPENJSON({'N' + _lit(doc)}) WITH ({paths})) AS nbs_s ON {on} "
+                f"{matched}WHEN NOT MATCHED BY TARGET THEN INSERT ({cols}) VALUES "
+                f"({', '.join('nbs_s.' + _ms(c) for c in self.columns)}) OUTPUT $action INTO @nbs_actions; "
+                "SELECT CAST(count(CASE WHEN action = 'INSERT' THEN 1 END) AS bigint) AS inserted, "
+                "CAST(count(CASE WHEN action = 'UPDATE' THEN 1 END) AS bigint) AS updated FROM @nbs_actions;")
+
+    def write(self, cur, documents):
+        inserted = updated = 0
+        for doc in documents:
+            i, u = self.query(cur, self.statement(doc))[0]
+            inserted, updated = inserted + i, updated + u
+        return inserted, updated
+
+
+KEYED = {"postgresql": _PostgresKeyed, "mysql": _MySQLKeyed, "sqlserver": _SQLServerKeyed}
+
+
 class _Put:
     """One write's data from the notebook, received whole before anything is
     written: counted against the run's cap as it arrives, and kept in a file
@@ -708,6 +1061,17 @@ class _Put:
                 self.rows += b.num_rows
                 self.bytes += n
                 w.write_batch(b)
+
+    def table(self):
+        """What was received, as one table (mapped from the file, not
+        copied)."""
+        return pa.ipc.open_file(pa.memory_map(self.path)).read_all()
+
+    def rows_per_statement(self):
+        """How many rows a keyed write sends per statement: about
+        KEYED_STATEMENT_BYTES of Arrow data (the JSON is a few times more)."""
+        per_row = max(1, self.bytes // max(1, self.rows))
+        return max(1, min(KEYED_STATEMENT_ROWS, KEYED_STATEMENT_BYTES // per_row))
 
     def batches(self):
         """What was received, as a reader DuckDB scans (read from the file by
@@ -767,8 +1131,8 @@ class Writes:
             cmd = json.loads(raw)
         except ValueError:
             raise Refused("the write's description isn't JSON") from None
-        if not isinstance(cmd, dict) or cmd.get("op") not in ("append", "write_file"):
-            raise Refused("a write is append (rows into a table) or write_file (a file into object storage)")
+        if not isinstance(cmd, dict) or cmd.get("op") not in ("append", "upsert", "write_file"):
+            raise Refused("a write is append or upsert (rows into a table) or write_file (a file into object storage)")
         if not isinstance(cmd.get("name"), str) or not cmd["name"]:
             raise Refused("the write must name a connection")
         return cmd
@@ -781,12 +1145,12 @@ class Writes:
         if src is None or src.get("type") not in DATABASES + OBJECT_STORES + ("http",):
             raise Refused(f"this run has no connection named {name!r}")
         typ = src["type"]
-        if op == "append" and typ not in DATABASES:
-            raise Refused(f"{name} is a {typ} connection: append writes rows into a database's table "
+        if op in ("append", "upsert") and typ not in DATABASES:
+            raise Refused(f"{name} is a {typ} connection: {op} writes rows into a database's table "
                           "(write_file writes files to object storage)")
         if op == "write_file" and typ not in OBJECT_STORES:
             raise Refused(f"{name} is a {typ} connection: write_file writes files to object storage "
-                          "(append writes rows into a database's table)")
+                          "(append and upsert write rows into a database's table)")
         w = src.get("write") or {}
         if w.get("refused"):
             raise Refused(f"{name}: {w['refused']}")
@@ -796,30 +1160,59 @@ class Writes:
                           + ("write_tables)" if typ in DATABASES else "write_prefix)"))
         if self.full:
             raise Refused(self.cap_message())
-        if op == "append":
-            if cmd.get("key") is not None:
-                raise Refused("append takes no key yet: skipping rows a retry already wrote needs a unique column "
-                              "(upserts, a later phase); without a key a retried run appends its rows again")
+        if op in ("append", "upsert"):
             schema, table = check_table(cmd.get("table"), targets)
-            return src, f"{schema}.{table}", f"{_ident(name)}.{_ident(schema)}.{_ident(table)}"
+            if op == "upsert":
+                if cmd.get("key") is None:
+                    raise Refused("upsert needs a key: the columns that say which rows are already there, e.g. key=[\"id\"]")
+                ups = w.get("upsert") or []
+                if f"{schema}.{table}" not in ups:
+                    raise Refused(f"{schema}.{table} isn't one of the tables this connection may upsert into "
+                                  f"(upsert_tables: {', '.join(ups) or 'none'}); a keyed append, append(..., key=...), "
+                                  "skips rows already there without updating them")
+            return src, f"{schema}.{table}", (schema, table, f"{_ident(name)}.{_ident(schema)}.{_ident(table)}")
         path, options = check_path(cmd.get("path"), targets, cmd.get("key"))
         return src, path, (object_root(typ, src.get("settings", {})) + path, options)
 
     def put(self, raw, reader):
-        """One write; returns what was written: rows, bytes, target."""
+        """One write; returns what was written: rows, bytes, target (and, into
+        a table, rows inserted, updated and skipped: None where the database
+        doesn't tell them apart)."""
         entry = {"op": "?", "name": "", "target": "", "rows": 0, "bytes": 0}
         put = _Put(self, reader)
+        counts = None
         try:
             cmd = self.command(raw)
             entry.update(op=cmd["op"], name=cmd["name"], target=str(cmd.get("table") or cmd.get("path") or ""))
+            given = cmd.get("key")
+            if cmd["op"] != "write_file" and given is not None:
+                # As given, for the record of a refusal; checked below.
+                given = [given] if isinstance(given, str) else given
+                if isinstance(given, list) and all(isinstance(k, str) for k in given):
+                    entry["key"] = given[:MAX_KEY_COLUMNS]
             src, target, how = self.target(cmd)
             entry.update(type=src["type"], target=target)
             columns = self._columns(reader.schema)
-            if cmd["op"] == "append":
-                self._check_columns(how, columns)
+            keyed = None
+            if cmd["op"] in ("append", "upsert"):
+                schema, table, qualified = how
+                self._check_columns(qualified, columns)
+                if cmd.get("key") is not None:
+                    key = check_key(cmd["key"], columns)
+                    entry["key"] = key
+                    keyed = KEYED[src["type"]](cmd["name"], schema, table, columns, key, cmd["op"] == "upsert")
+                    keyed.check_types(reader.schema)
+                    cur = self.con.cursor()
+                    try:
+                        keyed.check_table(cur)
+                    finally:
+                        cur.close()
             put.receive()
-            if cmd["op"] == "append":
-                self._append(how, columns, put)
+            if keyed is not None:
+                counts = self._keyed(keyed, put)
+            elif cmd["op"] == "append":
+                self._append(how[2], columns, put)
+                counts = (put.rows, 0, 0)
             else:
                 self._file(how, put)
         except Refused as e:
@@ -834,8 +1227,44 @@ class Writes:
         finally:
             put.close()
         entry.update(outcome="ok", rows=put.rows, bytes=put.bytes)
+        done = {"rows": put.rows}
+        if counts is not None:
+            inserted, updated, skipped = counts
+            entry.update(inserted=inserted, updated=updated, skipped=skipped)
+            done.update(inserted=inserted, updated=updated, skipped=skipped)
         self.record(entry)
-        return {"rows": put.rows, "bytes": put.bytes, "target": entry["target"]}
+        done.update(bytes=put.bytes, target=entry["target"])
+        return done
+
+    def _keyed(self, keyed, put):
+        """A keyed append or an upsert, in one transaction: all of it or
+        none. Returns rows inserted, updated, skipped (None: not told)."""
+        data = put.table()
+        cur = self.con.cursor()
+        try:
+            check_key_values(cur, data, keyed.key)
+            cur.execute("BEGIN TRANSACTION")
+            documents = keyed.documents(cur, data, put.rows_per_statement())
+            try:
+                inserted, updated = keyed.write(cur, documents)
+                cur.execute("COMMIT")
+            except BaseException:
+                try:
+                    cur.execute("ROLLBACK")
+                except duckdb.Error:
+                    pass
+                raise
+            finally:
+                documents.close()
+        except SourceError:
+            raise
+        except duckdb.Error as e:
+            raise source_error(e) from None
+        finally:
+            cur.close()
+        if not keyed.update:
+            return inserted, 0, (put.rows - inserted if inserted is not None else None)
+        return inserted, updated, 0
 
     def _columns(self, schema):
         names = list(schema.names)

@@ -59,10 +59,10 @@ So the notebook asks its fetcher; the fetcher connects through the gateway; the 
 
 ### Writes
 
-Through a connection its owner made [writable](../connect/writes.md), a run can also write: `nbsandbox.append` and `nbsandbox.write_file` send the data to the fetcher (Arrow Flight `DoPut`, with the fetcher token), and the fetcher writes it with the connection's credential, through the same gateway and endpoints:
+Through a connection its owner made [writable](../connect/writes.md), a run can also write: `nbsandbox.append`, `nbsandbox.upsert` and `nbsandbox.write_file` send the data to the fetcher (Arrow Flight `DoPut`, with the fetcher token), and the fetcher writes it with the connection's credential, through the same gateway and endpoints:
 
 ```
-runner ──DoPut (rows, fetcher token)──► fetcher ──INSERT / COPY TO──► gateway ──► the source
+runner ──DoPut (rows, fetcher token)──► fetcher ──INSERT / MERGE / COPY TO──► gateway ──► the source
                                           │
                                           └─ signed record ──► worker ──► the run's writes, the audit log
 ```
