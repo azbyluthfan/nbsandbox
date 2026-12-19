@@ -30,6 +30,9 @@ type Authenticator struct {
 	// finding the client's address (Caddy, an ingress); nil: the
 	// connection's peer is the client.
 	TrustedProxies *TrustedProxies
+	// Groups records each authenticated caller's groups, for checks made
+	// without a request (nil: not recorded).
+	Groups *Groups
 }
 
 // Failure describes a refused request, for the API's error writer.
@@ -71,6 +74,14 @@ var (
 // "Basic <base64>"), whatever the transport carried it (an HTTP header,
 // gRPC metadata), and returns the caller.
 func (a *Authenticator) Authenticate(ctx context.Context, authorization string) (Principal, error) {
+	p, err := a.authenticate(ctx, authorization)
+	if err == nil {
+		a.Groups.Seen(ctx, p)
+	}
+	return p, err
+}
+
+func (a *Authenticator) authenticate(ctx context.Context, authorization string) (Principal, error) {
 	scheme, rest, _ := strings.Cut(authorization, " ")
 	rest = strings.TrimSpace(rest)
 	switch {
@@ -106,10 +117,7 @@ func (a *Authenticator) Authenticate(ctx context.Context, authorization string) 
 			return Principal{}, errBadBasic
 		}
 		a.Limiter.Reset("user:" + user)
-		if a.Users.Admin(user) {
-			return BasicAdmin(user), nil
-		}
-		return BasicPrincipal(user), nil
+		return a.Users.Principal(user), nil
 	default:
 		return Principal{}, errWrongScheme
 	}

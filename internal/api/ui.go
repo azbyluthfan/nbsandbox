@@ -47,7 +47,7 @@ func NewUIHandler(d Deps, static http.Handler, sessions *uiauth.Service) http.Ha
 		}
 		h := recordUser(wrapRoute(rt, d))
 		if sessions == nil {
-			mux.Handle(rt.Method+" "+UIPrefix+rt.Pattern, actAs(d.Users, h))
+			mux.Handle(rt.Method+" "+UIPrefix+rt.Pattern, actAs(d.Users, d.Spaces.Groups(), h))
 		} else {
 			mux.Handle(rt.Method+" "+UISessionPrefix+rt.Pattern, sessions.Require(authFailed, h))
 		}
@@ -62,15 +62,17 @@ func NewUIHandler(d Deps, static http.Handler, sessions *uiauth.Service) http.Ha
 	return h
 }
 
-// actAs sets the user named in the path, if it exists.
-func actAs(users *auth.Users, next http.Handler) http.Handler {
+// actAs sets the user named in the path, if it exists, with their groups.
+func actAs(users *auth.Users, groups *auth.Groups, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		u := r.PathValue("user")
 		if !users.Has(u) {
 			WriteError(w, http.StatusNotFound, CodeNotFound, "no such user")
 			return
 		}
-		next.ServeHTTP(w, r.WithContext(auth.WithUser(r.Context(), u)))
+		p := users.Principal(u)
+		groups.Seen(r.Context(), p)
+		next.ServeHTTP(w, r.WithContext(auth.WithPrincipal(r.Context(), p)))
 	})
 }
 

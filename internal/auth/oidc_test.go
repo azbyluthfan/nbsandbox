@@ -293,6 +293,11 @@ func TestOIDCConfigValidate(t *testing.T) {
 		"upn as id":    func(c *OIDCConfig) { c.IDClaims = []string{"tid", "upn"} },
 		"huge leeway":  func(c *OIDCConfig) { c.Leeway = time.Hour },
 		"http jwks":    func(c *OIDCConfig) { c.JWKSURL = "http://keys.example/jwks" },
+		"group prefix": func(c *OIDCConfig) { c.IDPrefix = "group" },
+		"basic with groups": func(c *OIDCConfig) {
+			c.IDPrefix, c.GroupsClaim = "basic", "groups"
+		},
+		"padded groups claim": func(c *OIDCConfig) { c.GroupsClaim = " groups" },
 	} {
 		c := ok
 		c.IDClaims = append([]string(nil), ok.IDClaims...)

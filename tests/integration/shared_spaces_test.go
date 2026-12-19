@@ -9,8 +9,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // A shared space, end to end (make test-connections): alice declares crm
@@ -153,4 +157,112 @@ func TestSharedSpaceAccess(t *testing.T) {
 	}
 	after := code("GET", base+"/runs", "bob", nil)
 	expectRefused(t, "shared-revoked", "a revoked member lists the space's runs", fmt.Sprintf("HTTP %d", after), after == http.StatusNotFound)
+}
+
+// withGroups rewrites the stack's users.yaml with these groups per user and
+// restarts nbsandboxd (it reads the file at start); the file goes back, and
+// nbsandboxd restarts again, when the test ends. setGroups changes them
+// again during the test.
+func withGroups(t *testing.T, groups map[string][]string) (setGroups func(map[string][]string)) {
+	t.Helper()
+	needCompose(t)
+	if clustered {
+		t.Skip("restarts the single nbsandboxd")
+	}
+	dir := os.Getenv("NBSANDBOX_DATA_DIR")
+	if dir == "" {
+		t.Skip("NBSANDBOX_DATA_DIR names the stack's users.yaml (make sets it)")
+	}
+	path := filepath.Join(dir, "users.yaml")
+	orig, err := os.ReadFile(path) //nolint:gosec // the test stack's file
+	if err != nil {
+		t.Skipf("the stack's users.yaml: %v", err)
+	}
+	write := func(b []byte) {
+		t.Helper()
+		if err := os.WriteFile(path, b, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		compose(t, "restart", "nbsandboxd")
+		if err := waitReady(2 * time.Minute); err != nil {
+			t.Fatal(err)
+		}
+	}
+	set := func(g map[string][]string) {
+		t.Helper()
+		b := string(orig)
+		for user, gs := range g {
+			line := "- username: " + user + "\n"
+			if !strings.Contains(b, line) {
+				t.Fatalf("users.yaml has no %s", user)
+			}
+			b = strings.Replace(b, line, line+"    groups: ["+strings.Join(gs, ", ")+"]\n", 1)
+		}
+		write([]byte(b))
+	}
+	set(groups)
+	t.Cleanup(func() { write(orig) })
+	return set
+}
+
+// Groups in shared spaces (docs/use/sharing.md#groups), with users.yaml's
+// groups: a grant to a group gives its members the role; revoking it, or a
+// member leaving the group, takes it away.
+func TestSharedSpaceGroups(t *testing.T) {
+	setGroups := withGroups(t, map[string][]string{"bob": {"analysts"}})
+	sp := space(t, "alice")
+	upload(t, "alice", sp, "", map[string]string{"nb.ipynb": codeNotebook("1")})
+	base := "/v1/spaces/" + sp
+	group := base + "/members/" + url.PathEscape("group:basic:analysts")
+
+	if c := call(t, "GET", base, "bob", nil, nil).Code; c != http.StatusNotFound {
+		t.Fatalf("before the grant: %d", c)
+	}
+	if r := jsonCall(t, "PUT", group, "alice", map[string]string{"role": "write"}, nil); r.Code != http.StatusOK {
+		t.Fatalf("grant the group: %d %s", r.Code, r.Body)
+	}
+	var got struct{ Role string }
+	call(t, "GET", base, "bob", nil, nil).json(t, &got)
+	var list struct{ Items []struct{ ID, Role string } }
+	call(t, "GET", "/v1/spaces", "bob", nil, nil).json(t, &list)
+	listed := false
+	for _, it := range list.Items {
+		listed = listed || (it.ID == sp && it.Role == "write")
+	}
+	run := startRun(t, "bob", sp, "nb.ipynb", map[string]any{})
+	done := waitRun(t, "bob", sp, run.ID, 2*time.Minute)
+	ok := got.Role == "write" && listed && done.Status == "succeeded" && done.Owner == "bob"
+	finding(t, "shared-group-grant", "alice grants the group analysts write; bob, in it, reads the space and runs a notebook",
+		"bob has write through the group; the run is his", fmt.Sprintf("role %q, listed %v, run %s by %s", got.Role, listed, done.Status, done.Owner), ok)
+	if !ok {
+		t.Fatalf("bob through the group: role %q listed %v run %+v", got.Role, listed, done)
+	}
+	var members struct {
+		Items []struct{ Principal, Role string }
+	}
+	call(t, "GET", base+"/members", "bob", nil, nil).json(t, &members)
+	if len(members.Items) != 2 || members.Items[1].Principal != "group:basic:analysts" {
+		t.Fatalf("members: %+v", members.Items)
+	}
+	if r := jsonCall(t, "POST", base+"/transfer", "alice", map[string]string{"to": "group:basic:analysts"}, nil); r.Code != http.StatusBadRequest {
+		t.Fatalf("hand over to a group: %d %s", r.Code, r.Body)
+	}
+
+	// Revoked: gone for bob again.
+	if c := call(t, "DELETE", group, "alice", nil, nil).Code; c != http.StatusNoContent {
+		t.Fatalf("revoke: %d", c)
+	}
+	after := call(t, "GET", base+"/runs", "bob", nil, nil).Code
+	expectRefused(t, "shared-group-revoked", "a member through a revoked group lists the space's runs", fmt.Sprintf("HTTP %d", after), after == http.StatusNotFound)
+
+	// bob leaves the group (users.yaml, read at nbsandboxd's restart).
+	if r := jsonCall(t, "PUT", group, "alice", map[string]string{"role": "read"}, nil); r.Code != http.StatusOK {
+		t.Fatalf("grant again: %d", r.Code)
+	}
+	if c := call(t, "GET", base, "bob", nil, nil).Code; c != http.StatusOK {
+		t.Fatalf("granted again: %d", c)
+	}
+	setGroups(map[string][]string{"bob": {"other"}})
+	left := call(t, "GET", base, "bob", nil, nil).Code
+	expectRefused(t, "shared-group-left", "a caller who left the group reads the space", fmt.Sprintf("HTTP %d", left), left == http.StatusNotFound)
 }

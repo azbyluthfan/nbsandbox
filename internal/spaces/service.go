@@ -23,6 +23,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/azbyluthfan/nbsandbox/internal/auth"
 	"github.com/azbyluthfan/nbsandbox/internal/blob"
 	"github.com/azbyluthfan/nbsandbox/internal/store"
 )
@@ -85,6 +86,13 @@ type Config struct {
 	// (spaces.max_expiry; default 8760h) and the shortest (default 1h; less
 	// only in tests).
 	DefaultExpiry, MaxExpiry, MinExpiry time.Duration
+	// Groups finds a caller's groups for their role in a space (nil: only
+	// a request's own groups count).
+	Groups *auth.Groups
+	// GroupProviders are the providers a group principal may name:
+	// "basic" with users.yaml, and the identity provider's id_prefix with
+	// its groups_claim. Empty: any well-formed group is accepted.
+	GroupProviders []string
 }
 
 // OwnerLimits are one owner's limits; zero fields keep the defaults.
@@ -316,7 +324,7 @@ func (s *Service) CreateWith(ctx context.Context, owner string, req CreateReques
 	var members []store.Member
 	seen := map[string]bool{}
 	for _, g := range req.Members {
-		if err := validPrincipal(g.Principal); err != nil {
+		if err := s.validPrincipal(g.Principal); err != nil {
 			return Space{}, false, err
 		}
 		if !ValidRole(g.Role) {
@@ -416,7 +424,11 @@ func (s *Service) access(ctx context.Context, caller, id string, need Role) (sto
 	if !ValidID(id) {
 		return store.Space{}, ErrNotFound // the API rejects malformed IDs with 400 before this
 	}
-	sp, err := s.db.SpaceAccess(ctx, caller, id)
+	groups, err := s.cfg.Groups.Of(ctx, caller)
+	if err != nil {
+		return store.Space{}, err
+	}
+	sp, err := s.db.SpaceAccess(ctx, caller, groups, id)
 	if errors.Is(err, store.ErrNotFound) {
 		return store.Space{}, ErrNotFound
 	}
@@ -436,6 +448,22 @@ func (s *Service) Allowed(ctx context.Context, caller, id string, need Role) err
 	return err
 }
 
+// Groups is the service's finder of callers' groups (nil: only a
+// request's own count).
+func (s *Service) Groups() *auth.Groups {
+	if s == nil {
+		return nil
+	}
+	return s.cfg.Groups
+}
+
+// GroupsLapsed reports whether caller's role in a space may have lapsed
+// because their groups were last seen longer ago than auth.groups_max_age
+// (a check without a request), and when they were seen.
+func (s *Service) GroupsLapsed(ctx context.Context, caller string) (time.Time, bool) {
+	return s.cfg.Groups.Lapsed(ctx, caller)
+}
+
 // RoleIn returns caller's role in the space; ErrNotFound if none.
 func (s *Service) RoleIn(ctx context.Context, caller, id string) (Role, error) {
 	sp, err := s.access(ctx, caller, id, RoleRead)
@@ -453,7 +481,11 @@ func (s *Service) List(ctx context.Context, owner string, role Role, cursor stri
 	if role != "" && !ValidRole(role) {
 		return nil, "", invalid("role must be read, write or owner")
 	}
-	page, err := s.db.ListSpaces(ctx, owner, string(role), cursor, limit)
+	groups, err := s.cfg.Groups.Of(ctx, owner)
+	if err != nil {
+		return nil, "", err
+	}
+	page, err := s.db.ListSpaces(ctx, owner, groups, string(role), cursor, limit)
 	if errors.Is(err, store.ErrBadCursor) {
 		return nil, "", invalid("invalid cursor")
 	}

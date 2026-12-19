@@ -26,6 +26,7 @@ import (
 //	users:
 //	  - username: alice
 //	    password_hash: $2a$10$...   # from `nbsandboxd hash-password`
+//	    groups: [analysts]          # optional: group:basic:analysts
 type usersFile struct {
 	Users []struct {
 		Username     string `yaml:"username"`
@@ -33,6 +34,9 @@ type usersFile struct {
 		// Admin gives the user the nbsandbox.admin scope (managing every
 		// owner's spaces). Off unless set.
 		Admin bool `yaml:"admin"`
+		// Groups are the user's groups, granted roles in spaces as
+		// group:basic:<name>.
+		Groups []string `yaml:"groups"`
 	} `yaml:"users"`
 }
 
@@ -42,6 +46,7 @@ var usernameRE = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,63}$`)
 type Users struct {
 	hashes map[string][]byte
 	admins map[string]bool
+	groups map[string][]string // group principals, sorted
 	cache  *verifiedCache
 }
 
@@ -129,7 +134,7 @@ func ParseUsers(b []byte) (*Users, error) {
 	if err := dec.Decode(&f); err != nil {
 		return nil, fmt.Errorf("users file: %w", err)
 	}
-	u := &Users{hashes: make(map[string][]byte, len(f.Users)), admins: map[string]bool{}, cache: newVerifiedCache()}
+	u := &Users{hashes: make(map[string][]byte, len(f.Users)), admins: map[string]bool{}, groups: map[string][]string{}, cache: newVerifiedCache()}
 	var errs []error
 	for i, e := range f.Users {
 		switch {
@@ -144,6 +149,16 @@ func ParseUsers(b []byte) (*Users, error) {
 			}
 			u.hashes[e.Username] = []byte(e.PasswordHash)
 			u.admins[e.Username] = e.Admin
+			gs := make([]string, 0, len(e.Groups))
+			for _, g := range e.Groups {
+				if !basicGroupRE.MatchString(g) {
+					errs = append(errs, fmt.Errorf("users[%d] (%s): invalid group %q (1 to 64 letters, digits, '.', '_' or '-')", i, e.Username, g))
+					continue
+				}
+				gs = append(gs, GroupPrincipal(BasicGroups, g))
+			}
+			slices.Sort(gs)
+			u.groups[e.Username] = slices.Compact(gs)
 		}
 	}
 	if len(f.Users) == 0 {
@@ -197,6 +212,19 @@ func (u *Users) Verify(username, password string) bool {
 
 // Count returns the number of configured users.
 func (u *Users) Count() int { return len(u.hashes) }
+
+// Principal is username's caller: every scope (admin too, when marked),
+// with their groups.
+func (u *Users) Principal(username string) Principal {
+	p := BasicPrincipal(username)
+	if u == nil {
+		return p
+	}
+	if u.admins[username] {
+		p = BasicAdmin(username)
+	}
+	return p.WithGroups(u.groups[username]...)
+}
 
 // Admin reports whether username is an administrator.
 func (u *Users) Admin(username string) bool { return u != nil && u.admins[username] }

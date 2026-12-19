@@ -106,6 +106,25 @@ type Auth struct {
 	// connection's peer is the client, and behind a proxy the per-address
 	// login limit sees only the proxy.
 	TrustedProxies []string `yaml:"trusted_proxies"`
+	// GroupsMaxAge: a caller's groups (auth.oidc.groups_claim, users.yaml)
+	// are recorded as last seen on an authenticated request. Checks made
+	// without a request (a schedule's fire, a run's write) use them while
+	// they are at most this old (default 24h); older, roles through groups
+	// lapse for such checks until the caller sends a request again.
+	GroupsMaxAge time.Duration `yaml:"groups_max_age"`
+}
+
+// GroupProviders are the providers group principals may name: basic with
+// users.yaml, the identity provider's id_prefix with its groups_claim.
+func (s Settings) GroupProviders() []string {
+	var out []string
+	if s.NeedsUsers() {
+		out = append(out, auth.BasicGroups)
+	}
+	if o := s.Auth.OIDC; o != nil && o.GroupsClaim != "" {
+		out = append(out, o.IDPrefix)
+	}
+	return out
 }
 
 // LoginLimit: each username and each client address may fail to sign in
@@ -675,7 +694,7 @@ func Default() Settings {
 			Session: UISession{Idle: time.Hour, Max: 12 * time.Hour},
 			OIDC: UIOIDC{Scopes: []string{"openid", "profile", auth.ScopeRead, auth.ScopeSpacesWrite, auth.ScopeFilesWrite,
 				auth.ScopeRuns, auth.ScopeSessions, auth.ScopeFunctionsInvoke, auth.ScopeFunctionsPublish, auth.ScopeConnections}}},
-		Auth: Auth{LoginLimit: LoginLimit{Failures: new5(), Refill: time.Minute}, TrustedProxies: []string{}},
+		Auth: Auth{LoginLimit: LoginLimit{Failures: new5(), Refill: time.Minute}, TrustedProxies: []string{}, GroupsMaxAge: auth.DefaultGroupsMaxAge},
 	}
 }
 
@@ -718,8 +737,9 @@ func Load(path string, getenv func(string) string) (Settings, error) {
 // Authentication overrides: NBSANDBOX_AUTH_BASIC (true/false),
 // NBSANDBOX_TRUSTED_PROXIES (comma separated), NBSANDBOX_LOGIN_LIMIT_FAILURES,
 // and NBSANDBOX_OIDC_ISSUER, _AUDIENCE, _JWKS_URL, _ID_PREFIX, _ID_CLAIMS
-// (comma separated), _INTROSPECTION_CLIENT_ID, _INTROSPECTION_CLIENT_SECRET,
-// _INTROSPECTION_CACHE. Setting the issuer turns OIDC on.
+// (comma separated), _GROUPS_CLAIM, _INTROSPECTION_CLIENT_ID,
+// _INTROSPECTION_CLIENT_SECRET, _INTROSPECTION_CACHE, and
+// NBSANDBOX_AUTH_GROUPS_MAX_AGE. Setting the issuer turns OIDC on.
 func applyAuthEnv(s *Settings, getenv func(string) string) error {
 	if v := getenv("NBSANDBOX_AUTH_BASIC"); v != "" {
 		b, err := strconv.ParseBool(v)
@@ -740,6 +760,13 @@ func applyAuthEnv(s *Settings, getenv func(string) string) error {
 			return fmt.Errorf("NBSANDBOX_LOGIN_LIMIT_FAILURES: %w", err)
 		}
 		s.Auth.LoginLimit.Failures = &n
+	}
+	if v := getenv("NBSANDBOX_AUTH_GROUPS_MAX_AGE"); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil {
+			return fmt.Errorf("NBSANDBOX_AUTH_GROUPS_MAX_AGE: %w", err)
+		}
+		s.Auth.GroupsMaxAge = d
 	}
 	o := s.Auth.OIDC
 	if o == nil {
@@ -767,6 +794,7 @@ func applyAuthEnv(s *Settings, getenv func(string) string) error {
 	for name, p := range map[string]*string{
 		"NBSANDBOX_OIDC_ISSUER": &o.Issuer, "NBSANDBOX_OIDC_AUDIENCE": &o.Audience,
 		"NBSANDBOX_OIDC_JWKS_URL": &o.JWKSURL, "NBSANDBOX_OIDC_ID_PREFIX": &o.IDPrefix,
+		"NBSANDBOX_OIDC_GROUPS_CLAIM": &o.GroupsClaim,
 	} {
 		if v := getenv(name); v != "" {
 			*p = v
@@ -1017,6 +1045,9 @@ func (s Settings) Validate() error {
 	}
 	if !s.Auth.BasicEnabled() && s.Auth.OIDC == nil {
 		add("auth: basic auth is off and no OIDC provider is set: nobody could sign in")
+	}
+	if s.Auth.GroupsMaxAge < time.Second || s.Auth.GroupsMaxAge > 30*24*time.Hour {
+		add("auth.groups_max_age: must be between 1s and 720h, got %s", s.Auth.GroupsMaxAge)
 	}
 	if s.Auth.OIDC != nil {
 		if err := s.Auth.OIDC.Validate(); err != nil {

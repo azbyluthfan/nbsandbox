@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net"
 
+	"github.com/azbyluthfan/nbsandbox/internal/auth"
 	"github.com/azbyluthfan/nbsandbox/internal/config"
 	"github.com/azbyluthfan/nbsandbox/internal/connections"
 	"github.com/azbyluthfan/nbsandbox/internal/isolation/kubernetes"
@@ -17,7 +18,7 @@ import (
 
 // newConnections builds the connections service with its secret provider
 // (nil when connections are turned off).
-func newConnections(cfg config.Settings, db *store.DB, logger *slog.Logger) (*connections.Service, error) {
+func newConnections(cfg config.Settings, db *store.DB, logger *slog.Logger, groups *auth.Groups) (*connections.Service, error) {
 	c := cfg.Connections
 	if !c.Enabled {
 		return nil, nil
@@ -73,7 +74,7 @@ func newConnections(cfg config.Settings, db *store.DB, logger *slog.Logger) (*co
 		MemoryBytes: int64(c.FetcherMemory), NanoCPUs: int64(c.FetcherCPUs * 1e9), SpillBytes: int64(c.FetcherSpill),
 		HTTPMemoryBytes: int64(c.FetcherHTTPMemory), HTTPNanoCPUs: int64(c.FetcherHTTPCPUs * 1e9),
 		ServiceAccount: c.Secrets.Vault.FetcherServiceAccount, FetcherRole: c.Secrets.Vault.FetcherRole}
-	svc := connections.New(connections.Deps{DB: db, Secrets: provider, Allowed: connections.NewAllowed(c.Allowed), Fetcher: fs,
+	svc := connections.New(connections.Deps{DB: db, Groups: groups, Secrets: provider, Allowed: connections.NewAllowed(c.Allowed), Fetcher: fs,
 		Writes: connections.WritesSettings{Enabled: c.Writes.Enabled, MaxBytes: int64(c.Writes.MaxBytes)}, Log: logger})
 	defs := make([]connections.Defined, 0, len(c.Defined))
 	for _, d := range c.Defined {

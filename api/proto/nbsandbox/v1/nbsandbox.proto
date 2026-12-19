@@ -66,7 +66,9 @@ message Space {
 }
 
 message Member {
-  string principal = 1; // a caller ID
+  // A caller ID, or a group: group:<provider>:<name> (its members have the
+  // role; docs/use/sharing.md#groups).
+  string principal = 1;
   string role = 2;      // read, write or owner
   bool creator = 3;     // the space's creator (always an owner)
   string granted_by = 4;
@@ -90,7 +92,7 @@ message DeleteMemberRequest {
 message DeleteMemberResponse {}
 message TransferSpaceRequest {
   string space_id = 1;
-  string to = 2; // one of the space's owners
+  string to = 2; // one of the space's owners, by a grant of their own (not a group)
 }
 
 message Usage {
@@ -114,7 +116,7 @@ message CreateSpaceRequest {
   optional string expires_after = 4;
 }
 message Grant {
-  string principal = 1; // a caller ID
+  string principal = 1; // a caller ID, or a group: group:<provider>:<name>
   string role = 2;      // read, write or owner
 }
 message ListSpacesRequest {

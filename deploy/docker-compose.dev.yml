@@ -110,6 +110,8 @@ services:
       # 2 s ("" = the settings file's; the poll is a test-only knob).
       NBSANDBOX_SCHEDULES_MIN_INTERVAL: ${NBSANDBOX_SCHEDULES_MIN_INTERVAL:-}
       NBSANDBOX_SCHEDULES_POLL: ${NBSANDBOX_SCHEDULES_POLL:-}
+      # A short groups_max_age for make test-schedules ("" = the settings file's).
+      NBSANDBOX_AUTH_GROUPS_MAX_AGE: ${NBSANDBOX_AUTH_GROUPS_MAX_AGE:-}
       # Expiring spaces: make test-expiry allows expiries of seconds (a
       # test-only knob; "" = 1h).
       NBSANDBOX_SPACES_MIN_EXPIRY: ${NBSANDBOX_SPACES_MIN_EXPIRY:-}

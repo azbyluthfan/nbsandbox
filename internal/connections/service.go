@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/azbyluthfan/nbsandbox/internal/audit"
+	"github.com/azbyluthfan/nbsandbox/internal/auth"
 	"github.com/azbyluthfan/nbsandbox/internal/secrets"
 	"github.com/azbyluthfan/nbsandbox/internal/spaces"
 	"github.com/azbyluthfan/nbsandbox/internal/store"
@@ -67,6 +68,9 @@ type Deps struct {
 	Writes WritesSettings
 	Log    *slog.Logger
 	Now    func() time.Time // default time.Now
+	// Groups finds a caller's groups for their role in a space (nil: only
+	// a request's own groups count).
+	Groups *auth.Groups
 }
 
 // Service manages connections and what spaces bind.
@@ -444,7 +448,11 @@ type NamesView struct {
 // ownSpace checks the caller's role in the space: ErrNotFound without one,
 // a spaces.ForbiddenError if it is below need.
 func (s *Service) ownSpace(ctx context.Context, caller, spaceID string, need spaces.Role) error {
-	sp, err := s.d.DB.SpaceAccess(ctx, caller, spaceID)
+	groups, err := s.d.Groups.Of(ctx, caller)
+	if err != nil {
+		return err
+	}
+	sp, err := s.d.DB.SpaceAccess(ctx, caller, groups, spaceID)
 	if errors.Is(err, store.ErrNotFound) {
 		return ErrNotFound
 	}

@@ -79,6 +79,9 @@ type Deps struct {
 	Client   *http.Client // for the provider; default: 10 s timeout
 	// Audit records sign-ins and sign-outs (nil: not recorded).
 	Audit *audit.Recorder
+	// Groups records each signed-in caller's groups, for checks made
+	// without a request (nil: not recorded).
+	Groups *auth.Groups
 }
 
 // Service signs people in to the UI and finds the caller of each request.
@@ -246,6 +249,7 @@ func (s *Service) Require(onFail func(http.ResponseWriter, *http.Request, auth.F
 			onFail(w, r, auth.Failure{Status: http.StatusUnauthorized, Message: "sign in to the web UI"})
 			return
 		}
+		s.d.Groups.Seen(r.Context(), p)
 		next.ServeHTTP(w, r.WithContext(auth.WithPrincipal(r.Context(), p)))
 	})
 }

@@ -56,6 +56,11 @@ type OIDCConfig struct {
 	// Introspection, if set, also asks the provider whether each token is
 	// still active (RFC 7662), so revoked tokens stop working early.
 	Introspection *IntrospectionConfig `yaml:"introspection"`
+	// GroupsClaim names the claim listing the caller's groups (e.g.
+	// groups); empty: groups are off. Each value is the group principal
+	// "group:<id_prefix>:<value>", matched exactly as the provider sends it
+	// (Entra ID sends object IDs).
+	GroupsClaim string `yaml:"groups_claim"`
 }
 
 var idPrefixRE = regexp.MustCompile(`^[a-z][a-z0-9-]{0,19}$`)
@@ -75,8 +80,16 @@ func (c *OIDCConfig) Validate() error {
 			add("auth.oidc.jwks_url: %v", err)
 		}
 	}
-	if !idPrefixRE.MatchString(c.IDPrefix) {
+	switch {
+	case !idPrefixRE.MatchString(c.IDPrefix):
 		add("auth.oidc.id_prefix: must be 1-20 lowercase letters, digits or -, starting with a letter (e.g. entra), got %q", c.IDPrefix)
+	case c.IDPrefix == "group":
+		add("auth.oidc.id_prefix: group is reserved (group principals start with group:)")
+	case c.IDPrefix == BasicGroups && c.GroupsClaim != "":
+		add("auth.oidc.id_prefix: basic names users.yaml's groups; choose another prefix to use groups_claim")
+	}
+	if c.GroupsClaim != "" && (strings.TrimSpace(c.GroupsClaim) != c.GroupsClaim || len(c.GroupsClaim) > 100) {
+		add("auth.oidc.groups_claim: must be a claim's name (e.g. groups), got %q", c.GroupsClaim)
 	}
 	if len(c.IDClaims) == 0 {
 		add("auth.oidc.id_claims: must list at least one claim (e.g. [sub], or [tid, oid] for Entra ID)")
@@ -200,7 +213,11 @@ func (v *Verifier) Verify(ctx context.Context, raw string) (Principal, error) {
 			return bad("%v", err)
 		}
 	}
-	return newTokenPrincipal(id, firstString(c, "azp", "appid", "client_id"), firstString(c, "name", "preferred_username"), scopesOf(c)), nil
+	p := newTokenPrincipal(id, firstString(c, "azp", "appid", "client_id"), firstString(c, "name", "preferred_username"), scopesOf(c))
+	if v.cfg.GroupsClaim != "" {
+		p = p.WithGroups(tokenGroups(v.cfg.IDPrefix, c[v.cfg.GroupsClaim])...)
+	}
+	return p, nil
 }
 
 // IDToken checks an OpenID Connect ID token issued to clientID (the web

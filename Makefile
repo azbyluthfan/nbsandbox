@@ -538,7 +538,7 @@ test-integration: dev-data ## Integration tests against the dev stack (Docker ne
 # a 2 s poll, so a fire comes within seconds of its minute; a run time limit
 # over the slow run's 100 s. Slow (each test waits for minute boundaries):
 # about 15 minutes. The stack goes back to its defaults afterwards.
-SCHEDULES_ENV := NBSANDBOX_SCHEDULES_MIN_INTERVAL=1m NBSANDBOX_SCHEDULES_POLL=2s NBSANDBOX_SHUTDOWN_GRACE=5s NBSANDBOX_RUN_TIMEOUT=150s
+SCHEDULES_ENV := NBSANDBOX_SCHEDULES_MIN_INTERVAL=1m NBSANDBOX_SCHEDULES_POLL=2s NBSANDBOX_SHUTDOWN_GRACE=5s NBSANDBOX_RUN_TIMEOUT=150s NBSANDBOX_AUTH_GROUPS_MAX_AGE=30s
 
 .PHONY: test-schedules test-cluster-schedules
 test-schedules: dev-data ## Scheduled runs end to end against the dev stack (about 15 minutes; restarts the stack)

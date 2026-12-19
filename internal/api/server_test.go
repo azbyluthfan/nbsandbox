@@ -77,6 +77,9 @@ func newEnvFull(t *testing.T, idp *authtest.IDP, pkgs func(db *store.DB, dataDir
 	for _, u := range []string{"alice", "bob", "root"} {
 		h, _ := bcrypt.GenerateFromPassword([]byte(u+"-password"), bcrypt.MinCost)
 		fmt.Fprintf(&users, "  - username: %s\n    password_hash: %q\n    admin: %t\n", u, h, u == "root")
+		if u == "bob" {
+			users.WriteString("    groups: [analysts]\n") // TestSpaceGroups
+		}
 	}
 	us, err := auth.ParseUsers([]byte(users.String()))
 	if err != nil {

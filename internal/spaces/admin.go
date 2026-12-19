@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/azbyluthfan/nbsandbox/internal/auth"
 	"github.com/azbyluthfan/nbsandbox/internal/store"
 )
 
@@ -49,6 +50,9 @@ func (s *Service) AdminGet(ctx context.Context, id string) (Space, error) {
 func (s *Service) AdminSetOwner(ctx context.Context, id, newOwner string) (Space, error) {
 	if newOwner == "" || len(newOwner) > 512 {
 		return Space{}, invalid("owner must be a caller ID (1 to 512 characters)")
+	}
+	if auth.IsGroup(newOwner) {
+		return Space{}, invalid("owner must be a caller ID, not a group: a space's creator is always one caller")
 	}
 	if _, err := s.ownerOf(ctx, id); err != nil {
 		return Space{}, err

@@ -162,6 +162,9 @@ data:
       {{- with .Values.auth.trustedProxies }}
       trusted_proxies: {{ toJson . }}
       {{- end }}
+      {{- with .Values.auth.groupsMaxAge }}
+      groups_max_age: {{ . | quote }}
+      {{- end }}
       {{- if .Values.auth.oidc.issuer }}
       oidc:
         issuer: {{ .Values.auth.oidc.issuer | quote }}
@@ -169,6 +172,9 @@ data:
         id_prefix: {{ .Values.auth.oidc.idPrefix | quote }}
         {{- with .Values.auth.oidc.idClaims }}
         id_claims: {{ toJson . }}
+        {{- end }}
+        {{- with .Values.auth.oidc.groupsClaim }}
+        groups_claim: {{ . | quote }}
         {{- end }}
         {{- with .Values.auth.oidc.introspection }}
         {{- if .clientId }}
