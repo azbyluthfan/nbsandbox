@@ -18,13 +18,14 @@ import (
 	pb "github.com/azbyluthfan/nbsandbox/gen/nbsandbox/v1"
 	"github.com/azbyluthfan/nbsandbox/internal/api"
 	"github.com/azbyluthfan/nbsandbox/internal/audit"
+	"github.com/azbyluthfan/nbsandbox/internal/images"
 	"github.com/azbyluthfan/nbsandbox/internal/runs"
 	"github.com/azbyluthfan/nbsandbox/internal/spaces"
 )
 
 func toSpace(sp spaces.Space, withUsage bool) *pb.Space {
 	out := &pb.Space{Id: sp.ID, Name: sp.Name, Owner: sp.Owner, Role: string(sp.Role),
-		CreatedAt: timestamppb.New(sp.CreatedAt), UpdatedAt: timestamppb.New(sp.UpdatedAt)}
+		CreatedAt: timestamppb.New(sp.CreatedAt), UpdatedAt: timestamppb.New(sp.UpdatedAt), Image: images.Name(sp.Image)}
 	if sp.ExpiresAfter > 0 {
 		out.ExpiresAfter, out.ExpiresAt = spaces.FormatExpiry(sp.ExpiresAfter), timestamppb.New(sp.ExpiresAt)
 	}
@@ -67,7 +68,8 @@ func (s *server) CreateSpace(ctx context.Context, req *connect.Request[pb.Create
 		return nil, s.toErr(err)
 	}
 	sp, replay, err := s.d.Spaces.CreateWith(ctx, owner(ctx), spaces.CreateRequest{
-		Name: req.Msg.Name, Members: grants, IdempotencyKey: req.Msg.IdempotencyKey, ExpiresAfter: expiry})
+		Name: req.Msg.Name, Members: grants, IdempotencyKey: req.Msg.IdempotencyKey, ExpiresAfter: expiry,
+		Image: req.Msg.Image})
 	if err != nil {
 		return nil, s.toErr(err)
 	}
@@ -111,14 +113,15 @@ func (s *server) UpdateSpace(ctx context.Context, req *connect.Request[pb.Update
 	if err != nil {
 		return nil, s.toErr(err)
 	}
-	if req.Msg.Name == nil && expiry == nil {
-		return nil, invalid("give name, expires_after or both")
+	if req.Msg.Name == nil && expiry == nil && req.Msg.Image == nil {
+		return nil, invalid("give name, expires_after, image or several")
 	}
-	sp, err := s.d.Spaces.Update(ctx, owner(ctx), req.Msg.SpaceId, spaces.UpdateRequest{Name: req.Msg.Name, ExpiresAfter: expiry})
+	sp, err := s.d.Spaces.Update(ctx, owner(ctx), req.Msg.SpaceId, spaces.UpdateRequest{Name: req.Msg.Name, ExpiresAfter: expiry,
+		Image: req.Msg.Image})
 	if err != nil {
 		return nil, s.toErr(err)
 	}
-	audit.SetDetail(ctx, api.UpdateDetail(req.Msg.Name, expiry))
+	audit.SetDetail(ctx, api.UpdateDetail(req.Msg.Name, expiry, req.Msg.Image))
 	return connect.NewResponse(toSpace(sp, true)), nil
 }
 

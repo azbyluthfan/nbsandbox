@@ -32,7 +32,7 @@ type backendSupervisor interface {
 
 // newBackend creates the configured backend and its supervisor. onChange
 // hears when runs can start or not.
-func newBackend(cfg config.Settings, workerID string, log *slog.Logger, metrics *obs.Metrics, onChange func(bool)) (
+func newBackend(cfg config.Settings, workerID string, catalogRefs []string, log *slog.Logger, metrics *obs.Metrics, onChange func(bool)) (
 	isolation.Backend, backendSupervisor, func(), error) {
 	if cfg.Backend == "kubernetes" {
 		client, restCfg, err := kubernetes.Connect(cfg.Kubernetes.Kubeconfig)
@@ -61,7 +61,7 @@ func newBackend(cfg config.Settings, workerID string, log *slog.Logger, metrics 
 		return nil, nil, nil, err
 	}
 	sup := docker.NewSupervisor(c, docker.SupervisorConfig{
-		Host: cfg.Docker.Host, Image: cfg.Docker.Image, Runtime: cfg.Docker.Runtime,
+		Host: cfg.Docker.Host, Image: cfg.Docker.Image, Runtime: cfg.Docker.Runtime, Images: catalogRefs,
 		SetUpGauge: metrics.DockerUp.Set, Logger: log, OnChange: onChange,
 	})
 	return docker.NewBackend(c, log), sup, func() { _ = c.Close() }, nil

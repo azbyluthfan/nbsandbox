@@ -19,7 +19,7 @@ import (
 // completion index for editors. It is named by its hash (the ETag), so a
 // browser keeps it until the image changes.
 func (a *API) getCompletions(w http.ResponseWriter, r *http.Request) {
-	info, err := a.d.Runtime()
+	info, err := a.d.Runtime(r.URL.Query().Get("image"))
 	if err != nil {
 		writeRunError(w, r, err)
 		return

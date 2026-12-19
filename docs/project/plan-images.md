@@ -2,7 +2,7 @@
 
 # Plan: bring your own image
 
-**Status (2026-12-19):** decided, not built.
+**Status (2026-12-19):** B1 built (settings, the catalog, runs and sessions on Docker); B2 and B3 not yet.
 
 ## Why
 

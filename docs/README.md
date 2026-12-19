@@ -26,6 +26,7 @@ For people who run notebooks, in the web editor or with scripts. Index: [use/](u
 - [Interactive sessions](use/sessions.md): a notebook's live kernel, in the editor or through the API: read-write or read-only files, limits, usage.
 - [Sharing a space](use/sharing.md): roles (read, write, owner), what sharing trusts, and each member reading data with their own connections.
 - [A space's own packages](use/packages.md): adding Python packages with a requirements.txt, how the package set is built, and the operator's settings.
+- [Choosing an image](use/images.md): the runner images a space can run in, setting a space's image, and what is refused.
 - [Behind an agent app](use/agent-apps.md): one space per conversation, with an expiry, deleted when the conversation ends; what keeps a space alive; sizing.
 
 ## Call it from code
@@ -88,6 +89,7 @@ Running a deployment day to day. Index: [operate/](operate/README.md).
 - [Backup and restore](operate/backup.md): what to back up, how, and a restore drilled end to end.
 - [Upgrading](operate/upgrade.md): an upgrade step by step, draining first, and a new runner image.
 - [Capacity and run sizes](operate/capacity.md): how big a host or worker must be, the run sizes users can choose, and the cleanup that deletes old runs and expired spaces.
+- [Images](operate/images.md): offering more runner images: the catalog, building an image FROM the runner, runtimes and trust, pulling, disk.
 - [Operating connections](operate/connections.md): the keys, the egress gateway, the fetcher image and HTTP APIs, in operation.
 - [Operating sessions](operate/sessions.md): what interactive sessions need from a deployment, and how they behave across restarts and drains.
 - [Operating schedules](operate/schedules.md): which processes fire them, exactly once across API nodes, restarts, settings, and acting without a token.

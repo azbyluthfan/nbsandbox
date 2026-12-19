@@ -108,6 +108,9 @@ paths:
         refused (`422`). With `expires_after`, nbsandbox deletes the space
         once it has gone unused that long (docs/use/spaces-and-files.md#expiry);
         without it, the space gets `spaces.default_expiry` (none by default).
+        `image` picks the runner image its runs and sessions use, by name
+        from the operator's catalog (docs/use/images.md); without it, `default`.
+        An image with a scope needs it (`403`); an unknown one is `400`.
       parameters:
         - { name: Idempotency-Key, in: header, required: false, schema: { type: string, maxLength: 255 } }
       requestBody:
@@ -130,6 +133,7 @@ paths:
                       principal: { type: string, maxLength: 300, description: "A caller ID, or a group: group:<provider>:<name>" }
                       role: { type: string, enum: [read, write, owner] }
                 expires_after: { $ref: "#/components/schemas/ExpiresAfter" }
+                image: { type: string, maxLength: 32, description: "A catalog image's name (docs/use/images.md); default: the runner image" }
       responses:
         "200": { description: "The space this Idempotency-Key created", content: { application/json: { schema: { $ref: "#/components/schemas/Space" } } } }
         "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Space" } } } }
@@ -179,11 +183,13 @@ paths:
     patch:
       security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.spaces.write] }]
       tags: [spaces]
-      summary: Rename, or change the expiry (owners)
+      summary: Rename, change the expiry or the image (owners)
       description: |
-        Give `name`, `expires_after` or both. A new expiry counts from now;
-        `null` or `0` removes it (refused while `spaces.default_expiry` is
-        set).
+        Give `name`, `expires_after`, `image` or several. A new expiry counts
+        from now; `null` or `0` removes it (refused while
+        `spaces.default_expiry` is set). A new image applies to runs and
+        sessions that start afterwards: open sessions keep theirs, and queued
+        runs take it when they start.
       requestBody:
         required: true
         content:
@@ -195,6 +201,7 @@ paths:
               properties:
                 name: { type: string, maxLength: 100 }
                 expires_after: { $ref: "#/components/schemas/ExpiresAfter" }
+                image: { type: string, maxLength: 32, description: "A catalog image's name (docs/use/images.md); default: the runner image" }
       responses:
         "200": { description: Changed, content: { application/json: { schema: { $ref: "#/components/schemas/Space" } } } }
         "400": { $ref: "#/components/responses/BadRequest" }
@@ -1504,8 +1511,14 @@ paths:
       security: [{ basicAuth: [] }, { bearerAuth: [nbsandbox.read] }]
       tags: [runs]
       summary: The runner image, its Python packages, and the limits every run gets
+      description: |
+        With `image`, a catalog image's; `503`
+        (image_unavailable) while the workers don't have it ready.
+      parameters:
+        - $ref: "#/components/parameters/Image"
       responses:
         "200": { description: Runtime, content: { application/json: { schema: { $ref: "#/components/schemas/RuntimeInfo" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -1541,6 +1554,9 @@ paths:
         Built when the image is built, so it matches the installed packages.
         Sent gzipped when the client accepts it. The ETag is the index's
         hash: send it in If-None-Match to get 304 until the image changes.
+        With `image`, a catalog image's.
+      parameters:
+        - $ref: "#/components/parameters/Image"
       responses:
         "200":
           description: The index
@@ -1557,6 +1573,7 @@ paths:
                     description: Module name → [[name, kind, signature, doc], ...]
                     additionalProperties: { type: array, items: { type: array, items: { type: string } } }
         "304": { description: Not modified (If-None-Match matched) }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -2173,6 +2190,12 @@ components:
         scp, scope or roles.
 
   parameters:
+    Image:
+      name: image
+      in: query
+      required: false
+      description: A catalog image's name (docs/use/images.md); absent or default, the runner image.
+      schema: { type: string, maxLength: 32 }
     SpaceID:
       name: id
       in: path
@@ -2267,7 +2290,7 @@ components:
     Forbidden: { description: "The access token lacks this endpoint's scope (code forbidden; WWW-Authenticate names the scope). Basic-auth users hold every scope except nbsandbox.admin, which users.yaml gives its admins", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
     NotFound: { description: "Missing, or in a space where you have no role", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
     Conflict: { description: "A run is active in the space, or the run is (not) finished", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-    DockerUnavailable: { description: Docker is unavailable; retry later (Retry-After), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    DockerUnavailable: { description: "Docker is unavailable, or the space's image isn't ready on the workers yet (image_unavailable); retry later (Retry-After)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
     TooLarge: { description: "A file, the space quota or the request is too large; nothing was stored", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
     SessionsUnavailable: { description: "No worker can hold the session now (the workers are drained, or none runs sessions): retry after Retry-After seconds (code sessions_unavailable)", headers: { Retry-After: { schema: { type: integer } } }, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
     SchedulesOff: { description: "Schedules are off on this nbsandbox (schedules.enabled: false): listing, pausing and deleting still work where the service runs", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
@@ -2541,7 +2564,7 @@ components:
           type: string
           enum: [bad_request, unauthorized, forbidden, not_found, conflict, payload_too_large, unprocessable,
                  invalid_parameters, invalid_contract, version_mismatch, version_required, docker_unavailable, too_many_requests,
-                 quota_exceeded, packages_failed, sessions_unavailable, internal]
+                 quota_exceeded, packages_failed, sessions_unavailable, image_unavailable, internal]
         message: { type: string }
         problems:
           type: array
@@ -2595,6 +2618,7 @@ components:
         role: { type: string, enum: [read, write, owner], description: "The caller's role in it (not in administrators' lists)" }
         expires_after: { type: [string, "null"], description: "How long it may go unused before nbsandbox deletes it (\"72h\"); null: never" }
         expires_at: { type: [string, "null"], format: date-time, description: "When it is deleted unless it is used before then; null: never" }
+        image: { type: string, description: "The runner image its runs and sessions use: a catalog name (default: the runner image)" }
     ExpiresAfter:
       description: |
         Delete the space once it has gone unused this long: a duration
@@ -3038,8 +3062,10 @@ components:
         limits: { type: object }
         image:
           type: object
+          description: The image the run ran in
           properties:
-            ref: { type: string }
+            name: { type: string, description: "Its catalog name (default: the runner image)" }
+            ref: { type: string, description: "Its reference: by digest for a catalog image" }
             id: { type: string }
         runtime: { type: string, description: "runc (the default), runsc (gVisor), or the Kubernetes RuntimeClass the run Pod used" }
         created_at: { type: string, format: date-time }
@@ -3052,6 +3078,7 @@ components:
         image:
           type: object
           properties:
+            name: { type: string, description: "Its catalog name (default: the runner image)" }
             ref: { type: string }
             id: { type: string }
             repo_digests: { type: array, items: { type: string } }

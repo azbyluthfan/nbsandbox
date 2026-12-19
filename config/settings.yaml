@@ -79,6 +79,17 @@ docker:
   runtime: ""                       # "" = runc; "runsc" = gVisor (never falls back to runc; docs/isolation/gvisor.md)
   image: nbsandbox-runner:dev
 
+# More runner images, each built FROM the runner image; a space picks one by
+# name (docs/operate/images.md). The runner image above is always "default".
+# images:
+#   allowed_registries: [ghcr.io/acme/]   # every ref must start with one of these
+#   catalog:
+#     documents:
+#       ref: ghcr.io/acme/nbsandbox-documents@sha256:<64 hex>   # pinned by digest, never a tag alone
+#       description: LibreOffice and WeasyPrint
+#       scope: ""                           # optional: a scope a caller needs to use it
+#       trusted: false                      # true: may run under runc (otherwise gVisor or a sandbox RuntimeClass)
+
 # With backend: kubernetes (docs/deploy/kubernetes.md; the Helm chart writes this part).
 # kubernetes:
 #   namespace: nbsandbox-runs       # where run Pods go: must exist, with a deny-all NetworkPolicy

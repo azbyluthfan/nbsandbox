@@ -323,6 +323,12 @@ func (c *clock) add(d time.Duration) { c.mu.Lock(); c.t = c.t.Add(d); c.mu.Unloc
 
 func newEnv(t *testing.T, mod func(*Config)) *env {
 	t.Helper()
+	return newEnvWith(t, mod, nil)
+}
+
+// newEnvWith is newEnv with a change to the manager's Deps too.
+func newEnvWith(t *testing.T, mod func(*Config), dmod func(*Deps)) *env {
+	t.Helper()
 	ctx := context.Background()
 	db, err := store.Open(ctx, storetest.URL(t))
 	if err != nil {
@@ -344,8 +350,12 @@ func newEnv(t *testing.T, mod func(*Config)) *env {
 	if mod != nil {
 		mod(&cfg)
 	}
-	e.m = New(cfg, Deps{DB: db, Spaces: e.spaces, Backend: e.backend, Now: e.clock.Now,
-		Draining: e.drain.Load, Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Workers: e.liveWorkers})
+	d := Deps{DB: db, Spaces: e.spaces, Backend: e.backend, Now: e.clock.Now,
+		Draining: e.drain.Load, Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Workers: e.liveWorkers}
+	if dmod != nil {
+		dmod(&d)
+	}
+	e.m = New(cfg, d)
 	if err := e.m.Start(ctx); err != nil {
 		t.Fatal(err)
 	}

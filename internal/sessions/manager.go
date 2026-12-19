@@ -27,6 +27,7 @@ import (
 	"time"
 
 	"github.com/azbyluthfan/nbsandbox/internal/connections"
+	"github.com/azbyluthfan/nbsandbox/internal/images"
 	"github.com/azbyluthfan/nbsandbox/internal/isolation"
 	"github.com/azbyluthfan/nbsandbox/internal/spaces"
 	"github.com/azbyluthfan/nbsandbox/internal/store"
@@ -108,6 +109,9 @@ type Deps struct {
 	// none), waiting while it is built. A note, if any, is shown in the
 	// session (why it has no packages).
 	Packages func(ctx context.Context, spaceID string) (dir, note string, err error)
+	// Images chooses a session's image: its space's (nil: the runner
+	// image, cfg.Image).
+	Images *images.Chooser
 	// Draining reports whether workers are drained: no session starts.
 	Draining func() bool
 	// Workers lists the live workers (with Shared): who else holds
@@ -266,6 +270,11 @@ func (m *Manager) OpenWith(ctx context.Context, owner, spaceID string, req OpenR
 	}
 	if m.d.Draining() {
 		return store.Session{}, false, ErrDraining
+	}
+	if m.d.Images != nil { // refused now rather than when a worker starts it
+		if _, err := m.d.Images.ForSpace(ctx, spaceID); err != nil {
+			return store.Session{}, false, err
+		}
 	}
 	var env string
 	var names map[string]string

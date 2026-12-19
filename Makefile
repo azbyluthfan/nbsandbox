@@ -149,11 +149,11 @@ docker-tidy: ## Clear Docker's whole build cache (images stay; the next builds a
 
 .PHONY: runner-image
 runner-image: ## Build the runner image with its manifest label, and the builder image for package sets (Docker needed)
-	docker build -q --target runner -t $(RUNNER_IMAGE)-unlabelled runner-image >/dev/null
+	docker build -q --target runner --build-arg VERSION=$(VERSION) -t $(RUNNER_IMAGE)-unlabelled runner-image >/dev/null
 	@mkdir -p bin
 	docker run --rm --network none --entrypoint python $(RUNNER_IMAGE)-unlabelled /opt/nbsandbox/export_manifest.py > bin/runner-manifest.json
 	@# Second build is fully cached; it only adds the manifest label.
-	docker build -q --target runner --label "io.nbsandbox.manifest=$$(cat bin/runner-manifest.json)" -t $(RUNNER_IMAGE) runner-image >/dev/null
+	docker build -q --target runner --build-arg VERSION=$(VERSION) --label "io.nbsandbox.manifest=$$(cat bin/runner-manifest.json)" -t $(RUNNER_IMAGE) runner-image >/dev/null
 	@echo "built $(RUNNER_IMAGE) ($$(wc -c < bin/runner-manifest.json) byte manifest)"
 	docker build -q --target builder -t $(BUILDER_IMAGE) runner-image >/dev/null
 	@echo "built $(BUILDER_IMAGE) (builds spaces' package sets)"
@@ -568,6 +568,23 @@ test-expiry: dev-data ## Expiring spaces end to end against the dev stack (about
 	-@$(CLUSTER) stop >/dev/null 2>&1
 	$(EXPIRY_ENV) NBSANDBOX_SESSIONS_PER_USER=0 $(COMPOSE) up -d --build --force-recreate nbsandboxd
 	$(EXPIRY_ENV) NBSANDBOX_TEST_EXPIRY=1 $(GO) test -tags integration -count=1 -timeout 10m -run '^TestSpaceExpiry$$' $(TESTFLAGS) ./tests/integration/; \
+		status=$$?; $(COMPOSE) up -d --force-recreate nbsandboxd; exit $$status
+
+TEST_IMAGE ?= nbsandbox-test-derived:dev
+
+.PHONY: test-image
+test-image: ## Build the derived test image FROM the runner image (tests/images/derived: humanize and jq; Docker needed)
+	docker build -q --build-arg RUNNER=$(RUNNER_IMAGE) --build-arg BUILDER=$(BUILDER_IMAGE) -t $(TEST_IMAGE) tests/images/derived >/dev/null
+	@echo "built $(TEST_IMAGE) ($$(docker image inspect $(TEST_IMAGE) --format '{{index .RepoDigests 0}}'))"
+
+.PHONY: test-images
+test-images: dev-data runner-image test-image ## Bring your own image end to end: the dev stack with the derived test image in its catalog (restarts the stack)
+	@$(STOP_KIND)
+	-@$(CLUSTER) stop >/dev/null 2>&1
+	@mkdir -p bin/test-images
+	scripts/images-settings.sh $(TEST_IMAGE) "$(NBSANDBOX_DOCKER_RUNTIME)" > bin/test-images/settings.yaml
+	NBSANDBOX_SETTINGS=$(CURDIR)/bin/test-images/settings.yaml NBSANDBOX_SESSIONS_PER_USER=0 $(COMPOSE) up -d --build --force-recreate nbsandboxd
+	NBSANDBOX_TEST_IMAGES=1 $(GO) test -tags integration -count=1 -timeout 15m -run '^TestImages' $(TESTFLAGS) ./tests/integration/; \
 		status=$$?; $(COMPOSE) up -d --force-recreate nbsandboxd; exit $$status
 
 .PHONY: test-connections

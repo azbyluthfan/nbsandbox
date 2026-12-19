@@ -20,6 +20,31 @@ const ManifestLabel = "io.nbsandbox.manifest"
 // SupportedStatusSchema is the runner status-file version nbsandboxd reads.
 const SupportedStatusSchema = 2
 
+// RunnerContract is the runner contract this nbsandboxd speaks: it accepts
+// images with this one and the one before (CheckContract).
+const RunnerContract = 1
+
+// CheckContract reports whether nbsandboxd can run the image: its contract
+// is this release's or the one before.
+func (m *Manifest) CheckContract() error {
+	if m.Contract == RunnerContract || (m.Contract == RunnerContract-1 && m.Contract >= 1) {
+		return nil
+	}
+	from := m.RunnerVersion
+	if from == "" {
+		from = "an older runner"
+	}
+	return fmt.Errorf("the image speaks runner contract %d (built from %s); this nbsandboxd needs %s: rebuild it FROM the runner image of this release",
+		m.Contract, from, contractRange())
+}
+
+func contractRange() string {
+	if RunnerContract > 1 {
+		return fmt.Sprintf("%d or %d", RunnerContract-1, RunnerContract)
+	}
+	return fmt.Sprint(RunnerContract)
+}
+
 // Manifest describes what the runner image provides (export_manifest.py).
 type Manifest struct {
 	SchemaVersion       int                 `json:"schema_version"`
@@ -28,6 +53,12 @@ type Manifest struct {
 	Distributions       map[string]string   `json:"distributions"` // normalised name -> version
 	ImportNames         map[string][]string `json:"import_names"`  // top-level module -> distributions
 	Stdlib              []string            `json:"stdlib"`
+	// Contract is the runner's interface to nbsandboxd the image speaks
+	// (raised only when it changes incompatibly), RunnerVersion the
+	// release the image was built from (docs/project/plan-images.md, I4).
+	// Both absent before 0.8.0.
+	Contract      int    `json:"contract,omitempty"`
+	RunnerVersion string `json:"runner_version,omitempty"`
 
 	stdlib map[string]bool
 	dists  map[string]bool

@@ -430,6 +430,15 @@ func (s *Service) ReadSpaceFileContext(ctx context.Context, spaceID, p string, m
 	return b, err == nil
 }
 
+// HasFile reports whether a space has a file (not a folder) at p.
+func (s *Service) HasFile(ctx context.Context, spaceID, p string) bool {
+	if ValidatePath(p) != nil {
+		return false
+	}
+	row, err := s.db.GetFile(ctx, spaceID, p)
+	return err == nil && row.Kind == "file"
+}
+
 // SpaceEntryExists reports whether a file or folder exists.
 func (s *Service) SpaceEntryExists(spaceID, p string) bool {
 	if ValidatePath(p) != nil {

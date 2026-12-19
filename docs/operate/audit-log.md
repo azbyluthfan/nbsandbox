@@ -23,4 +23,4 @@ Rows are kept for `audit.retention` (90 days by default) and removed by the hour
 
 ---
 
-Operating nbsandbox: [Monitoring](monitoring.md) · **The audit log** · [Backup and restore](backup.md) · [Upgrading](upgrade.md) · [Capacity and run sizes](capacity.md) · [Operating connections](connections.md) · [Operating sessions](sessions.md) · [Operating schedules](schedules.md) · [Runbooks](runbooks.md)
+Operating nbsandbox: [Monitoring](monitoring.md) · **The audit log** · [Backup and restore](backup.md) · [Upgrading](upgrade.md) · [Capacity and run sizes](capacity.md) · [Images](images.md) · [Operating connections](connections.md) · [Operating sessions](sessions.md) · [Operating schedules](schedules.md) · [Runbooks](runbooks.md)

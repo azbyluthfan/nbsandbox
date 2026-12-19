@@ -135,7 +135,7 @@ func newServer(t *testing.T) func(user string) clients {
 	sched := schedules.New(schedules.Config{Enabled: true}, schedules.Deps{DB: db, Spaces: svc, Runs: mgr, Audit: rec, Log: log})
 	h := Handler(Deps{Sessions: sess, Connections: conns, Schedules: sched, Auth: &auth.Authenticator{Users: us, Limiter: auth.NewLoginLimiter(3, time.Minute), LimitByAddress: true}, Spaces: svc, Runs: mgr, Logger: log, Shutdown: make(chan struct{}),
 		Audit: rec,
-		Runtime: func() (api.RuntimeInfo, error) {
+		Runtime: func(string) (api.RuntimeInfo, error) {
 			var ri api.RuntimeInfo
 			ri.Image.Ref, ri.PythonVersion, ri.Packages, ri.Runtime = "nbsandbox-runner:test", "3.13.18", map[string]string{"pandas": "3.1.1"}, "runc"
 			return ri, nil

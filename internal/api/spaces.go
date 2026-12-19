@@ -19,6 +19,7 @@ import (
 
 	"github.com/azbyluthfan/nbsandbox/internal/audit"
 	"github.com/azbyluthfan/nbsandbox/internal/auth"
+	"github.com/azbyluthfan/nbsandbox/internal/images"
 	"github.com/azbyluthfan/nbsandbox/internal/obs"
 	"github.com/azbyluthfan/nbsandbox/internal/spaces"
 )
@@ -41,6 +42,9 @@ type spaceJSON struct {
 	// deleted, ExpiresAt when that is now: both null when it never expires.
 	ExpiresAfter *string    `json:"expires_after"`
 	ExpiresAt    *time.Time `json:"expires_at"`
+	// Image is the runner image its runs and sessions use: a name from the
+	// catalog ("default": the runner image).
+	Image string `json:"image"`
 }
 
 type usageJSON struct {
@@ -51,7 +55,8 @@ type usageJSON struct {
 }
 
 func toSpaceJSON(sp spaces.Space, withUsage bool) spaceJSON {
-	out := spaceJSON{ID: sp.ID, Name: sp.Name, Owner: sp.Owner, Role: string(sp.Role), CreatedAt: sp.CreatedAt.UTC(), UpdatedAt: sp.UpdatedAt.UTC()}
+	out := spaceJSON{ID: sp.ID, Name: sp.Name, Owner: sp.Owner, Role: string(sp.Role), CreatedAt: sp.CreatedAt.UTC(), UpdatedAt: sp.UpdatedAt.UTC(),
+		Image: images.Name(sp.Image)}
 	if sp.ExpiresAfter > 0 {
 		after, at := spaces.FormatExpiry(sp.ExpiresAfter), sp.ExpiresAt.UTC()
 		out.ExpiresAfter, out.ExpiresAt = &after, &at
@@ -78,8 +83,23 @@ func writeDomainError(w http.ResponseWriter, r *http.Request, err error) {
 		le  *spaces.LimitError
 		ve  *spaces.VersionError
 		mbe *http.MaxBytesError
+		iu  *images.UnknownError
+		ir  *images.RetiredError
+		is  *images.ScopeError
+		irq *images.RequirementsError
+		ia  *images.UnavailableError
 	)
 	switch {
+	case errors.As(err, &ia):
+		w.Header().Set("Retry-After", strconv.Itoa(images.RetryAfter))
+		WriteError(w, http.StatusServiceUnavailable, CodeImageUnavailable, err.Error())
+	case errors.As(err, &is):
+		w.Header().Set("WWW-Authenticate", `Bearer error="insufficient_scope", scope="`+is.Scope+`"`)
+		WriteError(w, http.StatusForbidden, CodeForbidden, err.Error())
+	case errors.As(err, &ir):
+		WriteError(w, http.StatusConflict, CodeConflict, err.Error())
+	case errors.As(err, &iu), errors.As(err, &irq):
+		WriteError(w, http.StatusBadRequest, CodeBadRequest, err.Error())
 	case errors.Is(err, spaces.ErrNotFound):
 		WriteError(w, http.StatusNotFound, CodeNotFound, "not found")
 	case errors.As(err, &fe):
@@ -139,6 +159,7 @@ func (a *API) createSpace(w http.ResponseWriter, r *http.Request) {
 		Name         string          `json:"name"`
 		Members      []spaces.Grant  `json:"members"`
 		ExpiresAfter json.RawMessage `json:"expires_after"`
+		Image        string          `json:"image"`
 	}
 	if err := decodeJSON(r, &body, true); err != nil {
 		writeDomainError(w, r, err)
@@ -150,7 +171,8 @@ func (a *API) createSpace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sp, replay, err := a.d.Spaces.CreateWith(r.Context(), user(r), spaces.CreateRequest{
-		Name: body.Name, Members: body.Members, IdempotencyKey: r.Header.Get("Idempotency-Key"), ExpiresAfter: expiry})
+		Name: body.Name, Members: body.Members, IdempotencyKey: r.Header.Get("Idempotency-Key"), ExpiresAfter: expiry,
+		Image: body.Image})
 	if err != nil {
 		writeDomainError(w, r, err)
 		return
@@ -171,6 +193,9 @@ func CreateDetail(sp spaces.Space, members []spaces.Grant, replay bool) string {
 	d := "name " + sp.Name
 	if sp.ExpiresAfter > 0 {
 		d += "; expires after " + spaces.FormatExpiry(sp.ExpiresAfter) + " unused"
+	}
+	if sp.Image != "" {
+		d += "; image " + sp.Image
 	}
 	if len(members) > 0 {
 		gs := make([]string, 0, len(members))
@@ -228,6 +253,7 @@ func (a *API) patchSpace(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Name         *string         `json:"name"`
 		ExpiresAfter json.RawMessage `json:"expires_after"`
+		Image        *string         `json:"image"`
 	}
 	if err := decodeJSON(r, &body, false); err != nil {
 		writeDomainError(w, r, err)
@@ -238,16 +264,17 @@ func (a *API) patchSpace(w http.ResponseWriter, r *http.Request) {
 		writeDomainError(w, r, err)
 		return
 	}
-	if body.Name == nil && expiry == nil {
-		writeDomainError(w, r, &spaces.InvalidError{Msg: "give name, expires_after or both"})
+	if body.Name == nil && expiry == nil && body.Image == nil {
+		writeDomainError(w, r, &spaces.InvalidError{Msg: "give name, expires_after, image or several"})
 		return
 	}
-	sp, err := a.d.Spaces.Update(r.Context(), user(r), r.PathValue("id"), spaces.UpdateRequest{Name: body.Name, ExpiresAfter: expiry})
+	sp, err := a.d.Spaces.Update(r.Context(), user(r), r.PathValue("id"), spaces.UpdateRequest{Name: body.Name, ExpiresAfter: expiry,
+		Image: body.Image})
 	if err != nil {
 		writeDomainError(w, r, err)
 		return
 	}
-	audit.SetDetail(r.Context(), UpdateDetail(body.Name, expiry))
+	audit.SetDetail(r.Context(), UpdateDetail(body.Name, expiry, body.Image))
 	WriteJSON(w, http.StatusOK, toSpaceJSON(sp, true))
 }
 
@@ -280,8 +307,8 @@ func ExpiryParam(raw json.RawMessage, removeOnNull bool) (*time.Duration, error)
 }
 
 // UpdateDetail is a space change's audit detail: its new name, its new
-// expiry, or both.
-func UpdateDetail(name *string, expiry *time.Duration) string {
+// expiry, its new image.
+func UpdateDetail(name *string, expiry *time.Duration, image *string) string {
 	var ds []string
 	if name != nil {
 		ds = append(ds, "name "+*name)
@@ -292,6 +319,9 @@ func UpdateDetail(name *string, expiry *time.Duration) string {
 		ds = append(ds, "expiry removed")
 	default:
 		ds = append(ds, "expires after "+spaces.FormatExpiry(*expiry)+" unused")
+	}
+	if image != nil {
+		ds = append(ds, "image "+images.Name(*image))
 	}
 	return strings.Join(ds, "; ")
 }

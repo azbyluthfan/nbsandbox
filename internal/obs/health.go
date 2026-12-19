@@ -6,6 +6,7 @@ package obs
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"sort"
 	"sync"
@@ -29,6 +30,16 @@ func (c CheckFunc) Name() string { return c.CheckName }
 
 // Check implements Checker.
 func (c CheckFunc) Check(ctx context.Context) error { return c.Fn(ctx) }
+
+// Degraded marks a check's error as reported, not failing: /readyz shows
+// it under the check's name, and the process stays ready (a catalog image
+// that isn't ready yet: the other images keep working).
+func Degraded(err error) error { return &degraded{err} }
+
+type degraded struct{ err error }
+
+func (d *degraded) Error() string { return d.err.Error() }
+func (d *degraded) Unwrap() error { return d.err }
 
 // Health serves /healthz and /readyz.
 type Health struct {
@@ -64,13 +75,14 @@ func (h *Health) Ready(ctx context.Context) ReadyReport {
 			defer wg.Done()
 			cctx, cancel := context.WithTimeout(ctx, h.timeout)
 			defer cancel()
-			result := "ok"
+			result, ready := "ok", true
 			if err := c.Check(cctx); err != nil {
-				result = err.Error()
+				var d *degraded
+				result, ready = err.Error(), errors.As(err, &d)
 			}
 			mu.Lock()
 			rep.Checks[c.Name()] = result
-			if result != "ok" {
+			if !ready {
 				rep.Status = "not_ready"
 			}
 			mu.Unlock()

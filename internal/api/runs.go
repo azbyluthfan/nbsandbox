@@ -329,6 +329,8 @@ type RuntimeInfo struct {
 		Ref         string   `json:"ref"`
 		ID          string   `json:"id"`
 		RepoDigests []string `json:"repo_digests"`
+		// Name is the image's catalog name ("default": the runner image).
+		Name string `json:"name"`
 	} `json:"image"`
 	PythonVersion string            `json:"python_version"`
 	Packages      map[string]string `json:"packages"`
@@ -365,7 +367,7 @@ type RuntimeLimits struct {
 }
 
 func (a *API) getRuntime(w http.ResponseWriter, r *http.Request) {
-	info, err := a.d.Runtime()
+	info, err := a.d.Runtime(r.URL.Query().Get("image"))
 	if err != nil {
 		writeRunError(w, r, err)
 		return

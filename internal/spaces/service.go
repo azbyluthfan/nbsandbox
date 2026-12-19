@@ -93,6 +93,10 @@ type Config struct {
 	// "basic" with users.yaml, and the identity provider's id_prefix with
 	// its groups_claim. Empty: any well-formed group is accepted.
 	GroupProviders []string
+	// CheckImage checks a space's new image (a catalog name, "" default)
+	// for the caller in ctx and returns the name to store ("" default);
+	// nil: only "" and "default" are allowed.
+	CheckImage func(ctx context.Context, name string) (string, error)
 }
 
 // OwnerLimits are one owner's limits; zero fields keep the defaults.
@@ -207,6 +211,9 @@ type Space struct {
 	// deleted (0: never); ExpiresAt when that is now (zero: never).
 	ExpiresAfter time.Duration
 	ExpiresAt    time.Time
+	// Image is the runner image its runs and sessions use: a catalog name
+	// ("" the runner image, default).
+	Image string
 }
 
 // Role is what a caller may do in a space (docs/project/plan-shared-spaces.md).
@@ -295,6 +302,8 @@ type CreateRequest struct {
 	// ExpiresAfter: nil, the default (spaces.default_expiry); 0, no expiry
 	// (only while there is no default).
 	ExpiresAfter *time.Duration
+	// Image is a catalog name ("" or "default": the runner image).
+	Image string
 }
 
 // ErrIdempotencyMismatch: the Idempotency-Key was used with another request.
@@ -318,6 +327,10 @@ func (s *Service) CreateWith(ctx context.Context, owner string, req CreateReques
 		expiry = *req.ExpiresAfter
 	}
 	if err := s.validExpiry(expiry); err != nil {
+		return Space{}, false, err
+	}
+	image, err := s.checkImage(ctx, req.Image)
+	if err != nil {
 		return Space{}, false, err
 	}
 	now := s.now()
@@ -348,7 +361,7 @@ func (s *Service) CreateWith(ctx context.Context, owner string, req CreateReques
 		if window <= 0 {
 			window = 24 * time.Hour
 		}
-		idem = &store.Idempotency{Owner: owner, Key: req.IdempotencyKey, BodyHash: createHash(name, members, req.ExpiresAfter), Since: now.Add(-window)}
+		idem = &store.Idempotency{Owner: owner, Key: req.IdempotencyKey, BodyHash: createHash(name, members, req.ExpiresAfter, image), Since: now.Add(-window)}
 	}
 	id := NewID()
 	dir := s.Dir(id)
@@ -363,7 +376,7 @@ func (s *Service) CreateWith(ctx context.Context, owner string, req CreateReques
 	}
 	maxSpaces, quota := s.limitsFor(owner)
 	got, replay, err := s.db.CreateSpaceWith(ctx, store.Space{ID: id, Owner: owner, Name: name, CreatedAt: now, UpdatedAt: now,
-		ExpiresAfter: expiry}, maxSpaces, members, idem)
+		ExpiresAfter: expiry, Image: image}, maxSpaces, members, idem)
 	if err != nil || replay {
 		_ = os.RemoveAll(dir)
 	}
@@ -379,7 +392,7 @@ func (s *Service) CreateWith(ctx context.Context, owner string, req CreateReques
 		return sp, true, err
 	}
 	out := Space{ID: id, Name: name, Owner: owner, Role: RoleOwner, CreatedAt: now, UpdatedAt: now, Usage: Usage{QuotaBytes: quota},
-		ExpiresAfter: expiry}
+		ExpiresAfter: expiry, Image: image}
 	if expiry > 0 {
 		out.ExpiresAt = now.Add(expiry)
 	}
@@ -387,8 +400,9 @@ func (s *Service) CreateWith(ctx context.Context, owner string, req CreateReques
 }
 
 // createHash identifies a creation's body for its idempotency key: the name
-// and the roles, in a fixed order, and the expiry if one was asked for.
-func createHash(name string, members []store.Member, expiry *time.Duration) string {
+// and the roles, in a fixed order, the expiry if one was asked for, and the
+// image unless default.
+func createHash(name string, members []store.Member, expiry *time.Duration, image string) string {
 	ms := make([]string, 0, len(members))
 	for _, m := range members {
 		ms = append(ms, m.Principal+"\x00"+m.Role)
@@ -397,6 +411,9 @@ func createHash(name string, members []store.Member, expiry *time.Duration) stri
 	body := name + "\x01" + strings.Join(ms, "\x01")
 	if expiry != nil {
 		body += "\x02" + expiry.String()
+	}
+	if image != "" {
+		body += "\x03" + image
 	}
 	h := sha256.Sum256([]byte(body))
 	return hex.EncodeToString(h[:])
@@ -472,7 +489,18 @@ func (s *Service) RoleIn(ctx context.Context, caller, id string) (Role, error) {
 
 func fromStore(sp store.Space) Space {
 	return Space{ID: sp.ID, Name: sp.Name, Owner: sp.Owner, Role: Role(sp.Role), CreatedAt: sp.CreatedAt, UpdatedAt: sp.UpdatedAt,
-		ExpiresAfter: sp.ExpiresAfter, ExpiresAt: sp.ExpiresAt}
+		ExpiresAfter: sp.ExpiresAfter, ExpiresAt: sp.ExpiresAt, Image: sp.Image}
+}
+
+// checkImage checks a space's new image and returns the name to store.
+func (s *Service) checkImage(ctx context.Context, name string) (string, error) {
+	if s.cfg.CheckImage != nil {
+		return s.cfg.CheckImage(ctx, name)
+	}
+	if name != "" && name != "default" {
+		return "", invalid("image %q is not in this nbsandbox's catalog (only default)", name)
+	}
+	return "", nil
 }
 
 // List returns one page of the spaces caller has a role in (only role, if
@@ -511,12 +539,15 @@ type UpdateRequest struct {
 	// ExpiresAfter: the new expiry, counted from now; 0 removes it (only
 	// while spaces.default_expiry is off).
 	ExpiresAfter *time.Duration
+	// Image: the new image, a catalog name ("" or "default": the runner
+	// image). Runs and sessions that start afterwards use it.
+	Image *string
 }
 
-// Update changes a space's name, its expiry, or both (owners).
+// Update changes a space's name, its expiry, its image (owners).
 func (s *Service) Update(ctx context.Context, caller, id string, req UpdateRequest) (Space, error) {
-	if req.Name == nil && req.ExpiresAfter == nil {
-		return Space{}, invalid("nothing to change: give name, expires_after or both")
+	if req.Name == nil && req.ExpiresAfter == nil && req.Image == nil {
+		return Space{}, invalid("nothing to change: give name, expires_after or image")
 	}
 	var name string
 	if req.Name != nil {
@@ -534,12 +565,21 @@ func (s *Service) Update(ctx context.Context, caller, id string, req UpdateReque
 	if err != nil {
 		return Space{}, err
 	}
+	var image string
+	if req.Image != nil {
+		if image, err = s.checkImage(ctx, *req.Image); err != nil {
+			return Space{}, err
+		}
+	}
 	now := s.now()
 	if req.Name != nil {
 		err = s.db.RenameSpace(ctx, sp.Owner, id, name, now)
 	}
 	if err == nil && req.ExpiresAfter != nil {
 		err = s.db.SetSpaceExpiry(ctx, id, *req.ExpiresAfter, now)
+	}
+	if err == nil && req.Image != nil {
+		err = s.db.SetSpaceImage(ctx, id, image, now)
 	}
 	if errors.Is(err, store.ErrNotFound) {
 		return Space{}, ErrNotFound

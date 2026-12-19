@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/azbyluthfan/nbsandbox/internal/contract"
+	"github.com/azbyluthfan/nbsandbox/internal/images"
 	"github.com/azbyluthfan/nbsandbox/internal/isolation"
 	"github.com/azbyluthfan/nbsandbox/internal/logs"
 	"github.com/azbyluthfan/nbsandbox/internal/store"
@@ -326,13 +327,16 @@ func (e *executor) execute(runCtx context.Context, r store.Run) {
 		outputErr *OutputError
 		// where the time goes (Phases)
 		tl = Timeline{Created: r.CreatedAt, Claimed: started}
+		// the image it runs in (the space's, now: a queued run takes the
+		// space's image when it starts)
+		img *images.Chosen
 	)
 	defer func() {
 		if p := recover(); p != nil {
 			log.Error("run panicked", "panic", p)
 			runErr = fmt.Errorf("internal error: %v", p)
 		}
-		e.finish(ctx, r, started, tl, res, runErr, cause, outputErr, hub)
+		e.finish(ctx, r, started, tl, res, runErr, cause, outputErr, hub, img)
 		if shipped != nil {
 			<-shipped
 		}
@@ -377,12 +381,21 @@ func (e *executor) execute(runCtx context.Context, r store.Run) {
 		runErr = fmt.Errorf("%w: %w", isolation.ErrStart, err)
 		return
 	}
+	chosen, err := e.imageFor(ctx, r)
+	if err != nil {
+		runErr = fmt.Errorf("%w: %w", isolation.ErrStart, err)
+		return
+	}
+	img = &chosen
+	if !chosen.Default() {
+		hub.Line(fmt.Sprintf("[nbsandbox] image %s (%s)", chosen.Name, chosen.Ref))
+	}
 	stopEvents := e.tailRunEvents(ctx, r, hub)
 	tl.BackendStart = e.d.Now()
 	res, runErr = e.d.Backend.Run(tctx, isolation.RunSpec{
 		RunID: r.ID, SpaceID: r.SpaceID, Notebook: r.Notebook,
 		SpaceDir: spaceDir, SpaceReadOnly: !r.WritesSpace, RunDir: e.d.Spaces.RunPath(r.SpaceID, r.ID),
-		Image: e.cfg.Image, Runtime: e.cfg.Runtime, Limits: limits, MaxOutputBytes: e.cfg.MaxOutput,
+		Image: chosen.Ref, Runtime: e.cfg.Runtime, Limits: limits, MaxOutputBytes: e.cfg.MaxOutput,
 		OutputMode: r.OutputMode, DiskBytes: e.diskAllowance(ctx, r.SpaceID), PackagesDir: pkgDir,
 		Fetcher: fetcher,
 	}, hub)
@@ -397,7 +410,7 @@ func (e *executor) execute(runCtx context.Context, r store.Run) {
 // writes result.json, and then ends the live log. The log ends last, so a
 // viewer that receives "done" always finds the final status recorded.
 func (e *executor) finish(ctx context.Context, r store.Run, started time.Time, tl Timeline, res isolation.RunResult,
-	runErr, cause error, outputErr *OutputError, hub *logs.Hub) {
+	runErr, cause error, outputErr *OutputError, hub *logs.Hub, img *images.Chosen) {
 	log := e.logFor(r)
 	finishing := e.d.Now()
 	if errors.Is(runErr, isolation.ErrDockerLost) {
@@ -435,6 +448,9 @@ func (e *executor) finish(ctx context.Context, r store.Run, started time.Time, t
 	}
 	finished := e.d.Now()
 	result := e.buildResult(ctx, r, out, ws, res, &started, finished, truncated)
+	if img != nil {
+		result.Image = ResultImage{Name: img.Name, Ref: img.Ref, ID: img.ID}
+	}
 	result.Usage.PhasesSeconds = Phases(tl, res.Started, res.Finished, ws)
 	if r.OutputMode != contract.ModeStream {
 		result.Output = value // a stream's output (its items) is set by buildResult
@@ -711,4 +727,13 @@ func (e *executor) watchDisk(ctx context.Context, spaceID string, stop context.C
 			return
 		}
 	}
+}
+
+// imageFor is the image a run starts in: its space's, now (a queued run
+// takes the space's image when it starts).
+func (e *executor) imageFor(ctx context.Context, r store.Run) (images.Chosen, error) {
+	if e.d.Images == nil {
+		return images.Chosen{Name: images.Default, Ref: e.cfg.Image, ID: e.d.ImageID()}, nil
+	}
+	return e.d.Images.ForSpace(ctx, r.SpaceID)
 }

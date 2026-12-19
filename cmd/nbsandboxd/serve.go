@@ -33,6 +33,7 @@ import (
 	"github.com/azbyluthfan/nbsandbox/internal/deps"
 	"github.com/azbyluthfan/nbsandbox/internal/gateway"
 	"github.com/azbyluthfan/nbsandbox/internal/grpcapi"
+	"github.com/azbyluthfan/nbsandbox/internal/images"
 	"github.com/azbyluthfan/nbsandbox/internal/isolation"
 	"github.com/azbyluthfan/nbsandbox/internal/obs"
 	"github.com/azbyluthfan/nbsandbox/internal/packages"
@@ -84,6 +85,14 @@ func run(ctx context.Context, args []string, opt serveOptions) error {
 	logger.Info("nbsandboxd starting", "version", version, "listen", cfg.Listen, "data_dir", cfg.DataDir,
 		"docker_host", cfg.Docker.Host, "runtime", runtimeName(cfg.Docker.Runtime), "image", cfg.Docker.Image)
 
+	catalog := newCatalog(cfg)
+	for _, e := range catalog.List()[1:] {
+		logger.Info("catalog image", "name", e.Name, "ref", e.Ref, "scope", e.Scope, "trusted", e.Trusted)
+	}
+	for _, w := range cfg.ImageWarnings() {
+		logger.Warn(w)
+	}
+
 	// 2. Data directory and database.
 	if err := os.MkdirAll(cfg.DataDir, 0o700); err != nil {
 		return fmt.Errorf("data dir: %w", err)
@@ -116,6 +125,7 @@ func run(ctx context.Context, args []string, opt serveOptions) error {
 		MaxSpaces: cfg.Quotas.MaxSpaces, Owners: owners, IdempotencyWindow: cfg.Runs.IdempotencyWindow,
 		DefaultExpiry: cfg.Spaces.DefaultExpiry, MaxExpiry: cfg.Spaces.MaxExpiry, MinExpiry: cfg.Spaces.MinExpiry,
 		Groups: groups, GroupProviders: cfg.GroupProviders(),
+		CheckImage: catalog.CheckChoice,
 	}, db, blobs, logger)
 	if err != nil {
 		return err
@@ -178,7 +188,7 @@ func run(ctx context.Context, args []string, opt serveOptions) error {
 	if cfg.Executes() {
 		var closeBackend func()
 		var err error
-		backend, sup, closeBackend, err = newBackend(cfg, id, logger, metrics, upChanged)
+		backend, sup, closeBackend, err = newBackend(cfg, id, catalog.Refs(), logger, metrics, upChanged)
 		if err != nil {
 			return err
 		}
@@ -212,17 +222,45 @@ func run(ctx context.Context, args []string, opt serveOptions) error {
 		runDeps.Data = conns
 	}
 	comps := completions.NewPublisher(context.WithoutCancel(ctx), blobs, logger)
-	runtime := func() (api.RuntimeInfo, error) { //nolint:contextcheck // the index is stored under the publisher's own (process) context
-		return runtimeInfo(cfg, sup.Status(), comps)
+	pubs := newImagePublishers(context.WithoutCancel(ctx), blobs, comps, logger)
+	runtime := func(name string) (api.RuntimeInfo, error) { //nolint:contextcheck // the index is stored under the publisher's own (process) context
+		e, ok := catalog.Get(name)
+		if !ok {
+			return api.RuntimeInfo{}, &images.UnknownError{Name: name}
+		}
+		st := sup.Status()
+		base, err := runtimeInfo(cfg, st, comps)
+		if err != nil || e.Name == images.Default {
+			return base, err
+		}
+		s := st.StateOf(e.Ref)
+		w := workerImage{ID: s.Image.ID, RepoDigests: s.Image.RepoDigests, Manifest: s.Manifest, Completions: pubs.ref(st, e.Ref)}
+		if s.Err != nil {
+			w.Err = s.Err.Error()
+		}
+		return imageRuntime(base, e, w)
+	}
+	chooser := &images.Chooser{
+		Catalog:    catalog,
+		SpaceImage: db.SpaceImage,
+		HasRequirements: func(ctx context.Context, spaceID string) bool {
+			return spaceSvc.HasFile(ctx, spaceID, images.RequirementsFile)
+		},
 	}
 	if sup != nil {
 		runDeps.Manifest = func() *deps.Manifest { return sup.Status().Manifest }
 		runDeps.ImageID = func() string { return sup.Status().Image.ID }
+		chooser.State = func(ref string) isolation.ImageState { return sup.Status().StateOf(ref) }
+		if w, ok := sup.(isolation.ImageWanter); ok {
+			chooser.Want = w.Want
+		}
 	} else {
-		workers := &workerView{db: db, within: cfg.Runs.Lease}
+		workers := &workerView{db: db, within: cfg.Runs.Lease, catalog: catalog}
 		runDeps.Manifest, runDeps.Available, runtime = workers.Manifest, workers.Available, workers.Runtime
 		runDeps.ImageID = workers.ImageID
+		chooser.State = workers.ImageState
 	}
+	runDeps.Images = chooser
 	// Package sets: every node computes their keys; workers on Docker build
 	// them.
 	var builder isolation.PackageBuilder
@@ -267,7 +305,7 @@ func run(ctx context.Context, args []string, opt serveOptions) error {
 		WorkerID: id, NoExecute: !cfg.Executes(), Shared: cfg.Role != config.RoleAll,
 		CredentialsReplaceable: cfg.Backend == "kubernetes",
 	}, sessions.Deps{
-		DB: db, Spaces: spaceSvc, Backend: sessBackend, Log: logger, Data: sessionData(conns),
+		DB: db, Spaces: spaceSvc, Backend: sessBackend, Log: logger, Data: sessionData(conns), Images: chooser,
 		Packages: sessionPackages(pkgs, spaceSvc, runDeps.ImageID),
 		Draining: func() bool {
 			d, err := db.GetDrain(context.WithoutCancel(ctx))
@@ -318,13 +356,13 @@ func run(ctx context.Context, args []string, opt serveOptions) error {
 		go sup.Run(supCtx)
 		checks = append(checks,
 			obs.CheckFunc{CheckName: "docker", Fn: sup.DockerCheck},
-			obs.CheckFunc{CheckName: "runner_image", Fn: sup.ImageCheck},
+			obs.CheckFunc{CheckName: "runner_image", Fn: runnerImageCheck(sup)},
 			obs.CheckFunc{CheckName: "runtime", Fn: sup.RuntimeCheck})
 		if cfg.Executes() { // a single process too: the compute view lists it
 			published = make(chan struct{})
 			go func() {
 				defer close(published)
-				publishWorker(supCtx, db, id, sessionAddr(cfg, sess, id), cfg, sup, comps, usage, dockerChanged, logger)
+				publishWorker(supCtx, db, id, sessionAddr(cfg, sess, id), cfg, sup, pubs, usage, dockerChanged, logger)
 			}()
 		}
 	}
@@ -486,7 +524,7 @@ func runtimeInfo(cfg config.Settings, st isolation.Status, comps *completions.Pu
 		return api.RuntimeInfo{}, runs.ErrDockerUnavailable
 	}
 	var info api.RuntimeInfo
-	info.Image.Ref, info.Image.ID, info.Image.RepoDigests = cfg.Docker.Image, st.Image.ID, st.Image.RepoDigests
+	info.Image.Name, info.Image.Ref, info.Image.ID, info.Image.RepoDigests = images.Default, cfg.Docker.Image, st.Image.ID, st.Image.RepoDigests
 	if info.Image.RepoDigests == nil {
 		info.Image.RepoDigests = []string{}
 	}
