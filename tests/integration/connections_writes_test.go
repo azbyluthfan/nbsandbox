@@ -168,6 +168,7 @@ type runWrite struct {
 	Key                          []string
 	Rows, Bytes                  int64
 	Inserted, Updated, Skipped   *int64
+	Created                      *bool
 }
 
 func runWrites(t *testing.T, user, sp, runID string) []runWrite {
@@ -644,4 +645,197 @@ func sourceCount(t *testing.T, typ, schema string, id int64) (count, sum string)
 func lastLine(s string) string {
 	lines := strings.Split(strings.TrimSpace(s), "\n")
 	return strings.TrimSpace(lines[len(lines)-1])
+}
+
+var creatorPGOnce, creatorMySQLOnce, creatorMSSQLOnce sync.Once
+
+// creatorGrants gives each database source a schema, reports, the writer may
+// create tables in (CREATE on that schema only, as docs/connect/writes.md
+// says; on MySQL, where a schema is a database, CREATE, SELECT and INSERT on
+// its tables).
+func creatorGrants(t *testing.T, typ string) {
+	t.Helper()
+	switch typ {
+	case "postgresql":
+		writerRole(t)
+		creatorPGOnce.Do(func() {
+			retry(t, "the PostgreSQL create schema", 60*time.Second, func() (string, error) {
+				return runDocker("exec", srcPG, "psql", "-U", "postgres", "-d", "crm", "-v", "ON_ERROR_STOP=1", "-c", `
+					CREATE SCHEMA IF NOT EXISTS reports;
+					GRANT USAGE, CREATE ON SCHEMA reports TO writer;`)
+			})
+		})
+	case "mysql":
+		writerMySQL(t)
+		creatorMySQLOnce.Do(func() {
+			retry(t, "the MySQL create schema", 60*time.Second, func() (string, error) {
+				return runDocker("exec", srcMySQL, "mysql", "-h127.0.0.1", "--protocol=TCP", "-uroot", "-powner-pw", "crm", "-e", `
+					CREATE DATABASE IF NOT EXISTS reports;
+					GRANT CREATE, SELECT, INSERT, UPDATE ON reports.* TO 'writer'@'%';`)
+			})
+		})
+	case "sqlserver":
+		writerMSSQL(t)
+		creatorMSSQLOnce.Do(func() {
+			retry(t, "the SQL Server create schema", 60*time.Second, func() (string, error) {
+				return runDocker("exec", srcMSSQL, "/opt/mssql-tools18/bin/sqlcmd", "-C", "-b", "-I", "-S", "localhost", "-U", "sa", "-P", mssqlSA, "-d", "crm", "-Q", `
+					IF SCHEMA_ID('reports') IS NULL EXEC('CREATE SCHEMA reports');
+					GRANT CREATE TABLE TO writer;
+					GRANT ALTER, SELECT, INSERT, UPDATE ON SCHEMA::reports TO writer;`)
+			})
+		})
+	}
+}
+
+// Creating tables (docs/connect/writes.md), on each database: a run creates
+// a table in a schema the connection lists in create_schemas, appends to it,
+// creates it again (nothing to do), keyed-appends and upserts into it, and
+// reads it back; a schema not listed, a read-only connection, a table there
+// already that differs, a type no database column takes and a key column
+// missing or with nulls are refused.
+func TestConnectionsWriteCreate(t *testing.T) {
+	needConnections(t)
+	for _, db := range []struct {
+		typ, other string // other: a schema the connection doesn't list
+		settings   map[string]any
+	}{
+		{"postgresql", "public", writerSettings()},
+		{"mysql", "crm", map[string]any{"host": srcMySQL, "database": "crm", "user": "writer"}},
+		{"sqlserver", "dbo", map[string]any{"host": srcMSSQL, "database": "crm", "user": "writer"}},
+	} {
+		t.Run(db.typ, func(t *testing.T) {
+			if db.typ == "sqlserver" && !withSQLServer {
+				t.Skip("NBSANDBOX_TEST_SQLSERVER=0: no SQL Server source")
+			}
+			creatorGrants(t, db.typ)
+			id := time.Now().UnixNano() % 1_000_000_000 * 10
+			table := fmt.Sprintf("reports.t%d", id)
+			conn := writableConnection(t, "alice", "maker", db.typ, db.settings, writerPass, map[string]any{
+				"create_schemas": []string{"reports"}, "upsert_tables": []string{table}})
+			r := jsonCall(t, "POST", "/v1/connections", "alice", map[string]any{"name": fmt.Sprintf("maker-ro-%d", id), "type": db.typ,
+				"settings": db.settings, "secret": map[string]any{"value": writerPass}}, nil)
+			if r.Code != http.StatusCreated {
+				t.Fatalf("a read-only connection: %d %s", r.Code, r.Body)
+			}
+			var ro struct{ ID string }
+			r.json(t, &ro)
+			t.Cleanup(func() { call(t, "DELETE", "/v1/connections/"+ro.ID, "alice", nil, nil) })
+			sp := space(t, "alice")
+			upload(t, "alice", sp, "", map[string]string{"create.ipynb": codeNotebook(fmt.Sprintf(`import nbsandbox, datetime, pandas as pd
+ID, T, OTHER = %d, %q, %q
+found = {}
+def attempt(name, f):
+    try:
+        found[name] = f()
+    except Exception as e:
+        found[name] = "refused: " + str(e)[:300]
+
+at = datetime.datetime(2026, 12, 19, 10, 30, tzinfo=datetime.timezone.utc)
+df = pd.DataFrame({"id": [ID, ID + 1], "name": ["a", "b"], "score": [1.5, 2.0], "ok": [True, False],
+                   "day": [datetime.date(2026, 12, 19)] * 2, "at": [at, at]})
+attempt("first", lambda: nbsandbox.create_table(df, "db", T, key=["id"]))
+attempt("append", lambda: nbsandbox.append(df, "db", T))
+attempt("again", lambda: nbsandbox.create_table(df, "db", T, key="id"))
+attempt("keyed", lambda: nbsandbox.append(df, "db", T, key="id"))
+attempt("upsert", lambda: nbsandbox.upsert(pd.DataFrame({"id": [ID + 1], "score": [4.0]}), "db", T, key="id"))
+def read_back():
+    back = nbsandbox.sql(f"SELECT count(*)::INT AS n, sum(score) AS s, min(name) AS name, bool_or(ok) AS ok, "
+                         f"min(day)::VARCHAR AS day, min(\"at\")::VARCHAR AS ts FROM db.{T}")
+    return [int(back.n.iloc[0]), float(back.s.iloc[0]), back.name.iloc[0], bool(back.ok.iloc[0]), back.day.iloc[0],
+            "10:30" in back.ts.iloc[0]]
+attempt("back", read_back)
+refusals = {
+    "not_create_schema": lambda: nbsandbox.create_table(df, "db", OTHER + ".made"),
+    "read_only": lambda: nbsandbox.create_table(df, "ro", T + "x"),
+    "differs": lambda: nbsandbox.create_table(df.assign(extra=1), "db", T, key="id"),
+    "unsupported_type": lambda: nbsandbox.create_table(pd.DataFrame({"id": [1], "tags": [["a"]]}), "db", T + "x"),
+    "key_missing": lambda: nbsandbox.create_table(df, "db", T + "x", key="nope"),
+    "key_nulls": lambda: nbsandbox.create_table(pd.DataFrame({"id": [1.0, None]}), "db", T + "x", key="id"),
+}
+found["refused"] = {}
+for name, f in refusals.items():
+    try:
+        f()
+        found["refused"][name] = "allowed"
+    except Exception as e:
+        found["refused"][name] = "refused: " + str(e)[:300]
+nbsandbox.output(found)`, id, table, db.other))})
+			bind(t, sp, "dev", map[string]map[string]string{"dev": {"db": conn, "ro": ro.ID}})
+			run := startRun(t, "alice", sp, "create.ipynb", nil)
+			res := runResult(t, "alice", sp, run.ID)
+			if res.Status != "succeeded" {
+				t.Fatalf("run: %+v %+v\n%s", res, res.Error, call(t, "GET", "/v1/spaces/"+sp+"/runs/"+run.ID+"/log", "alice", nil, nil).Body)
+			}
+			type created struct {
+				Created *bool
+				Target  string
+				Key     []string
+				Columns []struct{ Name, Type string }
+			}
+			type counts struct {
+				Rows                       int64
+				Inserted, Updated, Skipped *int64
+			}
+			var out struct {
+				First, Again  created
+				Append, Keyed counts
+				Upsert        json.RawMessage
+				Back          any
+				Refused       map[string]string
+			}
+			if err := json.Unmarshal(res.Output, &out); err != nil {
+				t.Fatalf("%v: %s", err, res.Output)
+			}
+			if out.First.Created == nil || !*out.First.Created || out.First.Target != table || len(out.First.Columns) != 6 ||
+				fmt.Sprint(out.First.Key) != "[id]" {
+				t.Errorf("created: %s", res.Output)
+			}
+			if out.Again.Created == nil || *out.Again.Created || len(out.Again.Columns) != 6 {
+				t.Errorf("created again: %s", res.Output)
+			}
+			if out.Append.Rows != 2 || out.Keyed.Skipped == nil || *out.Keyed.Skipped != 2 {
+				t.Errorf("append, then keyed: %s", res.Output)
+			}
+			if strings.HasPrefix(string(out.Upsert), `"refused`) {
+				t.Errorf("upsert: %s", out.Upsert)
+			}
+			if got := fmt.Sprint(out.Back); got != "[2 5.5 a true 2026-12-19 true]" {
+				t.Errorf("read back: %s (%s)", got, res.Output)
+			}
+			want := map[string]string{
+				"not_create_schema": db.other + " isn't one of the schemas this connection may create tables in (create_schemas: reports)",
+				"read_only":         "ro is read-only",
+				"differs":           "is there already, and differs from the table asked for: no column extra",
+				"unsupported_type":  "column tags is list",
+				"key_missing":       "the key's column nope isn't in the data",
+				"key_nulls":         "key column id has 1 null in the data",
+			}
+			var seen []string
+			refused := len(out.Refused) == len(want)
+			for name, got := range out.Refused {
+				seen = append(seen, name+": "+got)
+				if !strings.HasPrefix(got, "refused") || !strings.Contains(got, want[name]) {
+					refused = false
+					t.Errorf("%s: %q, want %q", name, got, want[name])
+				}
+			}
+			slices.Sort(seen)
+			expectRefused(t, "connections-write_create_"+db.typ, "creating tables on "+db.typ+" where the connection doesn't allow it "+
+				"(a schema not in create_schemas, a read-only connection) or as the table can't be (one there already that differs, "+
+				"a type no column takes, a key column missing or with nulls)", strings.Join(seen, " | "), refused)
+			// The run's writes: the table created, the append, the table
+			// there already, the keyed append and the upsert.
+			var ops []string
+			for _, w := range runWrites(t, "alice", sp, run.ID) {
+				c := ""
+				if w.Created != nil {
+					c = fmt.Sprintf(" created=%v", *w.Created)
+				}
+				ops = append(ops, fmt.Sprintf("%s %v %d%s", w.Op, w.Key, w.Rows, c))
+			}
+			if got := strings.Join(ops, "; "); got != "create_table [id] 0 created=true; append [] 2; create_table [id] 0 created=false; append [id] 2; upsert [id] 1" {
+				t.Errorf("the run's writes: %s", got)
+			}
+		})
+	}
 }
