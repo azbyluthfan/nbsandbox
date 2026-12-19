@@ -750,6 +750,7 @@ paths:
                 access: { $ref: "#/components/schemas/ConnectionAccess" }
                 write_tables: { $ref: "#/components/schemas/ConnectionWriteTables" }
                 upsert_tables: { $ref: "#/components/schemas/ConnectionUpsertTables" }
+                create_schemas: { $ref: "#/components/schemas/ConnectionCreateSchemas" }
                 write_prefix: { $ref: "#/components/schemas/ConnectionWritePrefix" }
       responses:
         "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Connection" } } } }
@@ -836,6 +837,7 @@ paths:
                 access: { $ref: "#/components/schemas/ConnectionAccess" }
                 write_tables: { $ref: "#/components/schemas/ConnectionWriteTables" }
                 upsert_tables: { $ref: "#/components/schemas/ConnectionUpsertTables" }
+                create_schemas: { $ref: "#/components/schemas/ConnectionCreateSchemas" }
                 write_prefix: { $ref: "#/components/schemas/ConnectionWritePrefix" }
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Connection" } } } }
@@ -2363,10 +2365,18 @@ components:
       type: array
       maxItems: 100
       description: >-
-        Some of a writable database's write_tables: the only ones
-        nbsandbox.upsert may update rows in (docs/connect/writes.md). A keyed
-        append needs only write_tables.
+        A writable database's tables nbsandbox.upsert may update rows in, each
+        in write_tables or in one of create_schemas (docs/connect/writes.md).
+        A keyed append needs only write_tables.
       items: { type: string, pattern: "^[A-Za-z_][A-Za-z0-9_$]{0,62}\\.[A-Za-z_][A-Za-z0-9_$]{0,62}$" }
+    ConnectionCreateSchemas:
+      type: array
+      maxItems: 100
+      description: >-
+        A writable database's schemas, exact names: the only ones
+        nbsandbox.create_table may create tables in. A table in one may also
+        be appended to as if listed in write_tables (docs/connect/writes.md).
+      items: { type: string, pattern: "^[A-Za-z_][A-Za-z0-9_$]{0,62}$" }
     ConnectionWritePrefix:
       type: string
       description: "A writable bucket's or container's folder (exports/, say): nbsandbox.write_file writes only under it"
@@ -2376,13 +2386,14 @@ components:
       properties:
         connection: { type: string, description: The space's name for the connection }
         type: { type: string }
-        op: { type: string, enum: [append, upsert, write_file], description: "append with a key is a keyed append" }
+        op: { type: string, enum: [append, upsert, write_file, create_table], description: "append with a key is a keyed append" }
         target: { type: string, description: "schema.table, or the object's path in its bucket or container" }
-        key: { type: array, items: { type: string }, description: "A keyed append's or an upsert's key columns" }
+        key: { type: array, items: { type: string }, description: "A keyed append's or an upsert's key columns; a created table's primary key" }
         rows: { type: integer, format: int64 }
         inserted: { type: [integer, "null"], format: int64, description: "Rows inserted into the table; null where the database doesn't tell (docs/connect/writes.md) and for files" }
         updated: { type: [integer, "null"], format: int64, description: "Rows updated; null where the database doesn't tell and for files" }
         skipped: { type: [integer, "null"], format: int64, description: "Rows a keyed append skipped, their key already there; null where the database doesn't tell and for files" }
+        created: { type: boolean, description: "A create_table's only: whether it created the table (false: it was there already, as asked)" }
         bytes: { type: integer, format: int64, description: Arrow bytes the fetcher received }
         at: { type: string, format: date-time }
     Connection:
@@ -2404,6 +2415,7 @@ components:
         access: { $ref: "#/components/schemas/ConnectionAccess" }
         write_tables: { $ref: "#/components/schemas/ConnectionWriteTables" }
         upsert_tables: { $ref: "#/components/schemas/ConnectionUpsertTables" }
+        create_schemas: { $ref: "#/components/schemas/ConnectionCreateSchemas" }
         write_prefix: { $ref: "#/components/schemas/ConnectionWritePrefix" }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }

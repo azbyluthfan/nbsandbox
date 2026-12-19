@@ -66,6 +66,7 @@ in the space writes back (docs/connect/writes.md):
     nbsandbox.append(df, "crm", "public.scores")                 # rows into a listed table, all or none
     nbsandbox.append(df, "crm", "public.scores", key=["id"])     # only rows whose key the table doesn't have
     nbsandbox.upsert(df, "crm", "public.scores", key=["id"])     # those, and the others updated
+    nbsandbox.create_table(df, "crm", "reports.daily", key=["id"])   # a new table with df's columns (no rows)
 
 Each takes a pandas DataFrame (its index isn't written) or a pyarrow Table,
 and returns what was written: {"rows": ..., "bytes": ..., "target": ...},
@@ -75,6 +76,10 @@ nbsandbox.WriteError, saying why. Without a key, writes aren't idempotent:
 a retried run appends its rows again. A key makes a retry safe: a file's
 retry overwrites the same object, a keyed append skips the rows already
 there. The key must be the table's primary key or a unique constraint.
+create_table makes a table in a schema the connection lists in its
+create_schemas, with the data's columns and types (and key as its primary
+key), and writes no rows: append them after. A table already there as asked
+is left as it is ({"created": False, ...}), so a retry is safe.
 
 HTTP APIs are called by the notebook's own code, through the fetcher, which
 adds the credential (NBSANDBOX_FETCHER_HTTP):
@@ -97,7 +102,7 @@ import os as _os
 import time as _time
 
 __all__ = ["parameters", "output", "emit", "progress", "sql", "stream", "connections", "connection", "http",
-           "write_file", "append", "upsert", "QueryError", "WriteError", "APIError", "Connection"]
+           "write_file", "append", "upsert", "create_table", "QueryError", "WriteError", "APIError", "Connection"]
 
 _MAX_DEPTH = 64
 
@@ -347,9 +352,11 @@ def _arrow_table(data, fn):
     raise TypeError(f"nbsandbox.{fn}: data must be a pandas DataFrame or a pyarrow Table, got {type(data).__name__}")
 
 
-def _put(fn, data, command):
+def _put(fn, data, command, rows=True):
+    """One write through the fetcher: the command, then data's rows (or,
+    with rows False, only its columns)."""
     for k, v in command.items():
-        if k == "key" and fn in ("append", "upsert"):
+        if k == "key" and fn in ("append", "upsert", "create_table"):
             if isinstance(v, (list, tuple)) and v and all(isinstance(c, str) for c in v):
                 command[k] = list(v)
             elif v is not None and not isinstance(v, str):
@@ -359,11 +366,19 @@ def _put(fn, data, command):
     if not command.get("name"):
         raise TypeError(f"nbsandbox.{fn}: name must be a connection's name")
     table = _arrow_table(data, fn)
+    if fn == "create_table" and command.get("key") is not None:
+        key = [command["key"]] if isinstance(command["key"], str) else command["key"]
+        for k in key:
+            n = table.column(k).null_count if k in table.column_names else 0
+            if n:
+                raise WriteError(f"key column {k} has {n} null{'s' if n > 1 else ''} in the data: "
+                                 "a key's columns are NOT NULL, so these rows couldn't be appended")
     fl, client, opts = _fetcher()
     cmd = _json.dumps({k: v for k, v in command.items() if v is not None}).encode()
     try:
         writer, meta = client.do_put(fl.FlightDescriptor.for_command(cmd), table.schema, opts)
-        writer.write_table(table, max_chunksize=65536)
+        if rows:
+            writer.write_table(table, max_chunksize=65536)
         writer.done_writing()
         answer = meta.read()
         writer.close()
@@ -400,6 +415,20 @@ def upsert(data, name, table, key):
     if key is None:
         raise TypeError("nbsandbox.upsert: key is the column, or columns, that say which rows are already there")
     return _put("upsert", data, {"op": "upsert", "name": name, "table": table, "key": key})
+
+
+def create_table(data, name, table, key=None):
+    """Create table (schema.table, in a schema the database connection
+    called name lists in its create_schemas) with data's columns: their
+    names, and types from theirs (integers, floats, booleans, text,
+    decimals, dates, timestamps, binary). With key (a column or a list of
+    them), those columns are NOT NULL and the table's primary key, so keyed
+    appends and upserts can use it. No rows are written: append them after.
+    A table already there with these columns (types of the same kind) and
+    key is left as it is: {"created": False, ...}; one that differs is
+    refused, saying how. Returns {"created", "target", "columns": [{"name",
+    "type"}], "key"}."""
+    return _put("create_table", data, {"op": "create_table", "name": name, "table": table, "key": key}, rows=False)
 
 
 def connections():

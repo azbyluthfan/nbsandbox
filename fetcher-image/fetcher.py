@@ -378,23 +378,24 @@ OBJECT_STORES = ("s3", "azureblob")
 
 
 def write_targets(src):
-    """What this run may write through src: its listed tables (databases) or
+    """What this run may write through src: its listed tables (databases:
+    perhaps none, when it may only create tables in its create schemas) or
     its write prefix (object storage); None if nothing (a read-only
     connection, or one this run may not write through: write.refused)."""
     w = src.get("write") or {}
     if w.get("refused"):
         return None
-    if src.get("type") in DATABASES and w.get("tables"):
-        return list(w["tables"])
+    if src.get("type") in DATABASES and (w.get("tables") or w.get("create")):
+        return list(w.get("tables") or [])
     if src.get("type") in OBJECT_STORES and w.get("prefix"):
         return w["prefix"]
     return None
 
 
 def _read_only(src):
-    """A database's ATTACH option: read-only unless this run may append to
-    some of its tables."""
-    return "" if write_targets(src) else ", READ_ONLY"
+    """A database's ATTACH option: read-only unless this run may write to
+    some of its tables (or create them)."""
+    return "" if write_targets(src) is not None else ", READ_ONLY"
 
 
 def object_root(typ, s):
@@ -560,7 +561,7 @@ def connect(cfg):
             apis[name] = httpapi.API(name, s, secret, gw["address"], gw["token"], ca, credential=own)
         else:
             continue  # a type this fetcher doesn't know
-        served.append({"name": name, "type": typ, **({"write": True} if write_targets(src) else {})})
+        served.append({"name": name, "type": typ, **({"write": True} if write_targets(src) is not None else {})})
     _attaching.clear()
     # Under the container's limit, with room for Arrow buffers and Python:
     # past it DuckDB spills rather than being killed.
@@ -640,14 +641,16 @@ RECORD = "fetcher: write "
 MAX_REFUSALS = 100
 
 
-def check_table(table, listed):
-    """A table an append names: exactly one the connection lists. Returns
-    its schema and table."""
+def check_table(table, listed, creates=()):
+    """A table a write names: exactly one the connection lists, or one in a
+    schema it may create tables in. Returns its schema and table."""
     if not isinstance(table, str) or not table:
         raise Refused("the table must be a name, schema.table")
-    if table not in listed:
-        raise Refused(f"{table} isn't one of the tables this connection may append to ({', '.join(listed)})")
     schema, _, name = table.partition(".")
+    if table not in listed and schema not in creates:
+        also = f"; or a table in {', '.join(creates)}, the schemas it may create tables in" if creates else ""
+        raise Refused(f"{table} isn't one of the tables this connection may append to "
+                      f"({', '.join(listed) or 'none'}{also})")
     if not TABLE_PART.match(schema) or not TABLE_PART.match(name):
         raise Refused(f"{table} isn't a name the fetcher writes to (schema.table: letters, digits, _ and $)")
     return schema, name
@@ -1030,6 +1033,316 @@ class _SQLServerKeyed(_Keyed):
 KEYED = {"postgresql": _PostgresKeyed, "mysql": _MySQLKeyed, "sqlserver": _SQLServerKeyed}
 
 
+# Creating tables (docs/connect/writes.md, "Create a table"): a table with
+# the data's columns, in a schema the connection lists in create_schemas,
+# by the database's own CREATE TABLE sent through the extension's execute
+# function. Never DROP, ALTER or TRUNCATE: a table already there is left as
+# it is, as asked (nothing to do) or refused, naming how it differs.
+MAX_CREATE_COLUMNS = 1000
+MAX_COLUMN_NAME = 63
+CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+# Families of column types: a table already there matches when each column's
+# type is of the family the data's would be.
+FAMILIES = ("int", "float", "bool", "text", "decimal", "date", "timestamp", "timestamptz", "binary")
+
+
+def check_new_table(table, creates):
+    """A table create_table names: schema.table, in one of the schemas the
+    connection may create tables in. Returns its schema and table."""
+    if not isinstance(table, str) or not table:
+        raise Refused("the table must be a name, schema.table")
+    schema, dot, name = table.partition(".")
+    if not dot or not TABLE_PART.match(schema) or not TABLE_PART.match(name):
+        raise Refused(f"{table} isn't a name the fetcher creates (schema.table: letters, digits, _ and $)")
+    if schema not in creates:
+        raise Refused(f"{schema} isn't one of the schemas this connection may create tables in "
+                      f"(create_schemas: {', '.join(creates) or 'none'})")
+    return schema, name
+
+
+def check_column_names(names):
+    """A new table's columns: names the databases take, quoted."""
+    if len(names) > MAX_CREATE_COLUMNS:
+        raise Refused(f"the data has {len(names)} columns: a table created here has at most {MAX_CREATE_COLUMNS}")
+    for n in names:
+        if not n.strip() or len(n.encode()) > MAX_COLUMN_NAME or CONTROL.search(n) or n != n.strip():
+            raise Refused(f"column {n!r}: a new table's column names are 1 to {MAX_COLUMN_NAME} bytes, "
+                          "without control characters or spaces at either end")
+
+
+def arrow_kind(field):
+    """A column's family, from its Arrow type, with what its type needs
+    (integer bits, decimal precision and scale). Refused, naming the
+    column, for anything else."""
+    t = field.type
+    if pa.types.is_dictionary(t):  # pandas categoricals: their values' type
+        t = t.value_type
+    if pa.types.is_boolean(t):
+        return "bool", None
+    if pa.types.is_integer(t):
+        bits = t.bit_width + (0 if pa.types.is_signed_integer(t) else 1)
+        return "int", bits
+    if pa.types.is_floating(t):
+        return "float", t.bit_width
+    if pa.types.is_decimal(t):
+        return "decimal", (t.precision, t.scale)
+    if pa.types.is_string(t) or pa.types.is_large_string(t) or (
+            hasattr(pa.types, "is_string_view") and pa.types.is_string_view(t)):
+        return "text", None
+    if _binary(t):
+        return "binary", None
+    if pa.types.is_date(t):
+        return "date", None
+    if pa.types.is_timestamp(t):
+        return ("timestamptz" if t.tz else "timestamp"), None
+    if pa.types.is_null(t):
+        raise Refused(f"column {field.name} has no type (all its values are null): give it one, "
+                      f"e.g. df[{field.name!r}] = df[{field.name!r}].astype(\"string\")")
+    raise Refused(f"column {field.name} is {t}: a new table's columns are integers, floats, booleans, text, "
+                  "decimals, dates, timestamps or binary")
+
+
+class _Creator:
+    """create_table on one database: the column types the data maps to, the
+    statement, and the table already there (its columns, their families,
+    its primary key)."""
+
+    DECIMAL_MAX = 38
+
+    def __init__(self, name, schema, table):
+        self.name, self.schema, self.table = name, schema, table
+
+    def query(self, con, sql):
+        raise NotImplementedError
+
+    def column_type(self, field, key):
+        """(the column's type in the CREATE TABLE, its family)."""
+        kind, arg = arrow_kind(field)
+        if kind == "int":
+            return (self.INTS[0] if arg <= 16 else self.INTS[1] if arg <= 32 else self.INTS[2] if arg <= 64
+                    else self.decimal(field, 20, 0)), "int" if arg <= 64 else "decimal"
+        if kind == "float":
+            return (self.FLOATS[0] if arg <= 32 else self.FLOATS[1]), "float"
+        if kind == "decimal":
+            return self.decimal(field, *arg), "decimal"
+        if kind in ("text", "binary") and key:
+            return self.KEYED[kind], self.family_of_mapped(kind)
+        return self.TYPES[kind], self.family_of_mapped(kind)
+
+    def family_of_mapped(self, kind):
+        return kind
+
+    def decimal(self, field, precision, scale):
+        if precision > self.DECIMAL_MAX:
+            raise Refused(f"column {field.name} is a decimal of precision {precision}: "
+                          f"{self.DATABASE} takes at most {self.DECIMAL_MAX}")
+        return f"{self.DECIMAL}({precision}, {scale})"
+
+    def columns(self, schema, key):
+        """[(name, its type, its family)] for the data's columns."""
+        return [(f.name, *self.column_type(f, f.name in key)) for f in schema]
+
+    def statement(self, columns, key):
+        q = self.quote
+        cols = [f"{q(n)} {t}{' NOT NULL' if n in key else ''}" for n, t, _ in columns]
+        if key:
+            cols.append(f"PRIMARY KEY ({', '.join(q(k) for k in key)})")
+        return f"CREATE TABLE {q(self.schema)}.{q(self.table)} ({', '.join(cols)})"
+
+    def existing(self, con):
+        """The table already there: None, or (kind, [(name, its type, its
+        family)], [primary key columns]); kind is 'table', or 'other' (a
+        view, say)."""
+        rows = self.query(con, self.kind_sql())
+        if not rows:
+            return None
+        kind = rows[0][0]
+        kind = kind.decode() if isinstance(kind, (bytes, bytearray)) else str(kind)
+        cols, pk = [], []
+        for name, typ, full, in_pk in self.query(con, self.columns_sql()):
+            name, typ, full = (v.decode() if isinstance(v, (bytes, bytearray)) else str(v) for v in (name, typ, full))
+            cols.append((name, full, self.family(typ.lower(), full.lower())))
+            if in_pk and in_pk not in ("0", 0, False):
+                pk.append(name)
+        return kind, cols, pk
+
+    def differences(self, there, columns, key):
+        """How the table already there differs from the one asked for."""
+        kind, cols, pk = there
+        if kind != "table":
+            return ["it isn't a table"]
+        have = {n: (t, f) for n, t, f in cols}
+        want = {n: (t, f) for n, t, f in columns}
+        out = []
+        missing = [n for n in want if n not in have]
+        extra = [n for n in have if n not in want]
+        if missing:
+            out.append(f"no column{'s' if len(missing) > 1 else ''} {', '.join(missing)}")
+        if extra:
+            out.append(f"column{'s' if len(extra) > 1 else ''} {', '.join(extra)} not in the data")
+        for n, (t, f) in want.items():
+            if n in have and have[n][1] != f:
+                out.append(f"{n} is {have[n][0]}, not {t} ({f})")
+        if set(pk) != set(key):
+            out.append(f"its primary key is ({', '.join(pk)})" if pk else "it has no primary key")
+            out[-1] += f", not ({', '.join(key)})" if key else ", and none was asked for"
+        return out
+
+    def create(self, cur, sql):
+        raise NotImplementedError
+
+    def forget(self, cur):
+        """Drops what DuckDB remembers of the database's tables, so the new
+        one can be appended to through the attachment at once."""
+        raise NotImplementedError
+
+
+class _PostgresCreator(_Creator):
+    DATABASE = "PostgreSQL"
+    DECIMAL = "numeric"
+    DECIMAL_MAX = 1000
+    INTS = ("smallint", "integer", "bigint")
+    FLOATS = ("real", "double precision")
+    TYPES = {"bool": "boolean", "text": "text", "binary": "bytea", "date": "date", "timestamp": "timestamp",
+             "timestamptz": "timestamptz"}
+    KEYED = {"text": "text", "binary": "bytea"}
+    FAMILY = {"smallint": "int", "integer": "int", "bigint": "int", "real": "float", "double precision": "float",
+              "boolean": "bool", "text": "text", "character varying": "text", "character": "text", "numeric": "decimal",
+              "date": "date", "timestamp without time zone": "timestamp", "timestamp with time zone": "timestamptz",
+              "bytea": "binary"}
+    quote = staticmethod(_pg)
+
+    def query(self, con, sql):
+        return con.execute("SELECT * FROM postgres_query(?, ?)", [self.name, sql]).fetchall()
+
+    def target(self):
+        return f"{_pg(self.schema)}.{_pg(self.table)}"
+
+    def kind_sql(self):
+        return ("SELECT CASE WHEN c.relkind IN ('r', 'p') THEN 'table' ELSE 'other' END AS kind FROM pg_class c "
+                f"WHERE c.oid = to_regclass({_lit(self.target())})")
+
+    def columns_sql(self):
+        return ("SELECT a.attname::TEXT AS name, format_type(a.atttypid, NULL)::TEXT AS type, "
+                "format_type(a.atttypid, a.atttypmod)::TEXT AS full_type, "
+                "COALESCE(a.attnum = ANY (i.indkey::int2[]), false) AS in_pk FROM pg_attribute a "
+                "LEFT JOIN pg_index i ON i.indrelid = a.attrelid AND i.indisprimary "
+                f"WHERE a.attrelid = to_regclass({_lit(self.target())}) AND a.attnum > 0 AND NOT a.attisdropped "
+                "ORDER BY a.attnum")
+
+    def family(self, typ, full):
+        return self.FAMILY.get(typ, typ)
+
+    def create(self, cur, sql):
+        cur.execute("CALL postgres_execute(?, ?)", [self.name, sql])
+
+    def forget(self, cur):
+        cur.execute("CALL pg_clear_cache()")
+
+
+class _MySQLCreator(_Creator):
+    """MySQL has no time zone type: a time with an offset is a datetime(6)
+    (written as UTC). Text and binary key columns are varchar(255) and
+    varbinary(255): an index can't hold a whole text or blob."""
+
+    DATABASE = "MySQL"
+    DECIMAL = "decimal"
+    DECIMAL_MAX = 65
+    INTS = ("smallint", "int", "bigint")
+    FLOATS = ("float", "double")
+    TYPES = {"bool": "boolean", "text": "longtext", "binary": "longblob", "date": "date", "timestamp": "datetime(6)",
+             "timestamptz": "datetime(6)"}
+    KEYED = {"text": "varchar(255)", "binary": "varbinary(255)"}
+    FAMILY = {"tinyint": "int", "smallint": "int", "mediumint": "int", "int": "int", "bigint": "int", "float": "float",
+              "double": "float", "decimal": "decimal", "char": "text", "varchar": "text", "tinytext": "text",
+              "text": "text", "mediumtext": "text", "longtext": "text", "date": "date", "datetime": "timestamp",
+              "timestamp": "timestamp", "binary": "binary", "varbinary": "binary", "tinyblob": "binary",
+              "blob": "binary", "mediumblob": "binary", "longblob": "binary"}
+    quote = staticmethod(_my)
+
+    def query(self, con, sql):
+        return con.execute("SELECT * FROM mysql_query(?, ?)", [self.name, sql]).fetchall()
+
+    def family_of_mapped(self, kind):
+        return "timestamp" if kind == "timestamptz" else kind
+
+    def kind_sql(self):
+        return ("SELECT CASE WHEN TABLE_TYPE = 'BASE TABLE' THEN 'table' ELSE 'other' END AS kind FROM information_schema.TABLES "
+                f"WHERE TABLE_SCHEMA = {_lit(self.schema)} AND TABLE_NAME = {_lit(self.table)}")
+
+    def columns_sql(self):
+        return ("SELECT COLUMN_NAME AS name, DATA_TYPE AS type, COLUMN_TYPE AS full_type, COLUMN_KEY = 'PRI' AS in_pk "
+                "FROM information_schema.COLUMNS "
+                f"WHERE TABLE_SCHEMA = {_lit(self.schema)} AND TABLE_NAME = {_lit(self.table)} ORDER BY ORDINAL_POSITION")
+
+    def family(self, typ, full):
+        if typ == "tinyint" and full.startswith("tinyint(1)") or typ in ("bool", "boolean") or full == "bit(1)":
+            return "bool"
+        return self.FAMILY.get(typ, typ)
+
+    def create(self, cur, sql):
+        cur.execute("CALL mysql_execute(?, ?)", [self.name, sql])
+
+    def forget(self, cur):
+        cur.execute("CALL mysql_clear_cache()")
+
+
+class _SQLServerCreator(_Creator):
+    """Text and binary key columns are nvarchar(450) and varbinary(900): an
+    index key holds at most 900 bytes."""
+
+    DATABASE = "SQL Server"
+    DECIMAL = "decimal"
+    INTS = ("smallint", "int", "bigint")
+    FLOATS = ("real", "float")
+    TYPES = {"bool": "bit", "text": "nvarchar(max)", "binary": "varbinary(max)", "date": "date",
+             "timestamp": "datetime2", "timestamptz": "datetimeoffset"}
+    KEYED = {"text": "nvarchar(450)", "binary": "varbinary(900)"}
+    FAMILY = {"tinyint": "int", "smallint": "int", "int": "int", "bigint": "int", "real": "float", "float": "float",
+              "bit": "bool", "char": "text", "varchar": "text", "nchar": "text", "nvarchar": "text", "text": "text",
+              "ntext": "text", "decimal": "decimal", "numeric": "decimal", "date": "date", "datetime2": "timestamp",
+              "datetime": "timestamp", "smalldatetime": "timestamp", "datetimeoffset": "timestamptz",
+              "binary": "binary", "varbinary": "binary", "image": "binary"}
+    quote = staticmethod(_ms)
+
+    def query(self, con, sql):
+        return con.execute("SELECT * FROM mssql_scan(?, ?)", [self.name, sql]).fetchall()
+
+    def target(self):
+        return f"{_ms(self.schema)}.{_ms(self.table)}"
+
+    def kind_sql(self):
+        return ("SELECT CASE WHEN type = 'U' THEN 'table' ELSE 'other' END AS kind FROM sys.objects "
+                f"WHERE object_id = OBJECT_ID(N{_lit(self.target())})")
+
+    def columns_sql(self):
+        return ("SELECT c.name AS name, t.name AS type, CASE "
+                "WHEN t.name IN ('char', 'varchar', 'binary', 'varbinary') THEN t.name + '(' + "
+                "CASE WHEN c.max_length = -1 THEN 'max' ELSE CAST(c.max_length AS varchar(10)) END + ')' "
+                "WHEN t.name IN ('nchar', 'nvarchar') THEN t.name + '(' + "
+                "CASE WHEN c.max_length = -1 THEN 'max' ELSE CAST(c.max_length / 2 AS varchar(10)) END + ')' "
+                "WHEN t.name IN ('decimal', 'numeric') THEN t.name + '(' + CAST(c.precision AS varchar(10)) + ', ' + "
+                "CAST(c.scale AS varchar(10)) + ')' ELSE t.name END AS full_type, "
+                "CAST(CASE WHEN ic.column_id IS NULL THEN 0 ELSE 1 END AS int) AS in_pk FROM sys.columns c "
+                "JOIN sys.types t ON t.user_type_id = c.user_type_id "
+                "LEFT JOIN sys.indexes i ON i.object_id = c.object_id AND i.is_primary_key = 1 "
+                "LEFT JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id "
+                "AND ic.column_id = c.column_id "
+                f"WHERE c.object_id = OBJECT_ID(N{_lit(self.target())}) ORDER BY c.column_id")
+
+    def family(self, typ, full):
+        return self.FAMILY.get(typ, typ)
+
+    def create(self, cur, sql):
+        cur.execute("SELECT mssql_exec(?, ?)", [self.name, sql]).fetchall()
+
+    def forget(self, cur):
+        cur.execute("SELECT mssql_refresh_cache(?)", [self.name]).fetchall()
+
+
+CREATORS = {"postgresql": _PostgresCreator, "mysql": _MySQLCreator, "sqlserver": _SQLServerCreator}
+
+
 class _Put:
     """One write's data from the notebook, received whole before anything is
     written: counted against the run's cap as it arrives, and kept in a file
@@ -1131,8 +1444,9 @@ class Writes:
             cmd = json.loads(raw)
         except ValueError:
             raise Refused("the write's description isn't JSON") from None
-        if not isinstance(cmd, dict) or cmd.get("op") not in ("append", "upsert", "write_file"):
-            raise Refused("a write is append or upsert (rows into a table) or write_file (a file into object storage)")
+        if not isinstance(cmd, dict) or cmd.get("op") not in ("append", "upsert", "write_file", "create_table"):
+            raise Refused("a write is append or upsert (rows into a table), create_table (a new table) "
+                          "or write_file (a file into object storage)")
         if not isinstance(cmd.get("name"), str) or not cmd["name"]:
             raise Refused("the write must name a connection")
         return cmd
@@ -1145,8 +1459,9 @@ class Writes:
         if src is None or src.get("type") not in DATABASES + OBJECT_STORES + ("http",):
             raise Refused(f"this run has no connection named {name!r}")
         typ = src["type"]
-        if op in ("append", "upsert") and typ not in DATABASES:
-            raise Refused(f"{name} is a {typ} connection: {op} writes rows into a database's table "
+        if op in ("append", "upsert", "create_table") and typ not in DATABASES:
+            what = "creates a table in a database" if op == "create_table" else "writes rows into a database's table"
+            raise Refused(f"{name} is a {typ} connection: {op} {what} "
                           "(write_file writes files to object storage)")
         if op == "write_file" and typ not in OBJECT_STORES:
             raise Refused(f"{name} is a {typ} connection: write_file writes files to object storage "
@@ -1157,11 +1472,15 @@ class Writes:
         targets = write_targets(src)
         if targets is None:
             raise Refused(f"{name} is read-only: its owner can make it writable (access read_write, with "
-                          + ("write_tables)" if typ in DATABASES else "write_prefix)"))
+                          + ("write_tables or create_schemas)" if typ in DATABASES else "write_prefix)"))
         if self.full:
             raise Refused(self.cap_message())
+        creates = list(w.get("create") or [])
+        if op == "create_table":
+            schema, table = check_new_table(cmd.get("table"), creates)
+            return src, f"{schema}.{table}", (schema, table)
         if op in ("append", "upsert"):
-            schema, table = check_table(cmd.get("table"), targets)
+            schema, table = check_table(cmd.get("table"), targets, creates)
             if op == "upsert":
                 if cmd.get("key") is None:
                     raise Refused("upsert needs a key: the columns that say which rows are already there, e.g. key=[\"id\"]")
@@ -1193,6 +1512,8 @@ class Writes:
             src, target, how = self.target(cmd)
             entry.update(type=src["type"], target=target)
             columns = self._columns(reader.schema)
+            if cmd["op"] == "create_table":
+                return self._create(entry, src, how, columns, cmd.get("key"), reader)
             keyed = None
             if cmd["op"] in ("append", "upsert"):
                 schema, table, qualified = how
@@ -1265,6 +1586,64 @@ class Writes:
         if not keyed.update:
             return inserted, 0, (put.rows - inserted if inserted is not None else None)
         return inserted, updated, 0
+
+    def _create(self, entry, src, how, columns, key, reader):
+        """create_table: the table with the data's columns (no rows), unless
+        it is there already as asked; one statement, in one transaction.
+        Returns {created, target, columns, key}."""
+        schema, table = how
+        check_column_names(columns)
+        key = check_key(key, columns) if key is not None else []
+        entry["key"] = key
+        if not key:
+            entry.pop("key", None)
+        for chunk in reader:  # the data's columns only: create_table writes no rows
+            if chunk.data is not None and chunk.data.num_rows:
+                raise Refused("create_table takes the data's columns, not its rows: append them once it exists")
+        creator = CREATORS[src["type"]](entry["name"], schema, table)
+        cols = creator.columns(reader.schema, key)
+        cur = self.con.cursor()
+        try:
+            there = creator.existing(cur)
+            created = False
+            if there is None:
+                try:
+                    cur.execute("BEGIN TRANSACTION")
+                    try:
+                        creator.create(cur, creator.statement(cols, key))
+                        cur.execute("COMMIT")
+                    except BaseException:
+                        try:
+                            cur.execute("ROLLBACK")
+                        except duckdb.Error:
+                            pass
+                        raise
+                    created = True
+                except duckdb.Error as e:
+                    # Another run may have created it meanwhile: as asked, fine.
+                    there = creator.existing(cur)
+                    if there is None:
+                        raise source_error(e) from None
+            if not created:
+                diffs = creator.differences(there, cols, key)
+                if diffs:
+                    raise Refused(f"{schema}.{table} is there already, and differs from the table asked for: "
+                                  f"{'; '.join(diffs)}. nbsandbox doesn't alter tables: use another name, "
+                                  "or ask the database's owner to change it")
+                cols = [(n, t, f) for n, t, f in there[1]]
+            creator.forget(cur)
+        except SourceError:
+            raise
+        except duckdb.Error as e:
+            raise source_error(e) from None
+        finally:
+            cur.close()
+        entry.update(outcome="ok", created=created, rows=0, bytes=0)
+        self.record(entry)
+        out = {"created": created, "target": entry["target"], "columns": [{"name": n, "type": t} for n, t, _ in cols]}
+        if key:
+            out["key"] = key
+        return out
 
     def _columns(self, schema):
         names = list(schema.names)

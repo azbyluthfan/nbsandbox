@@ -74,17 +74,19 @@ func (a *API) createConnection(w http.ResponseWriter, r *http.Request) {
 		Settings map[string]any `json:"settings"`
 		Secret   *secretBody    `json:"secret"`
 		// Writes (docs/connect/writes.md): read (the default) or read_write.
-		Access       string   `json:"access"`
-		WriteTables  []string `json:"write_tables"`
-		UpsertTables []string `json:"upsert_tables"`
-		WritePrefix  string   `json:"write_prefix"`
+		Access        string   `json:"access"`
+		WriteTables   []string `json:"write_tables"`
+		UpsertTables  []string `json:"upsert_tables"`
+		CreateSchemas []string `json:"create_schemas"`
+		WritePrefix   string   `json:"write_prefix"`
 	}
 	if err := decodeJSON(r, &body, false); err != nil {
 		writeConnectionError(w, r, err)
 		return
 	}
 	in := connections.Input{Name: body.Name, Type: body.Type, Settings: body.Settings, Secret: body.Secret.input(),
-		Writes: connections.Writes{Access: body.Access, Tables: body.WriteTables, Upserts: body.UpsertTables, Prefix: body.WritePrefix}}
+		Writes: connections.Writes{Access: body.Access, Tables: body.WriteTables, Upserts: body.UpsertTables, Creates: body.CreateSchemas,
+			Prefix: body.WritePrefix}}
 	if body.Secret != nil && body.Secret.Value == nil && body.Secret.Ref == nil {
 		in.Secret.None = true
 	}
@@ -145,27 +147,28 @@ func (a *API) updateConnection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Name         *string        `json:"name"`
-		Settings     map[string]any `json:"settings"`
-		Secret       *secretBody    `json:"secret"`
-		Access       *string        `json:"access"`
-		WriteTables  *[]string      `json:"write_tables"`
-		UpsertTables *[]string      `json:"upsert_tables"`
-		WritePrefix  *string        `json:"write_prefix"`
+		Name          *string        `json:"name"`
+		Settings      map[string]any `json:"settings"`
+		Secret        *secretBody    `json:"secret"`
+		Access        *string        `json:"access"`
+		WriteTables   *[]string      `json:"write_tables"`
+		UpsertTables  *[]string      `json:"upsert_tables"`
+		CreateSchemas *[]string      `json:"create_schemas"`
+		WritePrefix   *string        `json:"write_prefix"`
 	}
 	if err := decodeJSON(r, &body, false); err != nil {
 		writeConnectionError(w, r, err)
 		return
 	}
 	p := connections.Patch{Name: body.Name, Settings: body.Settings, Access: body.Access, WriteTables: body.WriteTables,
-		UpsertTables: body.UpsertTables, WritePrefix: body.WritePrefix}
+		UpsertTables: body.UpsertTables, CreateSchemas: body.CreateSchemas, WritePrefix: body.WritePrefix}
 	var details []string
 	if body.Secret != nil {
 		in := body.Secret.input()
 		p.Secret = &in
 		details = append(details, "secret replaced")
 	}
-	if body.Access != nil || body.WriteTables != nil || body.UpsertTables != nil || body.WritePrefix != nil {
+	if body.Access != nil || body.WriteTables != nil || body.UpsertTables != nil || body.CreateSchemas != nil || body.WritePrefix != nil {
 		details = append(details, "access changed")
 	}
 	if len(details) > 0 {

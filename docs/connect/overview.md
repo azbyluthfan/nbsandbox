@@ -48,7 +48,7 @@ So a notebook can use the data its connections allow while the run lasts, but ca
 | Another run's fetcher | No: each reading run has its own network (Docker), or its own network policies (Kubernetes). |
 | The internet | No. |
 | The fetcher's files and settings | No: it reads only its run's buckets and containers, and its configuration is locked after start. |
-| Writing to a source | Only through a connection its owner made [writable](writes.md), only to the tables or the folder it lists (upserts only into the tables it lists for them), only with `nbsandbox.append`, `nbsandbox.upsert` and `nbsandbox.write_file` (never through SQL), and only when the run's caller has `write` in the space. Each write is recorded on the run and in the audit log. |
+| Writing to a source | Only through a connection its owner made [writable](writes.md), only to the tables or the folder it lists (upserts only into the tables it lists for them, new tables only in the schemas it lists for them), only with `nbsandbox.append`, `nbsandbox.upsert`, `nbsandbox.create_table` and `nbsandbox.write_file` (never through SQL), and only when the run's caller has `write` in the space. Each write is recorded on the run and in the audit log. |
 | The gateway | Only to the endpoints in the run's token, never loopback or link-local (cloud metadata) addresses, nor AWS's IPv6 metadata address `fd00:ec2::254`, whatever the token says. |
 
 The integration tests check each row (`make test-connections`).

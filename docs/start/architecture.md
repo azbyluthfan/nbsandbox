@@ -59,7 +59,7 @@ So the notebook asks its fetcher; the fetcher connects through the gateway; the 
 
 ### Writes
 
-Through a connection its owner made [writable](../connect/writes.md), a run can also write: `nbsandbox.append`, `nbsandbox.upsert` and `nbsandbox.write_file` send the data to the fetcher (Arrow Flight `DoPut`, with the fetcher token), and the fetcher writes it with the connection's credential, through the same gateway and endpoints:
+Through a connection its owner made [writable](../connect/writes.md), a run can also write: `nbsandbox.append`, `nbsandbox.upsert`, `nbsandbox.create_table` and `nbsandbox.write_file` send the data (or, to create a table, its columns) to the fetcher (Arrow Flight `DoPut`, with the fetcher token), and the fetcher writes it with the connection's credential, through the same gateway and endpoints:
 
 ```
 runner ──DoPut (rows, fetcher token)──► fetcher ──INSERT / MERGE / COPY TO──► gateway ──► the source
@@ -68,7 +68,7 @@ runner ──DoPut (rows, fetcher token)──► fetcher ──INSERT / MERGE /
 ```
 
 - Whether the run may write is decided when its fetcher is made: writes on (`connections.writes.enabled`), the caller has `write` in the space, and it isn't a read-only session. Otherwise the fetcher gets only the reason, and every attachment stays read-only.
-- The fetcher checks each write against the connection's targets (tables or a folder), receives it whole and counts it against the run's cap (`connections.writes.max_bytes`), then builds the statement itself. `nbsandbox.sql()` still takes one `SELECT`.
+- The fetcher checks each write against the connection's targets (tables, schemas to create tables in, or a folder), receives it whole and counts it against the run's cap (`connections.writes.max_bytes`), then builds the statement itself. `nbsandbox.sql()` still takes one `SELECT`.
 - The fetcher prints a record of each write, signed with a key of the run's own; the worker follows the fetcher's output, checks the signature, and records it on the run (`writes` in its view) and in the audit log (`connection.write`).
 
 ## How a credential is used

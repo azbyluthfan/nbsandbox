@@ -65,6 +65,24 @@ func TestCheckWrites(t *testing.T) {
 			"upsert_tables: \"public.*\" isn't schema.table"},
 		{TypePostgreSQL, Writes{Upserts: []string{"public.a"}}, Writes{}, "for access read_write"},
 		{TypeS3, Writes{Access: AccessReadWrite, Prefix: "x/", Upserts: []string{"public.a"}}, Writes{}, "upsert_tables is for databases"},
+		// Schemas runs may create tables in: alone or with tables; their
+		// tables may be upserted into.
+		{TypePostgreSQL, Writes{Access: AccessReadWrite, Creates: []string{"reports", " staging "}},
+			Writes{Access: AccessReadWrite, Creates: []string{"reports", "staging"}}, ""},
+		{TypeMySQL, Writes{Access: AccessReadWrite, Tables: []string{"crm.a"}, Creates: []string{"reports"}, Upserts: []string{"reports.daily", "crm.a"}},
+			Writes{Access: AccessReadWrite, Tables: []string{"crm.a"}, Creates: []string{"reports"}, Upserts: []string{"crm.a", "reports.daily"}}, ""},
+		{TypeSQLServer, Writes{Access: AccessReadWrite, Tables: []string{"dbo.a"}, Creates: []string{}},
+			Writes{Access: AccessReadWrite, Tables: []string{"dbo.a"}}, ""},
+		{TypePostgreSQL, Writes{Access: AccessReadWrite, Creates: []string{"reports"}, Upserts: []string{"public.b"}}, Writes{},
+			`upsert_tables: "public.b" isn't in write_tables or in one of create_schemas`},
+		{TypePostgreSQL, Writes{Access: AccessReadWrite, Creates: []string{"reports", "reports"}}, Writes{}, `create_schemas: "reports" is listed twice`},
+		{TypePostgreSQL, Writes{Access: AccessReadWrite, Creates: []string{"public.a"}}, Writes{}, `create_schemas: "public.a" isn't a schema's name`},
+		{TypePostgreSQL, Writes{Access: AccessReadWrite, Creates: []string{"rep*"}}, Writes{}, "isn't a schema's name"},
+		{TypePostgreSQL, Writes{Access: AccessReadWrite, Creates: []string{`"x"`}}, Writes{}, "isn't a schema's name"},
+		{TypePostgreSQL, Writes{Access: AccessReadWrite, Creates: []string{""}}, Writes{}, "isn't a schema's name"},
+		{TypePostgreSQL, Writes{Creates: []string{"reports"}}, Writes{}, "for access read_write"},
+		{TypeS3, Writes{Access: AccessReadWrite, Prefix: "x/", Creates: []string{"reports"}}, Writes{}, "create_schemas is for databases"},
+		{TypePostgreSQL, Writes{Access: AccessReadWrite, Upserts: []string{"public.a"}}, Writes{}, "write_tables (the tables runs may append to"},
 	} {
 		got, err := checkWrites(c.typ, c.in)
 		if c.err != "" {
@@ -83,6 +101,13 @@ func TestCheckWrites(t *testing.T) {
 	}
 	if _, err := checkWrites(TypePostgreSQL, Writes{Access: AccessReadWrite, Tables: many}); !isInvalid(err) {
 		t.Errorf("too many tables: %v", err)
+	}
+	var schemas []string
+	for _, m := range many {
+		schemas = append(schemas, strings.TrimPrefix(m, "public."))
+	}
+	if _, err := checkWrites(TypePostgreSQL, Writes{Access: AccessReadWrite, Creates: schemas}); !isInvalid(err) || !strings.Contains(err.Error(), "create_schemas") {
+		t.Errorf("too many schemas: %v", err)
 	}
 }
 
@@ -135,6 +160,26 @@ func TestConnectionAccess(t *testing.T) {
 	rw := AccessReadWrite
 	if _, err := s.Update(ctx, "alice", v.ID, Patch{Access: &rw}); !isInvalid(err) {
 		t.Fatalf("read_write without tables: %v", err)
+	}
+	// Schemas runs may create tables in: on their own, then an upsert
+	// table in one; read drops them too.
+	creates := []string{"reports"}
+	if v, err = s.Update(ctx, "alice", v.ID, Patch{Access: &rw, CreateSchemas: &creates}); err != nil || !reflect.DeepEqual(v.CreateSchemas, creates) ||
+		len(v.WriteTables) != 0 {
+		t.Fatalf("create_schemas: %+v %v", v, err)
+	}
+	daily := []string{"reports.daily"}
+	if v, err = s.Update(ctx, "alice", v.ID, Patch{UpsertTables: &daily}); err != nil || !reflect.DeepEqual(v.UpsertTables, daily) {
+		t.Fatalf("an upsert table in a create schema: %+v %v", v, err)
+	}
+	if got, _ := s.Get(ctx, "alice", v.ID); !reflect.DeepEqual(got.CreateSchemas, creates) || !reflect.DeepEqual(got.UpsertTables, daily) {
+		t.Fatalf("create_schemas stored: %+v", got)
+	}
+	if _, err := s.Update(ctx, "alice", v.ID, Patch{CreateSchemas: &none}); !isInvalid(err) {
+		t.Fatalf("create_schemas dropped, the upsert table still in one: %v", err)
+	}
+	if v, err = s.Update(ctx, "alice", v.ID, Patch{Access: &read}); err != nil || len(v.CreateSchemas) != 0 || len(v.UpsertTables) != 0 {
+		t.Fatalf("read drops create_schemas: %+v %v", v, err)
 	}
 	// Refused on create: an http connection, a bad name.
 	if _, err := s.Create(ctx, "alice", Input{Name: "api", Type: TypeHTTP, Settings: map[string]any{"url": "https://api.example.com"},
@@ -193,7 +238,8 @@ func TestFetcherWrites(t *testing.T) {
 		}
 	}
 	in := pg("crm", "pg.internal")
-	in.Writes = Writes{Access: AccessReadWrite, Tables: []string{"public.events", "public.scores"}, Upserts: []string{"public.scores"}}
+	in.Writes = Writes{Access: AccessReadWrite, Tables: []string{"public.events", "public.scores"}, Upserts: []string{"public.scores"},
+		Creates: []string{"reports"}}
 	crm, err := s.Create(ctx, "alice", in)
 	if err != nil {
 		t.Fatal(err)
@@ -232,7 +278,7 @@ func TestFetcherWrites(t *testing.T) {
 	cfg, rec := config(Scope{SpaceID: "s1"})
 	w := writeOf(cfg)
 	if w["crm"] == nil || !reflect.DeepEqual(w["crm"].Tables, []string{"public.events", "public.scores"}) ||
-		!reflect.DeepEqual(w["crm"].Upserts, []string{"public.scores"}) || w["crm"].Refused != "" ||
+		!reflect.DeepEqual(w["crm"].Upserts, []string{"public.scores"}) || !reflect.DeepEqual(w["crm"].Creates, []string{"reports"}) || w["crm"].Refused != "" ||
 		w["lake"] == nil || w["lake"].Prefix != "exports/" || w["ro"] != nil {
 		t.Fatalf("writes: %+v", w)
 	}
@@ -255,7 +301,7 @@ func TestFetcherWrites(t *testing.T) {
 		t.Fatalf("no role: %q", d)
 	}
 	cfg, _ = config(Scope{SpaceID: "s1", Session: true, ReadOnly: "a read-only session can't write"})
-	if w := writeOf(cfg); w["crm"] == nil || w["crm"].Refused != "a read-only session can't write" || w["crm"].Tables != nil || w["crm"].Upserts != nil ||
+	if w := writeOf(cfg); w["crm"] == nil || w["crm"].Refused != "a read-only session can't write" || w["crm"].Tables != nil || w["crm"].Upserts != nil || w["crm"].Creates != nil ||
 		w["lake"].Refused == "" || w["lake"].Prefix != "" {
 		t.Fatalf("read-only session: %+v", w)
 	}
@@ -294,11 +340,19 @@ func TestFetcherWrites(t *testing.T) {
 	rec(sign(key, keyed))
 	rec(sign(key, upsert))
 	rec(sign(key, upsertRefused))
+	created := `{"name":"crm","type":"postgresql","op":"create_table","target":"reports.daily","key":["id"],"rows":5,"inserted":5,` +
+		`"created":true,"bytes":0,"outcome":"ok"}`
+	there := `{"name":"crm","type":"postgresql","op":"create_table","target":"reports.daily","created":false,"bytes":0,"outcome":"ok"}`
+	createRefused := `{"name":"crm","type":"postgresql","op":"create_table","target":"public.x","outcome":"refused",` +
+		`"reason":"public isn't one of the schemas this connection may create tables in"}`
+	rec(sign(key, created))
+	rec(sign(key, there))
+	rec(sign(key, createRefused))
 	rec(sign([]byte("another key"), strings.Replace(ok, "public.scores", "public.payroll", 1))) // forged
 	rec("fetcher: write " + ok)                                                                 // unsigned
 	rec(sign(key, ok)[:len(sign(key, ok))-2] + "9}")                                            // changed after signing
 	ws, err := db.RunWrites(ctx, "run1")
-	if err != nil || len(ws) != 3 || ws[0].Name != "crm" || ws[0].Op != "append" || ws[0].Target != "public.scores" || ws[0].Rows != 3 || ws[0].Bytes != 120 {
+	if err != nil || len(ws) != 5 || ws[0].Name != "crm" || ws[0].Op != "append" || ws[0].Target != "public.scores" || ws[0].Rows != 3 || ws[0].Bytes != 120 {
 		t.Fatalf("run writes: %+v %v", ws, err)
 	}
 	if k := ws[1]; !reflect.DeepEqual(k.Key, []string{"id"}) || *k.Inserted != 1 || *k.Updated != 0 || *k.Skipped != 2 {
@@ -307,13 +361,21 @@ func TestFetcherWrites(t *testing.T) {
 	if u := ws[2]; u.Op != "upsert" || !reflect.DeepEqual(u.Key, []string{"id", "day"}) || u.Inserted != nil || u.Updated != nil || *u.Skipped != 0 {
 		t.Fatalf("an upsert: %+v", u)
 	}
+	// A created table: no rows or counts (whatever the record says), its key.
+	if c := ws[3]; c.Op != "create_table" || c.Created == nil || !*c.Created || c.Rows != 0 || c.Inserted != nil ||
+		!reflect.DeepEqual(c.Key, []string{"id"}) || ws[0].Created != nil {
+		t.Fatalf("a table created: %+v", c)
+	}
+	if c := ws[4]; c.Created == nil || *c.Created || c.Key != nil {
+		t.Fatalf("a table there already: %+v", c)
+	}
 	fa.mu.Lock()
 	rows := fa.rows
 	fa.mu.Unlock()
-	if len(rows) != 6 {
+	if len(rows) != 9 {
 		t.Fatalf("audit rows: %+v", rows)
 	}
-	for i, want := range []int{200, 403, 502, 200, 200, 403} {
+	for i, want := range []int{200, 403, 502, 200, 200, 403, 200, 200, 403} {
 		r := rows[i]
 		if r.Action != ActionWrite || r.Status != want || r.Actor != "alice" || r.SpaceID != "s1" || r.Target != "run1" || r.Via != "fetcher" {
 			t.Fatalf("audit row %d: %+v", i, r)
@@ -327,6 +389,9 @@ func TestFetcherWrites(t *testing.T) {
 		3: "append (key id) crm public.scores: 3 rows (1 inserted, 0 updated, 2 skipped), 120 bytes",
 		4: "upsert (key id, day) crm crm.scores: 3 rows (0 skipped), 120 bytes",
 		5: "upsert (key id) crm public.events refused: public.events isn't one",
+		6: "create_table (key id) crm reports.daily: created",
+		7: "create_table crm reports.daily: there already, as asked (nothing changed)",
+		8: "create_table crm public.x refused: public isn't one of the schemas",
 	} {
 		if !strings.Contains(rows[i].Detail, want) {
 			t.Errorf("detail %d: %q, want %q", i, rows[i].Detail, want)
@@ -337,12 +402,12 @@ func TestFetcherWrites(t *testing.T) {
 	scfg, srec := config(Scope{SpaceID: "s1", Session: true})
 	skey, _ := hex.DecodeString(scfg.Writes.Key)
 	srec(sign(skey, ok))
-	if ws, _ := db.RunWrites(ctx, "run1"); len(ws) != 3 {
+	if ws, _ := db.RunWrites(ctx, "run1"); len(ws) != 5 {
 		t.Fatalf("a session's write on a run: %+v", ws)
 	}
 	fa.mu.Lock()
 	defer fa.mu.Unlock()
-	if len(fa.rows) != 7 {
+	if len(fa.rows) != 10 {
 		t.Fatalf("a session's write not audited: %+v", fa.rows)
 	}
 }

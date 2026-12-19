@@ -120,12 +120,13 @@ type Patch struct {
 	Name     *string
 	Settings map[string]any
 	Secret   *SecretInput
-	// Access, WriteTables, UpsertTables and WritePrefix, when given,
-	// replace theirs; access read drops the targets.
-	Access       *string
-	WriteTables  *[]string
-	UpsertTables *[]string
-	WritePrefix  *string
+	// Access, WriteTables, UpsertTables, CreateSchemas and WritePrefix,
+	// when given, replace theirs; access read drops the targets.
+	Access        *string
+	WriteTables   *[]string
+	UpsertTables  *[]string
+	CreateSchemas *[]string
+	WritePrefix   *string
 }
 
 // SecretView describes a credential without revealing it.
@@ -143,13 +144,14 @@ type View struct {
 	Settings map[string]any `json:"settings"`
 	Secret   SecretView     `json:"secret"`
 	// Access is read or read_write; a writable one names its targets.
-	Access       string    `json:"access"`
-	WriteTables  []string  `json:"write_tables,omitempty"`
-	UpsertTables []string  `json:"upsert_tables,omitempty"`
-	WritePrefix  string    `json:"write_prefix,omitempty"`
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
-	UsedBy       []Use     `json:"used_by,omitempty"`
+	Access        string    `json:"access"`
+	WriteTables   []string  `json:"write_tables,omitempty"`
+	UpsertTables  []string  `json:"upsert_tables,omitempty"`
+	CreateSchemas []string  `json:"create_schemas,omitempty"`
+	WritePrefix   string    `json:"write_prefix,omitempty"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
+	UsedBy        []Use     `json:"used_by,omitempty"`
 }
 
 // Use is a place a connection is bound.
@@ -171,7 +173,7 @@ func view(c store.Connection) View {
 		v.Secret.Provider = ""
 	}
 	w := writesOf(c)
-	v.Access, v.WriteTables, v.UpsertTables, v.WritePrefix = w.Access, w.Tables, w.Upserts, w.Prefix
+	v.Access, v.WriteTables, v.UpsertTables, v.CreateSchemas, v.WritePrefix = w.Access, w.Tables, w.Upserts, w.Creates, w.Prefix
 	return v
 }
 
@@ -335,8 +337,8 @@ func (s *Service) Update(ctx context.Context, owner, id string, p Patch) (View, 
 	w := writesOf(c)
 	if p.Access != nil {
 		w.Access = *p.Access
-		if w.Access == AccessRead && p.WriteTables == nil && p.WritePrefix == nil && p.UpsertTables == nil {
-			w.Tables, w.Prefix, w.Upserts = nil, "", nil
+		if w.Access == AccessRead && p.WriteTables == nil && p.WritePrefix == nil && p.UpsertTables == nil && p.CreateSchemas == nil {
+			w.Tables, w.Prefix, w.Upserts, w.Creates = nil, "", nil, nil
 		}
 	}
 	if p.WriteTables != nil {
@@ -344,6 +346,9 @@ func (s *Service) Update(ctx context.Context, owner, id string, p Patch) (View, 
 	}
 	if p.UpsertTables != nil {
 		w.Upserts = *p.UpsertTables
+	}
+	if p.CreateSchemas != nil {
+		w.Creates = *p.CreateSchemas
 	}
 	if p.WritePrefix != nil {
 		w.Prefix = *p.WritePrefix
