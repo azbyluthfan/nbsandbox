@@ -45,6 +45,8 @@ def main():
                 compute(page)
             if only in (None, "", "reports"):
                 reports(page)
+            if only in (None, "", "rendered"):
+                rendered(page)
         except Exception:
             page.screenshot(path=f"{OUT}/failed.png")
             raise
@@ -278,6 +280,40 @@ def reports(page):
     page.get_by_role("heading", name="Change crm-prod").locator("xpath=..").evaluate("e => e.scrollTop = e.scrollHeight")
     shot(page, "24-connection-writes")
     page.keyboard.press("Escape")
+
+
+def rendered(page):
+    """The reports space's README shown rendered, with its diagram; a run's
+    interactive chart previewed."""
+    space = os.environ.get("TOUR_REPORTS_SPACE", "")
+    if not space:
+        print("no reports space: skipping 25-26")
+        return
+
+    # 25. A Markdown file opens rendered: a table, a Mermaid diagram, a task list.
+    page.goto(f"{BASE}/#/{USER}/{space}/f/README.md")
+    page.reload()
+    frame = page.frame_locator("iframe.preview-frame")
+    expect(frame.locator("h1")).to_have_text("Quarterly reports", timeout=15_000)
+    expect(frame.locator(".mermaid svg")).to_be_visible(timeout=15_000)
+    time.sleep(1)
+    shot(page, "25-markdown")
+
+    # 26. A run's chart, saved as one HTML page, previewed: Vega draws it in
+    # the sandboxed frame, with no network.
+    page.goto(f"{BASE}/#/{USER}/{space}/f/charts.ipynb")
+    page.locator(".cm-content:visible").first.wait_for()
+    page.get_by_role("button", name="Run", exact=True).click()
+    page.wait_for_url(re.compile(r".*/r/[0-9a-f-]+$"))
+    expect(page.get_by_text("run finished: succeeded")).to_be_visible(timeout=180_000)
+    row = page.locator("li, tr", has_text="chart.html").filter(has=page.get_by_role("button", name="Preview")).first
+    row.get_by_role("button", name="Preview").click()
+    expect(page.frame_locator("iframe.preview-frame").locator(".vega-embed svg, .vega-embed canvas").first).to_be_visible(timeout=30_000)
+    time.sleep(1.5)
+    page.locator("iframe.preview-frame").scroll_into_view_if_needed()
+    page.mouse.wheel(0, 200)
+    time.sleep(0.5)
+    shot(page, "26-chart-preview")
 
 
 if __name__ == "__main__":

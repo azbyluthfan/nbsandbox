@@ -77,6 +77,7 @@ with open(os.path.join(out, "chart.vl.json"), "w") as f:
 - **Runs have no network.** Without `inline=True` the page loads the Vega libraries from a CDN, and draws nothing where the CDN can't be reached; with it, the libraries are in the page (vl-convert supplies them), so it opens anywhere, offline too.
 - **In the notebook**, Altair's default display also loads the libraries from a CDN, and `output.html` runs no scripts: `alt.renderers.enable("svg")` (or `"png"`) shows the chart as an image instead.
 - **vl-convert draws the images** itself, with no browser: saving a PNG takes a fraction of a second.
+- **In the web UI**, **Preview** on the HTML page shows the chart live (its scripts run in a sandbox with no network, so the libraries must be inside the page), and Markdown files a run writes are shown rendered ([tour, step 26](../start/tour.md#26-an-interactive-chart)).
 
 [examples/notebooks/charts.ipynb](../../examples/notebooks/charts.ipynb) saves one chart in all three forms.
 
