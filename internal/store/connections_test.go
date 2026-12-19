@@ -48,6 +48,20 @@ func TestConnectionsBelongToTheirOwner(t *testing.T) {
 	if err := db.DeleteConnection(ctx, "bob", "c1"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("bob deletes alice's: %v", err)
 	}
+	// A run's start reads the connection whoever owns it.
+	if got, err := db.ConnectionByID(ctx, "c1"); err != nil || got.Owner != "alice" || got.Name != "renamed" {
+		t.Fatalf("by ID: %+v %v", got, err)
+	}
+	if _, err := db.ConnectionByID(ctx, "nope"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("a missing connection by ID: %v", err)
+	}
+	// No run or session resolved any names: empty maps, not errors.
+	if m, err := db.RunConnections(ctx, "no-run"); err != nil || len(m) != 0 {
+		t.Fatalf("a run's connections: %v %v", m, err)
+	}
+	if m, err := db.SessionConnections(ctx, "no-session"); err != nil || len(m) != 0 {
+		t.Fatalf("a session's connections: %v %v", m, err)
+	}
 }
 
 func TestSpaceBindings(t *testing.T) {

@@ -403,7 +403,11 @@ func (db *DB) RunConnections(ctx context.Context, runID string) (map[string]stri
 // ConnectionByID returns a connection whoever owns it (run start: the run
 // already settled whose it is).
 func (db *DB) ConnectionByID(ctx context.Context, id string) (Connection, error) {
-	return scanConnection(db.r.QueryRowContext(ctx, "SELECT "+connectionCols+" FROM connections WHERE id = ?", id))
+	c, err := scanConnection(db.r.QueryRowContext(ctx, "SELECT "+connectionCols+" FROM connections WHERE id = ?", id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return Connection{}, ErrNotFound
+	}
+	return c, err
 }
 
 // SessionConnections returns which connection each of a session's names

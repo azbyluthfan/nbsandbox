@@ -256,3 +256,29 @@ func TestTakeDuePauses(t *testing.T) {
 		t.Fatal("a paused schedule taken")
 	}
 }
+
+func TestUpdateSchedule(t *testing.T) {
+	ctx := context.Background()
+	db := openTest(t)
+	seedSpace(t, db, "s1")
+	at := time.UnixMilli(time.Now().UnixMilli())
+	s := seedSchedule(t, db, "s1", "a", at)
+	next := at.Add(24 * time.Hour)
+	s.Cron, s.TimeZone, s.ParametersJSON, s.Environment, s.Size = "30 7 * * 1-5", "Asia/Jakarta", `{"region":"bandung"}`, "prod", "large"
+	s.NextFireAt, s.UpdatedAt = next, next
+	if err := db.UpdateSchedule(ctx, s); err != nil {
+		t.Fatal(err)
+	}
+	got, err := db.GetSchedule(ctx, "s1", "a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Cron != s.Cron || got.TimeZone != s.TimeZone || got.ParametersJSON != s.ParametersJSON ||
+		got.Environment != "prod" || got.Size != "large" || !got.NextFireAt.Equal(next) {
+		t.Fatalf("after the update: %+v", got)
+	}
+	s.ID = "00000000-0000-4000-8000-0000000000aa"
+	if err := db.UpdateSchedule(ctx, s); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("updating a missing schedule: %v", err)
+	}
+}
