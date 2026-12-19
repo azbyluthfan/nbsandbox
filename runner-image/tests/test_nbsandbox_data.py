@@ -134,6 +134,23 @@ class DataTest(unittest.TestCase):
         self.assertEqual(done["rows"], 1)
         self.assertEqual(self.server.puts[-1][0], {"op": "append", "name": "crm", "table": "public.scores"})
 
+    def test_keyed_append_and_upsert(self):
+        self.env()
+        self.server.puts.clear()
+        nbsandbox.append(pa.table({"id": [3]}), "crm", "public.scores", key=["id"])
+        self.assertEqual(self.server.puts[-1][0], {"op": "append", "name": "crm", "table": "public.scores", "key": ["id"]})
+        nbsandbox.append(pa.table({"id": [3]}), "crm", "public.scores", key="id")
+        self.assertEqual(self.server.puts[-1][0]["key"], "id")
+        done = nbsandbox.upsert(pa.table({"id": [3], "day": ["d"]}), "crm", "public.scores", key=("id", "day"))
+        self.assertEqual(done["rows"], 1)
+        self.assertEqual(self.server.puts[-1][0], {"op": "upsert", "name": "crm", "table": "public.scores", "key": ["id", "day"]})
+        with self.assertRaisesRegex(TypeError, "key is the column"):
+            nbsandbox.upsert(pa.table({"id": [3]}), "crm", "public.scores", None)
+        for bad in (5, [], [1], {"id": 1}):
+            with self.assertRaisesRegex(TypeError, "key must be a column's name"):
+                nbsandbox.append(pa.table({"id": [3]}), "crm", "public.scores", key=bad)
+        self.assertEqual(len(self.server.puts), 3)
+
     def test_write_refused(self):
         self.env()
         with self.assertRaises(nbsandbox.WriteError) as e:
