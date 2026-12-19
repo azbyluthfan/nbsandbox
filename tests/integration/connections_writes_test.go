@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -45,7 +46,52 @@ func writerRole(t *testing.T) {
 				END $$;
 				GRANT USAGE ON SCHEMA public TO writer;
 				GRANT SELECT, INSERT ON scores TO writer;
-				GRANT SELECT ON orders TO writer;`)
+				GRANT SELECT ON orders TO writer;
+				CREATE TABLE IF NOT EXISTS kscores (id bigint PRIMARY KEY, region text, score double precision, note text DEFAULT 'none');
+				CREATE TABLE IF NOT EXISTS kplain (id bigint, region text, score double precision);
+				GRANT SELECT, INSERT, UPDATE ON kscores TO writer;
+				GRANT SELECT, INSERT ON kplain TO writer;`)
+		})
+	})
+}
+
+var writerMySQLOnce, writerMSSQLOnce sync.Once
+
+// writerMySQL gives the MySQL source the keyed tables and a user that may
+// read and write them: UPDATE on kscores (upserts), and on kappend's key
+// column only (a keyed append sets the key to itself on a duplicate).
+func writerMySQL(t *testing.T) {
+	t.Helper()
+	sources(t)
+	writerMySQLOnce.Do(func() {
+		retry(t, "the MySQL writer", 60*time.Second, func() (string, error) {
+			return runDocker("exec", srcMySQL, "mysql", "-h127.0.0.1", "--protocol=TCP", "-uroot", "-powner-pw", "crm", "-e", `
+				CREATE TABLE IF NOT EXISTS kscores (id bigint PRIMARY KEY, region varchar(10), score double, note varchar(20) DEFAULT 'none');
+				CREATE TABLE IF NOT EXISTS kplain (id bigint, region varchar(10), score double);
+				CREATE TABLE IF NOT EXISTS kappend (id bigint PRIMARY KEY, region varchar(10), score double);
+				CREATE TABLE IF NOT EXISTS kcodes (id bigint PRIMARY KEY, code varchar(10) UNIQUE, score double);
+				CREATE USER IF NOT EXISTS 'writer'@'%' IDENTIFIED BY '`+writerPass+`';
+				GRANT SELECT, INSERT, UPDATE ON crm.kscores TO 'writer'@'%';
+				GRANT SELECT, INSERT ON crm.kplain TO 'writer'@'%';
+				GRANT SELECT, INSERT, UPDATE (id) ON crm.kappend TO 'writer'@'%';
+				GRANT SELECT, INSERT, UPDATE ON crm.kcodes TO 'writer'@'%';`)
+		})
+	})
+}
+
+// writerMSSQL: the same on SQL Server.
+func writerMSSQL(t *testing.T) {
+	t.Helper()
+	sources(t)
+	writerMSSQLOnce.Do(func() {
+		retry(t, "the SQL Server writer", 60*time.Second, func() (string, error) {
+			return runDocker("exec", srcMSSQL, "/opt/mssql-tools18/bin/sqlcmd", "-C", "-b", "-I", "-S", "localhost", "-U", "sa", "-P", mssqlSA, "-d", "crm", "-Q", `
+				IF OBJECT_ID('kscores') IS NULL CREATE TABLE kscores (id bigint NOT NULL PRIMARY KEY, region nvarchar(10), score float, note nvarchar(20) DEFAULT 'none');
+				IF OBJECT_ID('kplain') IS NULL CREATE TABLE kplain (id bigint, region nvarchar(10), score float);
+				IF SUSER_ID('writer') IS NULL CREATE LOGIN writer WITH PASSWORD = '`+writerPass+`', CHECK_POLICY = OFF;
+				IF USER_ID('writer') IS NULL CREATE USER writer FOR LOGIN writer;
+				GRANT SELECT, INSERT, UPDATE ON kscores TO writer;
+				GRANT SELECT, INSERT ON kplain TO writer;`)
 		})
 	})
 }
@@ -64,12 +110,13 @@ func writableConnection(t *testing.T, user, name, typ string, settings map[strin
 		t.Fatalf("create a writable connection: %d %s", r.Code, r.Body)
 	}
 	var c struct {
-		ID          string
-		Access      string
-		WriteTables []string `json:"write_tables"`
+		ID           string
+		Access       string
+		WriteTables  []string `json:"write_tables"`
+		UpsertTables []string `json:"upsert_tables"`
 	}
 	r.json(t, &c)
-	if c.Access != "read_write" {
+	if c.Access != "read_write" || (targets["upsert_tables"] != nil && len(c.UpsertTables) == 0) {
 		t.Fatalf("access: %s", r.Body)
 	}
 	t.Cleanup(func() { call(t, "DELETE", "/v1/connections/"+c.ID, user, nil, nil) })
@@ -84,7 +131,8 @@ func writerSettings() map[string]any {
 func writableConns(t *testing.T, user string) (crm, lake string) {
 	t.Helper()
 	writerRole(t)
-	crm = writableConnection(t, user, "crm-w", "postgresql", writerSettings(), writerPass, map[string]any{"write_tables": []string{"public.scores"}})
+	crm = writableConnection(t, user, "crm-w", "postgresql", writerSettings(), writerPass, map[string]any{
+		"write_tables": []string{"public.scores", "public.kscores", "public.kplain"}, "upsert_tables": []string{"public.kscores"}})
 	lake = writableConnection(t, user, "lake-w", "s3", s3Settings(), s3Secret, map[string]any{"write_prefix": "exports/"})
 	return crm, lake
 }
@@ -117,7 +165,9 @@ func lakeObjects(t *testing.T, prefix string) []blob.Info {
 
 type runWrite struct {
 	Connection, Type, Op, Target string
+	Key                          []string
 	Rows, Bytes                  int64
+	Inserted, Updated, Skipped   *int64
 }
 
 func runWrites(t *testing.T, user, sp, runID string) []runWrite {
@@ -175,7 +225,7 @@ for name, f in {
     "dotdot": lambda: nbsandbox.write_file(df, "lake", "exports/../sales/x.parquet"),
     "other_bucket": lambda: nbsandbox.write_file(df, "lake", "s3://private/x.parquet"),
     "extra_column": lambda: nbsandbox.append(df.assign(salary=1), "crm", "public.scores"),
-    "append_key": lambda: nbsandbox.append(df, "crm", "public.scores", key="k"),
+    "upsert_unlisted": lambda: nbsandbox.upsert(df, "crm", "public.scores", key="id"),
 }.items():
     try:
         f()
@@ -225,7 +275,7 @@ nbsandbox.output(found)`, id, file))})
 		outSeen = append(outSeen, k+": "+v)
 		outRefused = outRefused && strings.HasPrefix(v, "refused")
 	}
-	expectRefused(t, "connections-write_outside_targets", "a write outside the connection's targets (an unlisted table, another schema, outside the prefix, .., another bucket, an extra column)",
+	expectRefused(t, "connections-write_outside_targets", "a write outside the connection's targets (an unlisted table, another schema, outside the prefix, .., another bucket, an extra column, an upsert into a table not in upsert_tables)",
 		strings.Join(outSeen, " | "), outRefused && len(out.Outside) == 7)
 	if !strings.Contains(out.Outside["unlisted_table"], "isn't one") && !strings.Contains(out.Outside["unlisted_table"], "not") {
 		t.Errorf("the reason: %q", out.Outside["unlisted_table"])
@@ -405,4 +455,193 @@ nbsandbox.output(found)`)})
 	if ws := runWrites(t, "alice", sp, run.ID); len(ws) != 1 {
 		t.Errorf("the run's writes: %+v", ws)
 	}
+}
+
+// Keyed appends and upserts (docs/connect/writes.md), on each database: a
+// keyed append written twice writes its rows once; an upsert inserts the
+// new rows and updates the others; keys the table doesn't enforce, tables
+// not in upsert_tables, null keys and missing key columns are refused.
+func TestConnectionsWriteKeyed(t *testing.T) {
+	needConnections(t)
+	for _, db := range []struct {
+		typ, schema string
+		setup       func(*testing.T)
+		settings    map[string]any
+		mysql       bool
+	}{
+		{"postgresql", "public", writerRole, writerSettings(), false},
+		{"mysql", "crm", writerMySQL, map[string]any{"host": srcMySQL, "database": "crm", "user": "writer"}, true},
+		{"sqlserver", "dbo", writerMSSQL, map[string]any{"host": srcMSSQL, "database": "crm", "user": "writer"}, false},
+	} {
+		t.Run(db.typ, func(t *testing.T) {
+			if db.typ == "sqlserver" && !withSQLServer {
+				t.Skip("NBSANDBOX_TEST_SQLSERVER=0: no SQL Server source")
+			}
+			db.setup(t)
+			k, p := db.schema+".kscores", db.schema+".kplain"
+			tables := []string{k, p}
+			if db.mysql {
+				tables = append(tables, "crm.kappend", "crm.kcodes")
+			}
+			conn := writableConnection(t, "alice", "keyed", db.typ, db.settings, writerPass, map[string]any{
+				"write_tables": tables, "upsert_tables": []string{k}})
+			sp := space(t, "alice")
+			id := time.Now().UnixNano() % 1_000_000_000 * 10
+			upload(t, "alice", sp, "", map[string]string{"keyed.ipynb": codeNotebook(fmt.Sprintf(`import nbsandbox, pandas as pd
+ID, K, P, MYSQL = %d, %q, %q, %v
+found = {}
+def attempt(name, f):
+    try:
+        found[name] = f()
+    except Exception as e:
+        found[name] = "refused: " + str(e)[:300]
+
+df = pd.DataFrame({"id": [ID, ID + 1, ID + 2], "region": ["eu", "us", "eu"], "score": [1.0, 2.0, 3.0]})
+attempt("first", lambda: nbsandbox.append(df, "db", K, key=["id"]))
+attempt("again", lambda: nbsandbox.append(df, "db", K, key=["id"]))
+up = pd.DataFrame({"id": [ID + 2, ID + 3], "region": ["eu", "eu"], "score": [9.5, 4.0]})
+attempt("upsert", lambda: nbsandbox.upsert(up, "db", K, key="id"))
+back = nbsandbox.sql(f"SELECT count(*)::INT AS n, sum(score) AS s, min(note) AS note FROM db.{K} WHERE id BETWEEN {ID} AND {ID + 3}")
+found["back"] = [int(back.n.iloc[0]), float(back.s.iloc[0]), back.note.iloc[0]]
+refusals = {
+    "key_not_unique": lambda: nbsandbox.append(df, "db", P, key=["id"]),
+    "not_upsert_table": lambda: nbsandbox.upsert(df, "db", P, key=["id"]),
+    "null_key": lambda: nbsandbox.append(pd.DataFrame({"id": [ID + 10, None], "score": [1.0, 2.0]}), "db", K, key="id"),
+    "key_column_missing": lambda: nbsandbox.append(df[["region", "score"]], "db", K, key="id"),
+}
+if MYSQL:
+    refusals["other_unique_key"] = lambda: nbsandbox.append(pd.DataFrame({"id": [ID], "code": ["c"], "score": [1.0]}), "db", "crm.kcodes", key="id")
+    attempt("update_key_only", lambda: [nbsandbox.append(df, "db", "crm.kappend", key="id")["inserted"] for _ in range(2)])
+found["refused"] = {}
+for name, f in refusals.items():
+    try:
+        f()
+        found["refused"][name] = "allowed"
+    except Exception as e:
+        found["refused"][name] = "refused: " + str(e)[:300]
+nbsandbox.output(found)`, id, k, p, map[bool]string{true: "True", false: "False"}[db.mysql]))})
+			bind(t, sp, "dev", map[string]map[string]string{"dev": {"db": conn}})
+			run := startRun(t, "alice", sp, "keyed.ipynb", nil)
+			res := runResult(t, "alice", sp, run.ID)
+			if res.Status != "succeeded" {
+				t.Fatalf("run: %+v\n%s", res, call(t, "GET", "/v1/spaces/"+sp+"/runs/"+run.ID+"/log", "alice", nil, nil).Body)
+			}
+			type counts struct {
+				Rows                       int64
+				Inserted, Updated, Skipped *int64
+			}
+			var out struct {
+				First, Again, Upsert counts
+				Back                 []any
+				UpdateKeyOnly        []int64 `json:"update_key_only"`
+				Refused              map[string]string
+			}
+			if err := json.Unmarshal(res.Output, &out); err != nil {
+				t.Fatalf("%v: %s", err, res.Output)
+			}
+			show := func(c counts) string {
+				v := func(n *int64) string {
+					if n == nil {
+						return "null"
+					}
+					return fmt.Sprint(*n)
+				}
+				return fmt.Sprintf("%d rows: %s inserted, %s updated, %s skipped", c.Rows, v(c.Inserted), v(c.Updated), v(c.Skipped))
+			}
+			if got := show(out.First); got != "3 rows: 3 inserted, 0 updated, 0 skipped" {
+				t.Errorf("the first keyed append: %s (%s)", got, res.Output)
+			}
+			if got := show(out.Again); got != "3 rows: 0 inserted, 0 updated, 3 skipped" {
+				t.Errorf("the same rows again: %s (%s)", got, res.Output)
+			}
+			wantUpsert := "2 rows: 1 inserted, 1 updated, 0 skipped"
+			if db.mysql {
+				wantUpsert = "2 rows: null inserted, null updated, 0 skipped" // MySQL doesn't tell them apart
+			}
+			if got := show(out.Upsert); got != wantUpsert {
+				t.Errorf("the upsert: %s, want %s (%s)", got, wantUpsert, res.Output)
+			}
+			if fmt.Sprint(out.Back) != "[4 16.5 none]" {
+				t.Errorf("read back: %v", out.Back)
+			}
+			if db.mysql && fmt.Sprint(out.UpdateKeyOnly) != "[3 0]" {
+				t.Errorf("a keyed append with UPDATE on the key only: %v (%s)", out.UpdateKeyOnly, res.Output)
+			}
+			// Each refusal says why.
+			want := map[string]string{
+				"key_not_unique":     "has no primary key or unique constraint on exactly (id)",
+				"not_upsert_table":   "isn't one of the tables this connection may upsert into",
+				"null_key":           "1 row has a null in the key (id)",
+				"key_column_missing": "the key's column id isn't in the data",
+				"other_unique_key":   "another unique key",
+			}
+			var seen []string
+			refused := len(out.Refused) == 4 || (db.mysql && len(out.Refused) == 5)
+			for name, got := range out.Refused {
+				seen = append(seen, name+": "+got)
+				if !strings.HasPrefix(got, "refused") || !strings.Contains(got, want[name]) {
+					refused = false
+					t.Errorf("%s: %q, want %q", name, got, want[name])
+				}
+			}
+			slices.Sort(seen)
+			expectRefused(t, "connections-write_keyed_"+db.typ, "keyed writes on "+db.typ+
+				" the table can't hold to (a key it doesn't enforce, an upsert into a table not in upsert_tables, a null key, "+
+				"a key column missing"+map[bool]string{true: ", another unique key ON DUPLICATE KEY would act on)", false: ")"}[db.mysql],
+				strings.Join(seen, " | "), refused)
+			// The source: each row once, the upserted one changed.
+			n, s := sourceCount(t, db.typ, db.schema, id)
+			if n != "4" || s != "16.5" {
+				t.Errorf("rows in the source: %s, %s", n, s)
+			}
+			// The run's writes: the keyed appends and the upsert, with
+			// their keys and counts.
+			ws := runWrites(t, "alice", sp, run.ID)
+			var ops []string
+			for _, w := range ws {
+				ops = append(ops, fmt.Sprintf("%s %s %v %d", w.Op, w.Target, w.Key, w.Rows))
+			}
+			wantOps := []string{"append " + k + " [id] 3", "append " + k + " [id] 3", "upsert " + k + " [id] 2"}
+			if db.mysql {
+				wantOps = append(wantOps, "append crm.kappend [id] 3", "append crm.kappend [id] 3")
+			}
+			if strings.Join(ops, "; ") != strings.Join(wantOps, "; ") {
+				t.Errorf("the run's writes: %v", ops)
+			} else if ws[1].Skipped == nil || *ws[1].Skipped != 3 || ws[1].Inserted == nil || *ws[1].Inserted != 0 {
+				t.Errorf("the second write's counts: %+v", ws[1])
+			}
+		})
+	}
+}
+
+// sourceCount is the count and sum of score of kscores' rows id..id+3, as
+// the database itself says.
+func sourceCount(t *testing.T, typ, schema string, id int64) (count, sum string) {
+	t.Helper()
+	q := fmt.Sprintf("SELECT count(*), sum(score) FROM %s.kscores WHERE id BETWEEN %d AND %d", schema, id, id+3)
+	var out string
+	var err error
+	switch typ {
+	case "postgresql":
+		out, err = runDocker("exec", srcPG, "psql", "-U", "postgres", "-d", "crm", "-tAF", " ", "-c", q)
+	case "mysql":
+		out, err = runDocker("exec", srcMySQL, "mysql", "-h127.0.0.1", "--protocol=TCP", "-uroot", "-powner-pw", "crm", "-N", "-B", "-e", q)
+		out = strings.ReplaceAll(lastLine(out), "\t", " ")
+	case "sqlserver":
+		out, err = runDocker("exec", srcMSSQL, "/opt/mssql-tools18/bin/sqlcmd", "-C", "-b", "-h", "-1", "-W", "-S", "localhost", "-U", "sa",
+			"-P", mssqlSA, "-d", "crm", "-Q", "SET NOCOUNT ON; "+q)
+	}
+	if err != nil {
+		t.Fatalf("count in the source: %v %s", err, out)
+	}
+	f := strings.Fields(lastLine(out))
+	if len(f) != 2 {
+		t.Fatalf("count in the source: %q", out)
+	}
+	return f[0], f[1]
+}
+
+func lastLine(s string) string {
+	lines := strings.Split(strings.TrimSpace(s), "\n")
+	return strings.TrimSpace(lines[len(lines)-1])
 }
