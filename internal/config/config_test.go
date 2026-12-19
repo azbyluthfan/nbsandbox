@@ -678,6 +678,7 @@ func TestImageCatalog(t *testing.T) {
 		"a tag":            func(s *Settings) { s.Images.Catalog["docs"] = CatalogImage{Ref: "ghcr.io/acme/docs:1.0"} },
 		"short digest":     func(s *Settings) { s.Images.Catalog["docs"] = CatalogImage{Ref: "ghcr.io/acme/docs@sha256:4f"} },
 		"other registry":   func(s *Settings) { s.Images.AllowedRegistries = []string{"ghcr.io/other/"} },
+		"registry prefix":  func(s *Settings) { s.Images.AllowedRegistries = []string{"ghcr.io/ac"} },
 		"no registries":    func(s *Settings) { s.Images.AllowedRegistries = nil },
 		"default":          func(s *Settings) { s.Images.Catalog["default"] = CatalogImage{Ref: ref} },
 		"bad name":         func(s *Settings) { s.Images.Catalog["Docs!"] = CatalogImage{Ref: ref} },
@@ -709,5 +710,27 @@ func TestImageCatalog(t *testing.T) {
 	}
 	if names := ok().ImageNames(); len(names) != 1 || names[0] != "docs" {
 		t.Fatalf("names %v", names)
+	}
+}
+
+// An allowed registry is a path: it covers refs below it, never a longer
+// name that merely starts with it.
+func TestImageRegistryPath(t *testing.T) {
+	for _, c := range []struct {
+		ref, registry string
+		want          bool
+	}{
+		{"ghcr.io/acme/docs@sha256:4f", "ghcr.io/acme/", true},
+		{"ghcr.io/acme/docs@sha256:4f", "ghcr.io/acme", true},
+		{"ghcr.io/acme@sha256:4f", "ghcr.io/acme", true},
+		{"ghcr.io/acme-evil/docs@sha256:4f", "ghcr.io/acme", false},
+		{"ghcr.io/acme-evil/docs@sha256:4f", "ghcr.io/ac", false},
+		{"ghcr.io/acmedocs@sha256:4f", "ghcr.io/acme", false},
+		{"ghcr.io.evil.com/docs@sha256:4f", "ghcr.io", false},
+		{"ghcr.io/docs@sha256:4f", "ghcr.io", true},
+	} {
+		if got := underPath(c.ref, c.registry); got != c.want {
+			t.Errorf("underPath(%q, %q) = %v, want %v", c.ref, c.registry, got, c.want)
+		}
 	}
 }

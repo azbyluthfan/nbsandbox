@@ -29,7 +29,7 @@ cat config/settings.yaml
 cat <<YAML
 
 images:
-  allowed_registries: ["${ref%@*}@"]
+  allowed_registries: ["${ref%@*}"]
   catalog:
     derived:
       ref: $ref

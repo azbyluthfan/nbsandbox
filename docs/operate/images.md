@@ -21,7 +21,7 @@ images:
 
 nbsandboxd refuses to start when:
 - a `ref` isn't pinned by digest (`repo@sha256:<64 hex>`): a tag alone could change what runs without the settings changing;
-- a `ref` doesn't start with one of `allowed_registries` (a prefix: include the trailing `/`);
+- a `ref` isn't in one of `allowed_registries`, each a registry or repository path: `ghcr.io/acme` allows `ghcr.io/acme/…` but not `ghcr.io/acme-tools/…`;
 - a name isn't a run size's kind of name (`a-z`, `0-9`, `_`, `-`, starting with a letter), or is `default` (the runner image's);
 - an image isn't `trusted` and runs have no sandbox ([below](#runtimes-and-trust)).
 

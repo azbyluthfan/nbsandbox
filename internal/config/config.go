@@ -556,11 +556,25 @@ func (s Settings) sandboxed() bool {
 
 func (s Settings) allowedRegistry(ref string) bool {
 	for _, r := range s.Images.AllowedRegistries {
-		if r = strings.TrimSpace(r); r != "" && strings.HasPrefix(ref, r) {
+		if r = strings.TrimSpace(r); r != "" && underPath(ref, r) {
 			return true
 		}
 	}
 	return false
+}
+
+// underPath reports whether ref is in the registry or repository path r:
+// r itself, or below it at a path boundary, so ghcr.io/acme covers
+// ghcr.io/acme/x and ghcr.io/acme@sha256:… but never ghcr.io/acme-evil/x.
+func underPath(ref, r string) bool {
+	if !strings.HasPrefix(ref, r) {
+		return false
+	}
+	if strings.HasSuffix(r, "/") {
+		return true
+	}
+	rest := ref[len(r):]
+	return strings.HasPrefix(rest, "/") || strings.HasPrefix(rest, "@")
 }
 
 // ImageNames are the catalog's names (without default), sorted.
