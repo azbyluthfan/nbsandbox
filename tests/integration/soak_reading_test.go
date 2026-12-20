@@ -113,6 +113,15 @@ func soakRead(t *testing.T, sp string, n int) {
 		r := jsonCall(t, "POST", "/v1/spaces/"+sp+"/functions/totals/invoke?wait=50s", who, map[string]any{"environment": "dev"}, nil)
 		var res callerResult
 		_ = json.Unmarshal(r.Body, &res)
+		if r.Code == http.StatusAccepted {
+			// Still running when the wait ran out, as the API allows under load:
+			// wait for the result as a client would.
+			var v struct{ ID string }
+			_ = json.Unmarshal(r.Body, &v)
+			r = call(t, "GET", "/v1/spaces/"+sp+"/runs/"+v.ID+"/result?wait=50s", who, nil, nil)
+			res = callerResult{}
+			_ = json.Unmarshal(r.Body, &res)
+		}
 		if res.Status != "succeeded" || compact(res.Output) != compact([]byte(want)) {
 			t.Errorf("function call %d (%s): %d %s", n, who, r.Code, r.Body)
 		}
