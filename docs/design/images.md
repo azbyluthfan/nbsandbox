@@ -2,7 +2,7 @@
 
 # Plan: bring your own image
 
-**Status (2026-12-19):** built (B1 to B3). Where the build differs from the plan below:
+**Status (2026-12-21):** built (B1 to B3) and released in v0.8.0. Where the build differs from the plan below:
 - **Docker pulls are anonymous:** nbsandboxd pulls through the Docker API without registry credentials, so the host's `docker login` isn't used. For a private registry the operator pulls the image on each Docker host; nbsandboxd uses it once it is there.
 - **Published versions' digests are pulled ahead, not on first use:** every minute each worker pulls and reads the digests that published function versions use (for image names still in the catalog), so an API node in a cluster never refuses a first call because no worker has the digest yet.
 - **A version on `default` records no digest:** its calls follow the runner image, which a release updates, as before.
