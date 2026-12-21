@@ -2,7 +2,7 @@
 
 # Plan: shared spaces
 
-**Status (2026-11-28):** built as below, in S1 to S4 (user documentation: [use/sharing.md](../use/sharing.md)). [Groups](#groups) added 2026-12-19.
+**Status (2026-11-28):** built as below, in S1 to S4 (user documentation: [use/sharing.md](../use/sharing.md)). [Groups](#groups) added 2026-12-19, released in v0.8.0.
 
 ## Today
 

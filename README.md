@@ -20,7 +20,7 @@ Run Jupyter notebooks headless, each in its own isolated sandbox, with live logs
 
 Every run executes in a **fresh, locked-down container or Pod**. Code in one space can't see another space's files, processes or memory, can't reach the network, and can't use up another run's resources. An automated test suite checks each of these and writes a report: Docker ([report](docs/isolation/isolation-report.md)), Linux with Docker Engine with `runc` and gVisor side by side ([report](docs/isolation/isolation-report-linux.md)), and Kubernetes ([report](docs/isolation/isolation-report-kubernetes.md)).
 
-> **Status:** v0.7, pre-1.0: the API is versioned (`/v1`) and follows the compatibility policy in [docs/reference/http-api.md](docs/reference/http-api.md#compatibility-policy), but expect changes between minor versions. See [Limitations](#limitations).
+> **Status:** v0.8, pre-1.0: the API is versioned (`/v1`) and follows the compatibility policy in [docs/reference/http-api.md](docs/reference/http-api.md#compatibility-policy), but expect changes between minor versions. See [Limitations](#limitations).
 
 **See it working:** [docs/start/tour.md](docs/start/tour.md) walks through the web editor and the API step by step, with a screenshot or the real output of each step.
 

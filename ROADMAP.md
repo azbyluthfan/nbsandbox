@@ -102,9 +102,9 @@ For agents and the jobs around them: notebooks and scripts on a schedule, tools 
 - **Writes to external sources:** a connection's owner makes a database or object storage connection writable, with its targets; a notebook appends rows to a listed table or writes a Parquet or CSV file under a listed folder, through its run's fetcher, recorded on the run and in the audit log ([connect/writes.md](docs/connect/writes.md)).
 - **Fonts and previews:** Noto fonts in the runner image, so text beyond Latin doesn't render as boxes; images, PDFs, workbooks and decks preview in the web UI ([use/web-ui.md](docs/use/web-ui.md)).
 
-## Built, not yet released (v0.8.0)
+## Released in v0.8.0
 
-For teams: the software and data a team needs, and access that follows the team.
+For teams: the software and data a team needs, and access that follows the team. The [CHANGELOG](CHANGELOG.md) has the detail.
 
 - **Bring your own image:** the operator lists more runner images, built `FROM` the runner image and pinned by digest; a space chooses one, and functions keep the digest they were published with ([use/images.md](docs/use/images.md), [operate/images.md](docs/operate/images.md)).
 - **Groups in shared spaces:** owners grant a role to an identity provider's group (or a users.yaml group), so a team's members get access as they join it ([auth/groups.md](docs/auth/groups.md)).
