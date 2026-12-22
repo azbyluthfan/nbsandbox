@@ -2,11 +2,19 @@
 
 All notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [SemVer](https://semver.org/) (see [docs/project/releasing.md](docs/project/releasing.md)).
 
-## [Unreleased]
+## [0.8.1] - 2026-12-22
 
 ### Security
 
 - **The web UI's bundled KaTeX is 0.18.10** (from 0.16.47), for [GHSA-238p-pmpm-9mq7](https://github.com/advisories/GHSA-238p-pmpm-9mq7) (CVE-2026-103923, low). KaTeX draws math in Mermaid diagrams in Markdown previews. Using it needs another flaw that pollutes JavaScript's object prototype first, and the preview frame has no network or access to the UI's page.
+
+### Known issue
+
+- **Pillow 13.0.0 in the runner image has an advisory without a fixed release yet:** [GHSA-rr9w-vmjp-9cg9](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9) (CVE-2026-137940, moderate). Dividing a crafted image's pixels with `ImageMath` can crash Python. In a run or session, that ends only the user's own notebook process, inside its sandbox.
+
+### Upgrading from 0.8.0
+
+- Nothing to change besides the version: use the 0.8.1 images and chart. No migration and no new settings. Releases before 0.8.0 don't have the KaTeX issue: they have no Mermaid.
 
 ## [0.8.0] - 2026-12-21
 
