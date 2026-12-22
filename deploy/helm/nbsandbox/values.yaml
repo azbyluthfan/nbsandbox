@@ -16,7 +16,7 @@ image:
 imagePullSecrets: []
 
 # The image notebooks run in (pinned by digest in production).
-runnerImage: ghcr.io/azbyluthfan/nbsandbox-runner:0.8.0
+runnerImage: ghcr.io/azbyluthfan/nbsandbox-runner:0.8.1
 
 # More runner images, each built FROM the runner image; a space picks one by
 # name (docs/operate/images.md). runnerImage is always "default". An image
@@ -107,7 +107,7 @@ packages:
   hosts: []                 # hosts builds may reach besides indexUrl's (a mirror's files)
   maxSize: 1GiB             # a set, unpacked
   cacheSize: 2GiB           # the sets a worker keeps unpacked
-  builderImage: ghcr.io/azbyluthfan/nbsandbox-runner-builder:0.8.0
+  builderImage: ghcr.io/azbyluthfan/nbsandbox-runner-builder:0.8.1
 
 # PostgreSQL: a URL in a Secret (postgres://user:pass@host:5432/db?sslmode=require).
 database:
@@ -221,7 +221,7 @@ connections:
     caConfigMap: ""         # a ConfigMap with key ca.crt, if Vault's certificate isn't publicly trusted
     tokenSecret: ""         # testing only: a Secret with key token, instead of Kubernetes auth
   masterKeySecret: ""       # builtin: a Secret with key master-key (openssl rand -base64 32)
-  fetcherImage: ghcr.io/azbyluthfan/nbsandbox-fetcher:0.8.0
+  fetcherImage: ghcr.io/azbyluthfan/nbsandbox-fetcher:0.8.1
   # Each reading run's fetcher Pod, beside its run Pod: reserved like a
   # run's (requests = limits). DuckDB spills past three quarters of it.
   fetcherMemory: 512MiB
