@@ -118,8 +118,8 @@ hachure-fill 0.5.2 MIT
 iconv-lite 0.6.3 MIT
 import-meta-resolve 4.2.0 MIT
 internmap 2.0.3 ISC
-katex 0.16.47 MIT
-katex/node_modules/commander 8.3.0 MIT
+katex 0.18.10 MIT
+katex/node_modules/commander 15.1.0 MIT
 khroma 2.1.0 ?
 layout-base 1.0.2 MIT
 lodash-es 4.18.1 MIT

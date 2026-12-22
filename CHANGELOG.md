@@ -2,6 +2,12 @@
 
 All notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [SemVer](https://semver.org/) (see [docs/project/releasing.md](docs/project/releasing.md)).
 
+## [Unreleased]
+
+### Security
+
+- **The web UI's bundled KaTeX is 0.18.10** (from 0.16.47), for [GHSA-238p-pmpm-9mq7](https://github.com/advisories/GHSA-238p-pmpm-9mq7) (CVE-2026-103923, low). KaTeX draws math in Mermaid diagrams in Markdown previews. Using it needs another flaw that pollutes JavaScript's object prototype first, and the preview frame has no network or access to the UI's page.
+
 ## [0.8.0] - 2026-12-21
 
 ### Upgrading from 0.7.0
