@@ -53,16 +53,23 @@ func soakSchedules(t *testing.T) soakSchedule {
 	return out
 }
 
-// check pauses them and judges their fires: no minute missing between the
+// pause stops them firing; runs already started go on.
+func (s soakSchedule) pause(t *testing.T) {
+	t.Helper()
+	for _, name := range s.names {
+		if r := call(t, "POST", "/v1/spaces/"+s.space+"/schedules/"+name+"/pause", "alice", nil, nil); r.Code >= 300 {
+			t.Errorf("pause %s: %d %s", name, r.Code, r.Body)
+		}
+	}
+}
+
+// check judges their fires, once paused: no minute missing between the
 // first and the last fire kept, none twice, at most one run per fire time
 // and one for each started fire.
 func (s soakSchedule) check(t *testing.T) (bool, string) {
 	t.Helper()
 	if s.space == "" {
 		return true, "schedules: none (every minute not allowed)"
-	}
-	for _, name := range s.names {
-		call(t, "POST", "/v1/spaces/"+s.space+"/schedules/"+name+"/pause", "alice", nil, nil)
 	}
 	ok := true
 	var notes []string

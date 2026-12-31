@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -389,6 +390,26 @@ func contains(xs []string, x string) bool {
 	return false
 }
 
+// metricsState is what the cluster's metrics API says about the runs'
+// namespace, and metrics-server's last log lines: why there are no samples.
+// Nothing on Docker.
+func metricsState() string {
+	if !onKubernetes {
+		return ""
+	}
+	var b strings.Builder
+	for _, args := range [][]string{
+		{"get", "--raw", "/apis/metrics.k8s.io/v1beta1/namespaces/nbsandbox-runs/pods"},
+		{"-n", "nbsandbox-runs", "get", "pods", "-o", "wide"},
+		{"-n", "kube-system", "get", "pods", "-l", "k8s-app=metrics-server", "-o", "wide"},
+		{"-n", "kube-system", "logs", "-l", "k8s-app=metrics-server", "--tail=20"},
+	} {
+		out, err := exec.Command("docker", append([]string{"exec", kindNode, "kubectl", "--kubeconfig=/etc/kubernetes/admin.conf"}, args...)...).CombinedOutput()
+		fmt.Fprintf(&b, "\nkubectl %s (%v):\n%s", strings.Join(args, " "), err, out)
+	}
+	return b.String()
+}
+
 // A session's usage (docs/design/v0.6.md, V8): sampled by its worker, summed,
 // and listed once it ends, with a cursor.
 func TestSessionUsageEnded(t *testing.T) {
@@ -397,17 +418,22 @@ func TestSessionUsageEnded(t *testing.T) {
 	s := openSession(t, "alice", sp, "u.ipynb", "read-only")
 	k := connectSession(t, "alice", sp, s.ID)
 	// 64 MiB written (so every page is really used) and a busy thread for
-	// two minutes: the samples catch them whatever the backend's cadence
-	// (Kubernetes' metrics-server refreshes about every 15 s).
+	// as long as the test waits: the samples catch them whatever the
+	// backend's cadence (Kubernetes' metrics-server refreshes about every
+	// 15 s, and later on a busy node).
+	wait := 2 * time.Minute
+	if onKubernetes {
+		wait = 4 * time.Minute
+	}
 	k.run("import threading, time\nblob = bytearray(b'x' * (64 << 20))\n" +
-		"def spin():\n    t0 = time.time()\n    while time.time() - t0 < 120: pass\n" +
+		fmt.Sprintf("def spin():\n    t0 = time.time()\n    while time.time() - t0 < %d: pass\n", int(wait.Seconds())) +
 		"threading.Thread(target=spin, daemon=True).start()")
 	var u struct {
 		CPUSeconds      float64 `json:"cpu_seconds"`
 		PeakMemoryBytes int64   `json:"peak_memory_bytes"`
 		Samples         []any   `json:"samples"`
 	}
-	deadline := time.Now().Add(2 * time.Minute)
+	deadline := time.Now().Add(wait)
 	for {
 		if r := call(t, "GET", "/v1/spaces/"+sp+"/sessions/"+s.ID+"/usage", "alice", nil, nil); r.Code != http.StatusOK {
 			t.Fatalf("usage: %d %s", r.Code, r.Body)
@@ -418,7 +444,7 @@ func TestSessionUsageEnded(t *testing.T) {
 			break
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("usage while open, after 2 minutes: %d samples, peak %d, cpu %.2f s", len(u.Samples), u.PeakMemoryBytes, u.CPUSeconds)
+			t.Fatalf("usage while open, after %s: %d samples, peak %d, cpu %.2f s%s", wait, len(u.Samples), u.PeakMemoryBytes, u.CPUSeconds, metricsState())
 		}
 		time.Sleep(5 * time.Second)
 	}
