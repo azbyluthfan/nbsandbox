@@ -274,10 +274,19 @@ func TestSoak(t *testing.T) {
 	// interactive sessions one after another beside them.
 	var cycles, sessionCycles, readCycles atomic.Int64
 	end := start.Add(d)
+	// Go runs -parallel subtests at once, by default as many as there are
+	// CPUs: a worker left waiting until the end would pass having done nothing.
+	started := func(t *testing.T) {
+		t.Helper()
+		if !time.Now().Before(end) {
+			t.Error("this worker never got to run: -parallel must allow all of them at once (make soak sets it)")
+		}
+	}
 	t.Run("workers", func(t *testing.T) {
 		for i := range spaces {
 			t.Run(fmt.Sprintf("space-%d", i), func(t *testing.T) {
 				t.Parallel()
+				started(t)
 				for n := 1; time.Now().Before(end); n++ {
 					cycle(t, i, n)
 					cycles.Add(1)
@@ -286,6 +295,7 @@ func TestSoak(t *testing.T) {
 		}
 		t.Run("sessions", func(t *testing.T) {
 			t.Parallel()
+			started(t)
 			for n := 0; time.Now().Before(end); n++ {
 				user := users[n%2]
 				soakSession(t, user, sessionSpaces[user], n)
@@ -295,6 +305,7 @@ func TestSoak(t *testing.T) {
 		if readSpace != "" {
 			t.Run("reading", func(t *testing.T) {
 				t.Parallel()
+				started(t)
 				for n := 0; time.Now().Before(end); n++ {
 					soakRead(t, readSpace, n)
 					readCycles.Add(1)
@@ -304,7 +315,12 @@ func TestSoak(t *testing.T) {
 	})
 	stop()
 	<-samplerDone
-	time.Sleep(3 * time.Second) // let the last containers go
+	// The schedules fire every minute: paused first, so that the containers
+	// counted at the end are leftovers and not a run that has just started.
+	sched.pause(t)
+	for wait := time.Now().Add(90 * time.Second); time.Now().Before(wait) && len(runContainersQuiet())+len(sessionContainersQuiet()) > 0; {
+		time.Sleep(3 * time.Second)
+	}
 	if readSpace != "" {
 		assertNoReadLeftovers(t) // waits up to a minute for the last fetchers
 	}
