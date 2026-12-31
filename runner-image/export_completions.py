@@ -41,7 +41,7 @@ SKIP = {"pip", "setuptools", "wheel", "pkg_resources", "_distutils_hack", "paper
         "IPython", "ipython_pygments_lexers", "prompt_toolkit", "pygments", "jedi", "parso", "pexpect",
         "ptyprocess", "wcwidth", "pure_eval", "executing", "asttokens", "stack_data", "matplotlib_inline",
         "comm", "nest_asyncio", "psutil", "platformdirs", "jsonschema", "jsonschema_specifications",
-        "referencing", "rpds", "fastjsonschema", "attr", "attrs", "bleach", "tinycss2", "webencodings",
+        "referencing", "rpds", "fastjsonschema", "attr", "attrs", "turbohtml", "tinycss2", "webencodings",
         "defusedxml", "mistune", "nbformat", "pandocfilters", "jupyterlab_pygments", "markupsafe", "jinja2",
         "bs4", "soupsieve", "tenacity", "tqdm", "click", "ansicolors", "colors", "entrypoints", "yaml",
         "requests", "urllib3", "idna", "charset_normalizer", "certifi", "decorator", "packaging", "six",

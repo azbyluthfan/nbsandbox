@@ -2,6 +2,12 @@
 
 All notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [SemVer](https://semver.org/) (see [docs/project/releasing.md](docs/project/releasing.md)).
 
+## [Unreleased]
+
+### Security
+
+- **The runner image no longer has Bleach**, which has an advisory without a fixed release: [GHSA-g75f-g53v-794x](https://github.com/advisories/GHSA-g75f-g53v-794x) (moderate: slow parsing of crafted text by `linkify` with `parse_email=True`, which nbsandbox never called). Only nbconvert needed it; nbconvert 7.18.0 (from 7.17.2) uses turbohtml instead. With it go tinycss2 and webencodings: a notebook that imports `bleach`, `tinycss2` or `webencodings` needs them in the space's package set.
+
 ## [0.8.1] - 2026-12-22
 
 ### Security
